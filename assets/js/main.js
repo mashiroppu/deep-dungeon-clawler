@@ -561,8 +561,8 @@ const calculateStats = () => {
     player.stats.hpMax = Math.round(playerHpBase * (1 + (player.bonusStats.hp + eqHpPct) / 100) + player.equippedStats.hp);
     // Glass Cannon: -25% max HP
     if ((player.skills || []).includes("Glass Cannon")) player.stats.hpMax = Math.round(player.stats.hpMax * 0.75);
-    // ATK% (atkPct + level-up atk) is a direct damage-dealt multiplier applied in combat, not an ATK stat boost
-    player.stats.atk = Math.round(playerAtkBase + player.equippedStats.atk);
+    // Level-up ATK+ raises the ATK stat itself; equipment ATK% stays a combat damage multiplier
+    player.stats.atk = Math.round(playerAtkBase * (1 + (player.bonusStats.atk || 0) / 100) + player.equippedStats.atk);
     player.stats.def = Math.round(playerDefBase * (1 + (player.bonusStats.def + eqDefPct) / 100) + player.equippedStats.def);
     player.stats.atkSpd = (playerAtkSpdBase + playerAtkSpdBase * (player.bonusStats.atkSpd / 100)) + equipmentAtkSpd + (equipmentAtkSpd * (player.equippedStats.atkSpd / 100));
     player.stats.vamp = playerVampBase + player.bonusStats.vamp + player.equippedStats.vamp;

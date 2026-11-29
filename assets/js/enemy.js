@@ -424,7 +424,7 @@ const applyDynamicCounters = () => {
 
     // ---- Anti one-shot (DEF side) ----
     // Estimated max realistic player hit: ATK + ATK% + N.ATK + half crit-DMG expectation
-    const atkPct = (eq.atkPct || 0) + (bs.atk || 0)
+    const atkPct = (eq.atkPct || 0)
         + Math.min(200, (bs.nAtk || 0) + (eq.normAtkPct || 0) + (eq.secretAtk || 0));
     const pHit = (p.atk || 0) * (1 + atkPct / 100) * (1 + (p.critDmg || 0) / 200);
     const ratio = pHit / e.hpMax;

@@ -254,6 +254,7 @@ const ABILITY_FX = {
     thorns_nova:       { sheet: "./assets/effects/thorns-nova.png?v=2", cols: 5, rows: 3, frames: 15, delay: 56, dx: 0, dy: 0 },
     aegis_oath:        { sheet: "./assets/effects/aegis-oath.png?v=2", cols: 5, rows: 2, frames: 10, delay: 80, dx: 0, dy: 0 },
     judgment_counter:  { sheet: "./assets/effects/impact-orange.png", cols: 5, rows: 2, frames: 10, delay: 54, dx: 0, dy: 0 },
+    divine_judgement:  { sheet: "./assets/effects/divine-judgement.png", cols: 14, rows: 1, frames: 14, delay: 60, dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
 const ABILITY_SFX = {
@@ -465,6 +466,7 @@ const useAbility = (id) => {
         case "divine_judgement": {
             const shielded = (player.shield || 0) > 0;
             abilityDamage(shielded ? 5.0 : 3.0);
+            playAbilityFx(id);
             if (shielded) addCombatLog(tParams("cb.ab.aegisEmpowered", { name: player.name }));
             break;
         }

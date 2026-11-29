@@ -160,7 +160,8 @@ const STRINGS = {
     "cb.crystalDrop":       { en: "{name} dropped {n} crystal(s)!", ja: "{name}がクリスタルを{n}個落とした！" },
     "cb.diffUnlocked":      { en: "New difficulty unlocked: {name}!", ja: "新しい難易度が解放された：{name}！" },
     "cb.dungeonClear":      { en: "You have cleared the dungeon!", ja: "ダンジョンを制覇した！" },
-    "cb.ngPlus":            { en: "OMEGA cleared! NG+{n} — the dungeon extends to floor {floor}!", ja: "OMEGA制覇！NG+{n} — ダンジョンが{floor}階まで拡張！" },
+    "cb.ngPlus":            { en: "Cap boss down! NG+{n} — the dungeon extends to floor {floor}!", ja: "最奥ボス撃破！NG+{n} — ダンジョンが{floor}階まで拡張！" },
+    "cb.ngPlusLoop":        { en: "Cap boss down! NG+{n} — floor {floor} loops forever!", ja: "最奥ボス撃破！NG+{n} — {floor}階を永遠に周回します！" },
 
     // ---- Equipment / Inventory ----
     "eq.equip":             { en: "Equip", ja: "装備" },

@@ -117,10 +117,14 @@ const loadDungeonProgress = () => {
         if (rf > 0) {
             // Floor replay: loop the chosen cleared floor forever
             dungeon.progress.floor = rf;
+            dungeon.loopCycle = (dungeon.loopCycle || 0) + 1;
         } else if (dungeon.progress.floor < dungeon.progress.floorLimit) {
             dungeon.clearedFloors = dungeon.clearedFloors || {};
             dungeon.clearedFloors[dungeon.progress.floor] = true;
             dungeon.progress.floor++;
+        } else {
+            // Cap floor (220) reached: the same floor loops forever
+            dungeon.loopCycle = (dungeon.loopCycle || 0) + 1;
         }
     }
     // Curse resets to the band's starting stage on difficulty change
@@ -349,16 +353,18 @@ const dungeonEvent = () => {
 
 // ========= Warehouse Stash Point (every 5 floors) ==========
 const stashFloorsUsed = () => player.stashUsedFloors || (player.stashUsedFloors = {});
+// Loop-aware key: replay/cap-floor cycles get a fresh stash visit each loop
+const stashKey = () => `${dungeon.progress.floor}:${dungeon.loopCycle || 0}`;
 const stashPointReady = () => {
     const f = dungeon.progress.floor;
-    if (f % 5 !== 0 || stashFloorsUsed()[f]) return false;
+    if (f % 5 !== 0 || stashFloorsUsed()[stashKey()]) return false;
     const hasItems = (player.inventory.equipment || []).length + (player.equipped || []).length > 0;
     const hasStored = (player.storage || []).length > 0;
-    if ((!hasItems || storageFull()) && !hasStored) { stashFloorsUsed()[f] = true; return false; }
+    if ((!hasItems || storageFull()) && !hasStored) { stashFloorsUsed()[stashKey()] = true; return false; }
     return true;
 };
 const stashPointEvent = () => {
-    stashFloorsUsed()[dungeon.progress.floor] = true;
+    stashFloorsUsed()[stashKey()] = true;
     dungeon.status.event = true;
     const choices = `
         <div class="decision-panel">

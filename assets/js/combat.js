@@ -125,11 +125,13 @@ const hpValidation = () => {
             const tier = diffTierOfFloor(dungeon.progress.floor);
             dungeon.clearedTiers = dungeon.clearedTiers || {};
             if (tier >= DIFFICULTY_TIERS.length - 1 && dungeon.progress.floor === dungeon.progress.floorLimit) {
-                // Cap boss down: NG+ cycle — the dungeon extends 20 floors and enemies scale up
+                // Cap boss down: NG+ cycle — floor limit extends once to 220,
+                // then floor 220 loops forever while ngPlus keeps scaling enemies
                 dungeon.clearedTiers[tier] = true;
                 player.ngPlus = (player.ngPlus || 0) + 1;
-                dungeon.progress.floorLimit += 20;
-                addCombatLog(tParams("cb.ngPlus", { n: player.ngPlus, floor: dungeon.progress.floorLimit }));
+                const extended = dungeon.progress.floorLimit < 220;
+                dungeon.progress.floorLimit = Math.min(220, dungeon.progress.floorLimit + 20);
+                addCombatLog(tParams(extended ? "cb.ngPlus" : "cb.ngPlusLoop", { n: player.ngPlus, floor: dungeon.progress.floorLimit }));
                 saveData();
             } else if (!dungeon.clearedTiers[tier]) {
                 dungeon.clearedTiers[tier] = true;

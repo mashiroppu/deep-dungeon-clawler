@@ -636,6 +636,7 @@ const progressReset = () => {
     dungeon.progress.room = 1;
     dungeon.replayFloor = 0;
     delete dungeon.preReplayFloor;
+    dungeon.loopCycle = 0;
     dungeon.statistics.kills = 0;
     dungeon.status = {
         exploring: false,

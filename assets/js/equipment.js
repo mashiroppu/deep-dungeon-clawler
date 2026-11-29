@@ -391,6 +391,7 @@ const showItemInfo = (item, icon, type, i) => {
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
                     <button id="sell-equip"><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
+                    ${!storageFull() ? `<button id="store-equip"><i class="fas fa-warehouse"></i>${t("dgn.c.stashSend")}</button>` : ""}
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
             </div>`;
@@ -473,6 +474,19 @@ const showItemInfo = (item, icon, type, i) => {
             itemInfo.style.display = "flex";
             continueExploring();
         }
+    };
+
+    // Store to warehouse anytime (mid-run, including loop mode)
+    const storeBtn = document.querySelector("#store-equip");
+    if (storeBtn) storeBtn.onclick = function () {
+        sfxEquip.play();
+        stashItem({ src: type === "Equip" ? "inv" : "eq", idx: i, item });
+        addDungeonLog(tParams("stash.stored", { r: item.rarity, item: itemName(item) }));
+        itemInfo.style.display = "none";
+        dimContainer.style.filter = "brightness(100%)";
+        playerLoadStats();
+        saveData();
+        continueExploring();
     };
 
     // Close item info
@@ -860,8 +874,12 @@ const showLegacyModal = (onDone) => {
     };
 };
 
+// True while looping a floor (replay mode or the 220 cap floor): stash stays open
+const inStashLoop = () => (dungeon.replayFloor || 0) > 0 || dungeon.progress.floor >= dungeon.progress.floorLimit;
+
 // Mid-run stash point (every 5 floors): send ONE item to the warehouse, or
-// retrieve items back into the inventory. Bidirectional.
+// retrieve items back into the inventory. Bidirectional. In loop mode
+// (floor replay / 220 cap) sends are unlimited per visit.
 const showStashModal = (onDone) => {
     player.storage = player.storage || [];
     const finish = () => {
@@ -872,10 +890,11 @@ const showStashModal = (onDone) => {
         onDone();
     };
 
+    const unlimitedSend = inStashLoop();
     let sentOnce = false; // one item per stash point, even though retrieval is unlimited
     const render = () => {
         const candidates = carryCandidates();
-        const canSend = !sentOnce && candidates.length > 0 && !storageFull();
+        const canSend = (!sentOnce || unlimitedSend) && candidates.length > 0 && !storageFull();
         const stored = player.storage
             .map((s, idx) => { try { return { idx, s, item: JSON.parse(s) }; } catch (e) { return null; } })
             .filter(Boolean);

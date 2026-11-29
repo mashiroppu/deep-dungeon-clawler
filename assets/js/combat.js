@@ -574,6 +574,7 @@ const addCombatLog = (message) => {
 // Displays every combat activity
 const updateCombatLog = () => {
     let combatLogBox = document.getElementById("combatLogBox");
+    if (!combatLogBox) return; // panel not rendered (e.g. level-up outside combat view)
     combatLogBox.innerHTML = "";
 
     for (let message of combatBacklog) {

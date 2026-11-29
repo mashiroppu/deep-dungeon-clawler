@@ -28,11 +28,23 @@ const diffKeyToTier = (key) => {
     const i = DIFFICULTY_TIERS.findIndex(d => d.key === key);
     return i >= 0 ? i : 0;
 };
-// Highest unlocked tier (sequential unlock; legacy saves map old keys)
+// Highest unlocked tier (sequential unlock). Derives from clearedTiers for
+// saves from before maxDiffTier existed — dungeon may be unloaded on the
+// title screen, so fall back to localStorage.
 const maxDiffTier = () => {
-    if (typeof player.maxDiffTier === "number") return player.maxDiffTier;
+    // Max of all unlock signals so older saves never lose progress:
+    // explicit maxDiffTier, legacy difficulty keys, and clearedTiers bosses
+    let m = typeof player.maxDiffTier === "number" ? player.maxDiffTier : 0;
     const legacy = { normal: 0, hard: 1, inferno: 4 };
-    return legacy[player.difficulty] ?? 0;
+    m = Math.max(m, legacy[player.difficulty] ?? 0);
+    let cleared = (dungeon && dungeon.clearedTiers) || {};
+    if (!Object.keys(cleared).length) {
+        try { cleared = (JSON.parse(localStorage.getItem("dungeonData") || "null") || {}).clearedTiers || {}; } catch (e) {}
+    }
+    for (let i = DIFFICULTY_TIERS.length - 2; i >= 0; i--) {
+        if (cleared[i]) { m = Math.max(m, Math.min(i + 1, DIFFICULTY_TIERS.length - 1)); break; }
+    }
+    return m;
 };
 const playerDiffTier = () => diffKeyToTier(player.difficulty);
 const currentDifficulty = () => DIFFICULTY_TIERS[diffTierOfFloor(dungeon.progress.floor)] || DIFFICULTY_TIERS[0];

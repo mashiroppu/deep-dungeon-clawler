@@ -216,6 +216,9 @@ const abilityDamage = (mult, defScale = 1) => {
     // SIPHON: heal for a % of the damage dealt
     const siphonPct = (player.equippedStats && player.equippedStats.siphon) || 0;
     if (damage > 0 && siphonPct > 0) applyPlayerHeal(Math.round(damage * siphonPct / 100));
+    // VAMP: lifesteal on ability damage too
+    const vampLsPct = player.stats.vamp || 0;
+    if (damage > 0 && vampLsPct > 0) applyPlayerHeal(Math.round(damage * vampLsPct / 100));
     // C.HEAL: critical hits restore a % of max HP
     const critHealPct = (player.equippedStats && player.equippedStats.critHeal) || 0;
     if (crit && damage > 0 && critHealPct > 0) applyPlayerHeal(Math.round(player.stats.hpMax * critHealPct / 100));

@@ -298,6 +298,11 @@ const playerAttack = () => {
     if (!dodged && damage > 0 && siphonPct > 0) {
         applyPlayerHeal(Math.round(damage * siphonPct / 100));
     }
+    // VAMP: lifesteal — heal for a % of all damage dealt (in addition to the on-kill heal)
+    const vampLsPct = player.stats.vamp || 0;
+    if (!dodged && damage > 0 && vampLsPct > 0) {
+        applyPlayerHeal(Math.round(damage * vampLsPct / 100));
+    }
     // C.HEAL: critical hits restore a % of max HP
     const critHealPct = (player.equippedStats && player.equippedStats.critHeal) || 0;
     if (!dodged && crit && damage > 0 && critHealPct > 0) {

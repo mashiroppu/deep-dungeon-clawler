@@ -281,7 +281,6 @@ window.addEventListener("load", function () {
                     <p id="run-close"><i class="fa fa-xmark"></i></p>
                 </div>
                 <p>${player.name} Lv.${player.lvl} [${(CLASSES[player.cls] || CLASSES.warrior).name}]</p>
-                <p>${t("run.difficulty")} <select id="run-diff-select">${DIFFICULTY_TIERS.map((d, i) => i <= maxDiffTier() ? `<option value="${d.key}" ${player.difficulty === d.key ? "selected" : ""}>${diffTierLabel(i)}</option>` : "").join("")}</select></p>
                 <p>${t("run.replay")} <select id="run-replay-select"><option value="0" ${!(dungeon.replayFloor > 0) ? "selected" : ""}>${t("run.replayOff")}</option>${Object.keys(dungeon.clearedFloors || {}).map(Number).sort((a, b) => a - b).map(f => `<option value="${f}" ${dungeon.replayFloor === f ? "selected" : ""}>${t("dgn.floor")} ${f}</option>`).join("")}</select></p>
                 <p>${t("run.levelCap")} <span id="cap-level">${levelCap()}</span>/1000 <button id="cap-up" ${(player.crystals || 0) < LEVEL_CAP_UPGRADE_COST || levelCap() >= 1000 ? "disabled" : ""}>+10 (${LEVEL_CAP_UPGRADE_COST}◆)</button></p>
                 <p>${t("run.blessing")}${player.blessing}</p>
@@ -298,14 +297,6 @@ window.addEventListener("load", function () {
                 defaultModalElement.innerHTML = "";
                 menuModalElement.style.display = "flex";
             };
-            const runDiffSelect = document.querySelector("#run-diff-select");
-            if (runDiffSelect) {
-                runDiffSelect.onchange = function () {
-                    sfxConfirm.play();
-                    player.difficulty = runDiffSelect.value;
-                    saveData();
-                };
-            }
             const replaySel = document.querySelector("#run-replay-select");
             if (replaySel) {
                 replaySel.onchange = function () {

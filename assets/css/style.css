@@ -1300,6 +1300,12 @@ header button i {
     height: 100%;
     object-fit: contain;
     image-rendering: auto;
+    animation: abilityFxPop 1.8s ease-out forwards;
+}
+@keyframes abilityFxPop {
+    0%   { transform: scale(0.55); opacity: 0; }
+    12%  { opacity: 1; }
+    100% { transform: scale(1.2); opacity: 0; }
 }
 .ability-fx-sheet {
     background-repeat: no-repeat;

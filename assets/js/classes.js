@@ -254,7 +254,7 @@ const ABILITY_FX = {
     thorns_nova:       { sheet: "./assets/effects/thorns-nova.png?v=2", cols: 5, rows: 3, frames: 15, delay: 56, dx: 0, dy: 0 },
     aegis_oath:        { sheet: "./assets/effects/aegis-oath.png?v=2", cols: 5, rows: 2, frames: 10, delay: 80, dx: 0, dy: 0 },
     judgment_counter:  { sheet: "./assets/effects/impact-orange.png", cols: 5, rows: 2, frames: 10, delay: 54, dx: 0, dy: 0 },
-    divine_judgement:  { src: "./assets/effects/divine-judgement.png", ms: 1800 },
+    divine_judgement:  { src: "./assets/effects/divine-judgement-crop.png", ms: 1800 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
 const ABILITY_SFX = {

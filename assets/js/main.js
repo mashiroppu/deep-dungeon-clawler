@@ -528,6 +528,22 @@ const enterDungeon = () => {
         progressReset();
     }
     initialDungeonLoad();
+    // Apply the start floor / floor-replay chosen at run setup (saved dungeon
+    // was just loaded, so these writes persist via saveData below)
+    if (player.pendingStartFloor != null) {
+        const sf = player.pendingStartFloor;
+        const rf = player.pendingReplayFloor || 0;
+        delete player.pendingStartFloor;
+        delete player.pendingReplayFloor;
+        dungeon.replayFloor = rf;
+        dungeon.progress.floor = sf;
+        dungeon.progress.room = 1;
+        dungeon.progress.floorLimit = 200;
+        dungeon.curseBand = undefined;
+        dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(sf));
+        dungeon.blacksmithBand = undefined;
+        saveData();
+    }
     playerLoadStats();
 }
 
@@ -828,7 +844,14 @@ const allocationPopup = () => {
                 <p>${t("run.replay")}</p>
                 <select id="select-replay">
                     <option value="0">${t("run.replayOff")}</option>
-                    ${Object.keys(dungeon.clearedFloors || {}).map(Number).sort((a, b) => a - b).map(f => `<option value="${f}">${t("dgn.floor")} ${f}</option>`).join("")}
+                    ${(() => {
+                        // dungeon isn't loaded from the save until enterDungeon —
+                        // read cleared floors straight from localStorage here
+                        let cleared = {};
+                        try { cleared = (JSON.parse(localStorage.getItem("dungeonData") || "null") || {}).clearedFloors || {}; } catch (e) {}
+                        return Object.keys(cleared).map(Number).sort((a, b) => a - b)
+                            .map(f => `<option value="${f}">${t("dgn.floor")} ${f}</option>`).join("");
+                    })()}
                 </select>
             </div>
             <div class="row primary-panel pad" id="legacy-box" style="display:none">
@@ -998,16 +1021,12 @@ const allocationPopup = () => {
 
         // New run always starts at the selected difficulty's band head —
         // previously the floor was only reset on death/quit, so picking a
-        // different difficulty here left you on the old floor (e.g. HARD -> floor 1)
+        // different difficulty here left you on the old floor (e.g. HARD -> floor 1).
+        // NOTE: dungeon isn't loaded from the save until enterDungeon, so the
+        // start floor/replay choice is stashed on player and applied there.
         const replayVal = Number(document.querySelector("#select-replay")?.value) || 0;
-        const startFloor = replayVal > 0 ? replayVal : diffStartFloor(playerDiffTier());
-        dungeon.replayFloor = replayVal;
-        dungeon.progress.floor = startFloor;
-        dungeon.progress.room = 1;
-        dungeon.progress.floorLimit = 200;
-        dungeon.curseBand = undefined;
-        dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(startFloor));
-        dungeon.blacksmithBand = undefined;
+        player.pendingReplayFloor = replayVal;
+        player.pendingStartFloor = replayVal > 0 ? replayVal : diffStartFloor(playerDiffTier());
 
         // Set player skill
         objectValidation();

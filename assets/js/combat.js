@@ -140,12 +140,6 @@ const hpValidation = () => {
                     addCombatLog(tParams("cb.diffUnlocked", { name: diffTierLabel(tier + 1) }));
                     saveData();
                 }
-            } else if ((dungeon.replayFloor || 0) > 0 && dungeon.progress.floor === Number(dungeon.replayFloor)) {
-                // Floor-replay loop: each stage-boss kill advances NG+ scaling,
-                // so any cleared multiple-of-20 floor becomes an infinite farm
-                player.ngPlus = (player.ngPlus || 0) + 1;
-                addCombatLog(tParams("cb.ngPlusLoop", { n: player.ngPlus, floor: dungeon.progress.floor }));
-                saveData();
             }
         }
 

@@ -254,7 +254,6 @@ const ABILITY_FX = {
     thorns_nova:       { sheet: "./assets/effects/thorns-nova.png?v=2", cols: 5, rows: 3, frames: 15, delay: 56, dx: 0, dy: 0 },
     aegis_oath:        { sheet: "./assets/effects/aegis-oath.png?v=2", cols: 5, rows: 2, frames: 10, delay: 80, dx: 0, dy: 0 },
     judgment_counter:  { sheet: "./assets/effects/impact-orange.png", cols: 5, rows: 2, frames: 10, delay: 54, dx: 0, dy: 0 },
-    divine_judgement:  { sheet: "./assets/effects/divine-judgement-crop.png", cols: 1, rows: 1, still: true, ms: 1800 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
 const ABILITY_SFX = {
@@ -281,11 +280,6 @@ const playAbilityFx = (id) => {
         if (fxDef.filter) sheet.style.filter = fxDef.filter;
         sheet.style.backgroundSize = `${fxDef.cols * 100}% ${fxDef.rows * 100}%`;
         fx.appendChild(sheet);
-        if (fxDef.still) {
-            // Single static image: same square sheet rendering, no frame stepping
-            setTimeout(() => fx.remove(), fxDef.ms || 1600);
-            return;
-        }
         const delay = fxDef.delay || 80;
         let f = 0;
         const timer = setInterval(() => {
@@ -471,7 +465,6 @@ const useAbility = (id) => {
         case "divine_judgement": {
             const shielded = (player.shield || 0) > 0;
             abilityDamage(shielded ? 5.0 : 3.0);
-            playAbilityFx(id);
             if (shielded) addCombatLog(tParams("cb.ab.aegisEmpowered", { name: player.name }));
             break;
         }

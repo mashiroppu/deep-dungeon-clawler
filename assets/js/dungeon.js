@@ -3,6 +3,8 @@ const dungeonAction = document.querySelector("#dungeonAction");
 const dungeonTime = document.querySelector("#dungeonTime");
 const floorCount = document.querySelector("#floorCount");
 const roomCount = document.querySelector("#roomCount");
+let dungeonTimer = null;
+let playTimer = null;
 
 let dungeon = {
     rating: 500,

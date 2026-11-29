@@ -94,7 +94,9 @@ const applyElite = () => {
 const applyEnemyModifiers = (condition) => {
     enemy.mods = [];
     enemy.combatDebuffs = [];
-    const rollCount = condition
+    const rollCount = condition === "chest" || condition === "door"
+        ? 1 // Mimics get a single modifier — 2 was causing absurd combos (e.g. volatile mimic)
+        : condition
         ? 2
         : (enemy.elite ? (Math.random() < 0.5 ? 2 : 1) : (Math.random() < 0.1 ? 1 : 0));
     const pool = Object.keys(ENEMY_MODS);
@@ -407,6 +409,8 @@ const generateRandomEnemy = (condition) => {
         enemy.name = "Crystal " + enemy.name;
     }
     applyEnemyModifiers(condition);
+    // Dynamic counters run LAST so elite/modifier multipliers are included
+    applyDynamicCounters();
 }
 
 // Dynamic anti-counters: compares the player's REAL final stats against this
@@ -434,7 +438,7 @@ const applyDynamicCounters = () => {
         // penFactor mirrors combat.js: player PEN reduces effective DEF.
         const penFactor = Math.max(0.1, 1 - Math.min(90, eq.penPct || 0) / 100);
         const margin = 1 + stage * 0.15;
-        const needDef = (pHit * (ratio - 1) * margin) / penFactor;
+        const needDef = Math.min(pHit * 10, (pHit * (ratio - 1) * margin) / penFactor);
         if (needDef > e.def) e.def = Math.round(needDef);
     }
 
@@ -449,7 +453,8 @@ const applyDynamicCounters = () => {
         const targetTtk = Math.max(20, 90 / Math.pow(2, stage - 1));
         // Solve atk' so that atk'²/(atk'+pDef) * atkSpd = hpMax / targetTtk
         const dmgNeed = p.hpMax / (targetTtk * (e.atkSpd || 1));
-        const atkNeed = (dmgNeed + Math.sqrt(dmgNeed * dmgNeed + 4 * dmgNeed * pDef)) / 2;
+        const atkNeed = Math.min(p.hpMax * 2,
+            (dmgNeed + Math.sqrt(dmgNeed * dmgNeed + 4 * dmgNeed * pDef)) / 2);
         if (atkNeed > e.atk) e.atk = Math.round(atkNeed);
     }
 };
@@ -633,8 +638,6 @@ const setEnemyStats = (type, condition) => {
     } else {
         enemy.rewards.drop = false;
     }
-
-    applyDynamicCounters();
 
     enemy.stats.hp = enemy.stats.hpMax;
     enemy.stats.hpPercent = 100;

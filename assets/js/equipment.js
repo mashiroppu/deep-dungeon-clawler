@@ -319,7 +319,7 @@ const createEquipment = () => {
     }
     // Affixes (Rare and above)
     rollAffixes(equipment);
-    equipmentValue += equipment.affixes.reduce((sum, a) => sum + a.value, 0) * 25;
+    equipmentValue += equipment.affixes.reduce((sum, a) => sum + a.value + (a.pairValue || 0), 0) * 25;
     equipment.value = Math.round(equipmentValue * 3);
     player.inventory.equipment.push(JSON.stringify(equipment));
 
@@ -646,7 +646,7 @@ const applyEquipmentStats = () => {
             const goldMult = 1 + goldEnhancePct(item);
             const goldStats = new Set(item.goldStats || []);
             for (const key in stat) {
-                player.equippedStats[key] += stat[key] * (goldStats.has(key) ? goldMult : 1);
+                player.equippedStats[key] = (player.equippedStats[key] || 0) + stat[key] * (goldStats.has(key) ? goldMult : 1);
             }
         });
     }

@@ -236,15 +236,17 @@ const playerAttack = () => {
     if (hpPctNow <= 50 && ((player.equippedStats && player.equippedStats.lowHpDmg) || 0) > 0) {
         damage = Math.round(damage * (1 + player.equippedStats.lowHpDmg / 100));
     }
+    // Dodge is rolled up-front so miss-gated effects (burst/surge/momentum) can check it
+    const dodged = (enemy.dodge || 0) > 0 && Math.random() * 100 < enemy.dodge;
     // Burst: each attack stacks (max = affix value, capped at 5); stacks burst into bonus fragment hits below
-    player.burstStacks = Math.min((player.burstStacks || 0) + 1, Math.min((player.equippedStats && player.equippedStats.burst) || 0, 5));
+    if (!dodged) player.burstStacks = Math.min((player.burstStacks || 0) + 1, Math.min((player.equippedStats && player.equippedStats.burst) || 0, 5));
 
     // Passives: Adrenaline / Executioner / Leech Lord / Bloodlust / petrified / Momentum
     if (player.skills.includes("Adrenaline") && hpPctNow < 30) damage = Math.round(damage * 1.2);
     if (player.skills.includes("Executioner") && enemy.stats.hp < enemy.stats.hpMax * 0.66) damage = Math.round(damage * 1.33);
     if (player.skills.includes("Leech Lord")) damage = Math.round(damage * 1.05);
     damage = Math.round(damage * petrifyDamageMult());
-    if (player.skills.includes("Momentum")) {
+    if (player.skills.includes("Momentum") && !dodged) {
         damage = Math.round(damage * (1 + Math.min(player.momentumStacks || 0, 20) * 0.03));
         player.momentumStacks = Math.min((player.momentumStacks || 0) + 1, 20);
     }
@@ -259,14 +261,13 @@ const playerAttack = () => {
     // SURGE: the next attack after a heal deals bonus damage (5s window)
     if (player.surgeNext && player.surgeNext.expire > Date.now() && player.surgeNext.pct > 0) {
         damage = Math.round(damage * (1 + player.surgeNext.pct / 100));
-        player.surgeNext = null;
+        if (!dodged) player.surgeNext = null;
     }
     // FURY: battles start at 75% HP — deal bonus damage as compensation
     const fury75Pct = (player.equippedStats && player.equippedStats.fury75) || 0;
     if (fury75Pct > 0) damage = Math.round(damage * (1 + fury75Pct / 100));
 
     // Boss phase effects: Phantom Step dodge / Stone Skin damage reduction
-    const dodged = (enemy.dodge || 0) > 0 && Math.random() * 100 < enemy.dodge;
     if (dodged) damage = 0;
     else if (enemy.dr) damage = Math.max(1, Math.round(damage * (1 - enemy.dr / 100)));
 
@@ -537,7 +538,7 @@ const enemyAttack = () => {
         addCombatLog(tParams("cb.reflects", { name: player.name, dmg: nFormatter(refDmg) }));
         spawnDamageNumber(refDmg, false);
     }
-    enemy.stats.hp += lifesteal;
+    if (damage > 0) enemy.stats.hp += lifesteal;
     addCombatLog(tParams("cb.dealtShield", {
         name: enemy.name,
         dmg: tParams("cb.dmgTypeLabel", { dmg: nFormatter(damage), type: dmgtype === "crit damage" ? t("cb.dmgCrit") : t("cb.dmgNormal") }),
@@ -720,12 +721,13 @@ const combatCounter = () => {
     }
 }
 
-// ========== Revive (once per 100-floor band, costs 5 crystals) ==========
+// ========== Revive (once per 20-floor difficulty tier, costs 5 crystals) ==========
 const REVIVE_CRYSTAL_COST = 5;
 const reviveBand = () => diffTierOfFloor(dungeon.progress.floor);
 const reviveAvailable = () => {
     player.reviveUsedBands = player.reviveUsedBands || {};
-    return !player.reviveUsedBands[reviveBand()] && (player.crystals || 0) >= REVIVE_CRYSTAL_COST;
+    // enemyDead: volatile kill already ended the fight — revive can't claim victory
+    return !enemyDead && !player.reviveUsedBands[reviveBand()] && (player.crystals || 0) >= REVIVE_CRYSTAL_COST;
 };
 const reviveCombat = () => {
     if (!reviveAvailable()) { sfxDeny.play(); return; }

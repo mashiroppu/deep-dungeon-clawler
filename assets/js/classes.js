@@ -172,6 +172,7 @@ const petrifyDamageMult = () => isEnemyPetrified() ? 1.25 : 1;
 
 // Direct nuke damage used by damage abilities
 const abilityDamage = (mult, defScale = 1) => {
+    if (enemyDead || !enemy.stats || enemy.stats.hp <= 0) return 0;
     const penFactor = 1 - Math.min(90, (player.equippedStats && player.equippedStats.penPct) || 0) / 100;
     const defDebuff = enemyDebuffMult("defMult");
     let damage = player.stats.atk * mult * (player.stats.atk / (player.stats.atk + enemy.stats.def * defScale * defDebuff * penFactor));

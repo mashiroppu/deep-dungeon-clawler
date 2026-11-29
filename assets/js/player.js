@@ -7,7 +7,7 @@ if (player && player.skills) {
 if (player) {
     player.crystals = player.crystals || 0;
     player.crystalWard = !!player.crystalWard;
-    player.levelCapUpgrades = player.levelCapUpgrades || 0;
+    player.levelCapUpgrades = Number(player.levelCapUpgrades) || 0;
 }
 // Level cap: base 500, +10 per crystal upgrade purchase (100 crystals each), max 1000
 const levelCap = () => Math.min(1000, 500 + (player.levelCapUpgrades || 0) * 10);
@@ -113,7 +113,7 @@ const playerLoadStats = () => {
     // Player Stats
     playerHpElement.innerHTML = `${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)`;
     playerAtkElement.innerHTML = nFormatter(player.stats.atk);
-    playerNatkElement.innerHTML = (Math.min(200, player.bonusStats.nAtk || 0) + Math.min(60, (player.equippedStats && player.equippedStats.normAtkPct) || 0)).toFixed(2).replace(rx, "$1") + "%";
+    playerNatkElement.innerHTML = Math.min(200, (player.bonusStats.nAtk || 0) + ((player.equippedStats && player.equippedStats.normAtkPct) || 0) + ((player.equippedStats && player.equippedStats.secretAtk) || 0)).toFixed(2).replace(rx, "$1") + "%";
     playerDefElement.innerHTML = nFormatter(player.stats.def);
     playerAtkSpdElement.innerHTML = player.stats.atkSpd.toFixed(2).replace(rx, "$1");
     playerVampElement.innerHTML = (player.stats.vamp).toFixed(2).replace(rx, "$1") + "%";

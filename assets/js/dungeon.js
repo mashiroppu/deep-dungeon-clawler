@@ -44,6 +44,26 @@ dungeonActivity.addEventListener('click', function () {
 const initialDungeonLoad = () => {
     if (localStorage.getItem("dungeonData") !== null) {
         dungeon = JSON.parse(localStorage.getItem("dungeonData"));
+        // Migration defaults: missing fields would soft-lock progression or NaN stats
+        if (!dungeon.progress || typeof dungeon.progress !== "object") {
+            dungeon.progress = {};
+        }
+        if (dungeon.progress.floor == undefined) dungeon.progress.floor = 1;
+        if (dungeon.progress.floorLimit == undefined) dungeon.progress.floorLimit = 200;
+        if (dungeon.progress.room == undefined) dungeon.progress.room = 1;
+        if (dungeon.progress.roomLimit == undefined) dungeon.progress.roomLimit = 5;
+        if (!dungeon.settings || typeof dungeon.settings !== "object") {
+            dungeon.settings = {};
+        }
+        if (dungeon.settings.enemyScaling == undefined) {
+            dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
+        }
+        if (dungeon.clearedFloors == undefined) dungeon.clearedFloors = {};
+        if (dungeon.replayFloor == undefined) dungeon.replayFloor = 0;
+        if (!dungeon.statistics || typeof dungeon.statistics !== "object") {
+            dungeon.statistics = { kills: 0, runtime: 0 };
+        }
+        if (dungeon.status == undefined) dungeon.status = {};
         dungeon.status = {
             exploring: false,
             paused: true,
@@ -356,11 +376,13 @@ const stashPointEvent = () => {
 const blacksmithReady = () => {
     const bandFloor = ((dungeon.progress.floor - 1) % 20) + 1;
     if (bandFloor < 15) return false;
-    if (dungeon.blacksmithBand === diffTierOfFloor(dungeon.progress.floor)) return false;
+    // Band index (not diff tier) so NG+ floors beyond 200 can spawn him too
+    const bandIdx = Math.floor((dungeon.progress.floor - 1) / 20);
+    if (dungeon.blacksmithBand === bandIdx) return false;
     return Math.random() < 0.05;
 };
 const blacksmithEvent = () => {
-    dungeon.blacksmithBand = diffTierOfFloor(dungeon.progress.floor);
+    dungeon.blacksmithBand = Math.floor((dungeon.progress.floor - 1) / 20);
     dungeon.status.event = true;
     const choices = `
         <div class="decision-panel">

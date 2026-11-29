@@ -310,10 +310,17 @@ window.addEventListener("load", function () {
             if (replaySel) {
                 replaySel.onchange = function () {
                     sfxConfirm.play();
+                    const prevReplay = dungeon.replayFloor || 0;
                     dungeon.replayFloor = Number(replaySel.value) || 0;
                     if (dungeon.replayFloor > 0) {
+                        if (prevReplay <= 0) dungeon.preReplayFloor = dungeon.progress.floor;
                         dungeon.progress.floor = dungeon.replayFloor;
                         dungeon.progress.room = 1;
+                    } else if (prevReplay > 0 && dungeon.preReplayFloor) {
+                        // Turning replay off returns to the floor we were on
+                        dungeon.progress.floor = dungeon.preReplayFloor;
+                        dungeon.progress.room = 1;
+                        delete dungeon.preReplayFloor;
                     }
                     saveData();
                 };
@@ -579,7 +586,11 @@ const calculateStats = () => {
 
 // Resets the progress back to start
 const progressReset = () => {
-    player.stats.hp = player.stats.hpMax;
+    // Unwind Rampager ATK stacks if quitting mid-combat (endCombat never ran)
+    if (player.tempStats && player.tempStats.atk) {
+        player.baseStats.atk = (player.baseStats.atk || 0) - player.tempStats.atk;
+    }
+    player.tempStats = { atk: 0, atkSpd: 0 };
     player.lvl = 1;
     player.blessing = 1;
     player.exp = {
@@ -616,6 +627,7 @@ const progressReset = () => {
         player.inventory.equipment = (player.storage || []).splice(0);
     }
     applyEquipmentStats();
+    player.stats.hp = player.stats.hpMax;
     // NG+ cycle count is per-run: a new run starts back at NORMAL+ progression
     player.ngPlus = 0;
     // New run starts at the selected difficulty's band head (NORMAL=1 ... OMEGA=181)
@@ -623,6 +635,7 @@ const progressReset = () => {
     dungeon.progress.floorLimit = 200;
     dungeon.progress.room = 1;
     dungeon.replayFloor = 0;
+    delete dungeon.preReplayFloor;
     dungeon.statistics.kills = 0;
     dungeon.status = {
         exploring: false,
@@ -994,7 +1007,7 @@ const allocationPopup = () => {
         }
         if (selectSkill.value == "Devastator") {
             player.skills.push("Devastator");
-            player.baseStats.atkSpd = player.baseStats.atkSpd - ((30 * player.baseStats.atkSpd) / 100);
+            // -30% ATK.SPD is applied in calculateStats (single source)
         }
         if (selectSkill.value == "Rampager") {
             player.skills.push("Rampager");
@@ -1094,13 +1107,42 @@ const objectValidation = () => {
     if (player.ngPlus == undefined) {
         player.ngPlus = 0;
     }
-    if (player.levelCapUpgrades == undefined) {
-        player.levelCapUpgrades = 0;
-    }
-    if (player.tempStats == undefined) {
+    player.levelCapUpgrades = Number(player.levelCapUpgrades) || 0;
+    if (player.tempStats == undefined || typeof player.tempStats !== "object") {
         player.tempStats = {};
-        player.tempStats.atk = 0;
-        player.tempStats.atkSpd = 0;
+    }
+    player.tempStats.atk = player.tempStats.atk || 0;
+    player.tempStats.atkSpd = player.tempStats.atkSpd || 0;
+    // Defaults for fields dereferenced unconditionally elsewhere (old/imported saves)
+    if (!player.bonusStats || typeof player.bonusStats !== "object") {
+        player.bonusStats = { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0 };
+    }
+    if (!player.exp || typeof player.exp !== "object") {
+        player.exp = { expCurr: 0, expMax: 100, expCurrLvl: 0, expMaxLvl: 100, lvlGained: 0 };
+    }
+    if (!player.baseStats || typeof player.baseStats !== "object") {
+        player.baseStats = { hp: 100, atk: 10, def: 5, atkSpd: 1, critRate: 5, critDmg: 150, vamp: 0 };
+    }
+    if (!player.stats || typeof player.stats !== "object") {
+        player.stats = {};
+    }
+    if (!player.inventory || typeof player.inventory !== "object") {
+        player.inventory = { equipment: [] };
+    }
+    if (!Array.isArray(player.inventory.equipment)) {
+        player.inventory.equipment = [];
+    }
+    if (!Array.isArray(player.equipped)) {
+        player.equipped = [];
+    }
+    if (!Array.isArray(player.storage)) {
+        player.storage = [];
+    }
+    if (player.difficulty == undefined) {
+        player.difficulty = 0;
+    }
+    if (player.cls == undefined) {
+        player.cls = "warrior";
     }
     saveData();
 }

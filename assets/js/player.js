@@ -77,6 +77,23 @@ const playerLvlUp = () => {
     player.bonusStats.critDmg += 0.25;
 }
 
+// Lightweight combat-HP refresh for high-frequency regen ticks (avoids full UI re-render)
+const updateCombatHpBar = () => {
+    if (!player.inCombat && !playerDead) return;
+    let rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
+    if (player.stats.hp > player.stats.hpMax) player.stats.hp = player.stats.hpMax;
+    player.stats.hpPercent = Number((player.stats.hp / player.stats.hpMax) * 100).toFixed(2).replace(rx, "$1");
+    const hpText = document.querySelector('#player-hp-text');
+    if (hpText) hpText.innerHTML = `&nbsp${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)`;
+    const hpBar = document.querySelector('#player-hp-battle');
+    if (hpBar) {
+        hpBar.style.width = `${player.stats.hpPercent}%`;
+        hpBar.classList.toggle("low-hp", player.stats.hpPercent < 30);
+    }
+    const hpDmg = document.querySelector('#player-hp-dmg');
+    if (hpDmg) hpDmg.style.width = `${player.stats.hpPercent}%`;
+};
+
 // Refresh the player stats
 const playerLoadStats = () => {
     showEquipment();

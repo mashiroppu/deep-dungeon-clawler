@@ -4,6 +4,10 @@ let playerDead = false;
 let endCombatAction = null;
 let playerRegenTimer = null;
 let playerRapidTimer = null;
+let combatTimer = null;
+let dmgtype = "damage";
+let dungeonTimer = null;
+let playTimer = null;
 
 // Applies healing to the player. Blood Oath: while below 50% HP, healing cannot raise HP above 51%.
 const applyPlayerHeal = (amount) => {
@@ -651,7 +655,7 @@ const startCombat = (battleMusic) => {
         const regen = (player.equippedStats && player.equippedStats.hpRegen) || 0;
         if (regen <= 0 || player.stats.hp <= 0 || player.stats.hp >= player.stats.hpMax * 0.5) return;
         applyPlayerHeal(Math.round(player.stats.hpMax * regen / 100));
-        playerLoadStats();
+        updateCombatHpBar();
     }, 500);
     endCombatAction = null;
     enemyDead = false;
@@ -682,7 +686,7 @@ const startCombat = (battleMusic) => {
         const rapid = (player.equippedStats && player.equippedStats.rapidRegen) || 0;
         if (rapid <= 0 || player.stats.hp <= 0 || player.stats.hp >= player.stats.hpMax) return;
         applyPlayerHeal(Math.round(player.stats.hpMax * rapid / 100));
-        playerLoadStats();
+        updateCombatHpBar();
     }, 100);
 
     dungeon.status.event = true;

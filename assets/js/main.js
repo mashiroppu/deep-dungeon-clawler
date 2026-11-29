@@ -281,7 +281,7 @@ window.addEventListener("load", function () {
                     <p id="run-close"><i class="fa fa-xmark"></i></p>
                 </div>
                 <p>${player.name} Lv.${player.lvl} [${(CLASSES[player.cls] || CLASSES.warrior).name}]</p>
-                <p>${t("run.replay")} <select id="run-replay-select"><option value="0" ${!(dungeon.replayFloor > 0) ? "selected" : ""}>${t("run.replayOff")}</option>${Object.keys(dungeon.clearedFloors || {}).map(Number).sort((a, b) => a - b).map(f => `<option value="${f}" ${dungeon.replayFloor === f ? "selected" : ""}>${t("dgn.floor")} ${f}</option>`).join("")}</select></p>
+                <p>${t("run.replay")} ${dungeon.replayFloor > 0 ? `${t("dgn.floor")} ${dungeon.replayFloor}` : t("run.replayOff")}</p>
                 <p>${t("run.levelCap")} <span id="cap-level">${levelCap()}</span>/1000 <button id="cap-up" ${(player.crystals || 0) < LEVEL_CAP_UPGRADE_COST || levelCap() >= 1000 ? "disabled" : ""}>+10 (${LEVEL_CAP_UPGRADE_COST}◆)</button></p>
                 <p>${t("run.blessing")}${player.blessing}</p>
                 <p>${t("run.curse")} ${Math.round((dungeon.settings.enemyScaling - 1) * 10)}</p>
@@ -297,25 +297,7 @@ window.addEventListener("load", function () {
                 defaultModalElement.innerHTML = "";
                 menuModalElement.style.display = "flex";
             };
-            const replaySel = document.querySelector("#run-replay-select");
-            if (replaySel) {
-                replaySel.onchange = function () {
-                    sfxConfirm.play();
-                    const prevReplay = dungeon.replayFloor || 0;
-                    dungeon.replayFloor = Number(replaySel.value) || 0;
-                    if (dungeon.replayFloor > 0) {
-                        if (prevReplay <= 0) dungeon.preReplayFloor = dungeon.progress.floor;
-                        dungeon.progress.floor = dungeon.replayFloor;
-                        dungeon.progress.room = 1;
-                    } else if (prevReplay > 0 && dungeon.preReplayFloor) {
-                        // Turning replay off returns to the floor we were on
-                        dungeon.progress.floor = dungeon.preReplayFloor;
-                        dungeon.progress.room = 1;
-                        delete dungeon.preReplayFloor;
-                    }
-                    saveData();
-                };
-            }
+            // Floor replay is locked at run setup — the menu only displays it
             const capUp = document.querySelector("#cap-up");
             if (capUp) {
                 capUp.onclick = function () {

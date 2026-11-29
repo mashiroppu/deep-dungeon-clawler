@@ -833,6 +833,13 @@ const allocationPopup = () => {
             <div class="row primary-panel pad">
                 <p id="diff-desc">${t("cc.diffdesc.normal")}</p>
             </div>
+            <div class="row">
+                <p>${t("run.replay")}</p>
+                <select id="select-replay">
+                    <option value="0">${t("run.replayOff")}</option>
+                    ${Object.keys(dungeon.clearedFloors || {}).map(Number).sort((a, b) => a - b).map(f => `<option value="${f}">${t("dgn.floor")} ${f}</option>`).join("")}
+                </select>
+            </div>
             <div class="row primary-panel pad" id="legacy-box" style="display:none">
                 <p>${tParams("cc.legacy", { n: `<span id="legacy-count">0</span>`, max: storageMax() })}</p>
                 <div id="legacy-list" class="legacy-list"></div>
@@ -997,6 +1004,19 @@ const allocationPopup = () => {
 
         // Set difficulty mode
         player.difficulty = document.querySelector("#select-difficulty").value;
+
+        // New run always starts at the selected difficulty's band head —
+        // previously the floor was only reset on death/quit, so picking a
+        // different difficulty here left you on the old floor (e.g. HARD -> floor 1)
+        const replayVal = Number(document.querySelector("#select-replay")?.value) || 0;
+        const startFloor = replayVal > 0 ? replayVal : diffStartFloor(playerDiffTier());
+        dungeon.replayFloor = replayVal;
+        dungeon.progress.floor = startFloor;
+        dungeon.progress.room = 1;
+        dungeon.progress.floorLimit = 200;
+        dungeon.curseBand = undefined;
+        dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(startFloor));
+        dungeon.blacksmithBand = undefined;
 
         // Set player skill
         objectValidation();

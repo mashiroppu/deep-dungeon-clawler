@@ -682,12 +682,16 @@ const decodeSaveData = (data) => {
 };
 
 const exportData = () => {
-    return encodeSaveData(player);
+    // v2 format: player + dungeon (clearedTiers/clearedFloors/progress live on dungeon)
+    return encodeSaveData({ player, dungeon });
 }
 
 const importData = (importedData) => {
     try {
-        let playerImport = decodeSaveData(importedData);
+        let decoded = decodeSaveData(importedData);
+        // Legacy exports contain the player object directly; v2 wraps it
+        let playerImport = decoded.player || decoded;
+        let dungeonImport = decoded.dungeon || null;
         if (playerImport.inventory !== undefined) {
             sfxOpen.play();
             defaultModalElement.style.display = "none";
@@ -705,6 +709,11 @@ const importData = (importedData) => {
             confirm.onclick = function () {
                 sfxConfirm.play();
                 player = playerImport;
+                // v2 exports carry dungeon meta (clearedTiers, clearedFloors, etc.)
+                // — legacy player-only imports keep the existing dungeon
+                if (dungeonImport && typeof dungeonImport === "object") {
+                    dungeon = dungeonImport;
+                }
                 saveData();
                 bgmDungeon.stop();
                 let dimDungeon = document.querySelector('#dungeon-main');

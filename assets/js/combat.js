@@ -97,8 +97,8 @@ const hpValidation = () => {
         if (enemy.rewards.drop) {
             createEquipmentPrint("combat");
         }
-        if (enemy.named && Math.random() < 1 / 3) {
-            const gems = 1 + diffTierOfFloor(dungeon.progress.floor);
+        if (enemy.crystalDrop || (enemy.named && Math.random() < 1 / 3)) {
+            const gems = (enemy.crystalDrop ? 2 : 1) + diffTierOfFloor(dungeon.progress.floor);
             player.crystals = (player.crystals || 0) + gems;
             addCombatLog(tParams("cb.crystalDrop", { name: enemy.name, n: gems }));
             saveData();

@@ -282,6 +282,8 @@ window.addEventListener("load", function () {
                 </div>
                 <p>${player.name} Lv.${player.lvl} [${(CLASSES[player.cls] || CLASSES.warrior).name}]</p>
                 <p>${t("run.difficulty")} <select id="run-diff-select">${DIFFICULTY_TIERS.map((d, i) => i <= maxDiffTier() ? `<option value="${d.key}" ${player.difficulty === d.key ? "selected" : ""}>${diffTierLabel(i)}</option>` : "").join("")}</select></p>
+                <p>${t("run.replay")} <select id="run-replay-select"><option value="0" ${!(dungeon.replayFloor > 0) ? "selected" : ""}>${t("run.replayOff")}</option>${Object.keys(dungeon.clearedFloors || {}).map(Number).sort((a, b) => a - b).map(f => `<option value="${f}" ${dungeon.replayFloor === f ? "selected" : ""}>${t("dgn.floor")} ${f}</option>`).join("")}</select></p>
+                <p>${t("run.levelCap")} <span id="cap-level">${levelCap()}</span>/1000 <button id="cap-up" ${(player.crystals || 0) < LEVEL_CAP_UPGRADE_COST || levelCap() >= 1000 ? "disabled" : ""}>+10 (${LEVEL_CAP_UPGRADE_COST}◆)</button></p>
                 <p>${t("run.blessing")}${player.blessing}</p>
                 <p>${t("run.curse")} ${Math.round((dungeon.settings.enemyScaling - 1) * 10)}</p>
                 <p>${t("run.kills")} ${nFormatter(dungeon.statistics.kills)}</p>
@@ -301,6 +303,32 @@ window.addEventListener("load", function () {
                 runDiffSelect.onchange = function () {
                     sfxConfirm.play();
                     player.difficulty = runDiffSelect.value;
+                    saveData();
+                };
+            }
+            const replaySel = document.querySelector("#run-replay-select");
+            if (replaySel) {
+                replaySel.onchange = function () {
+                    sfxConfirm.play();
+                    dungeon.replayFloor = Number(replaySel.value) || 0;
+                    if (dungeon.replayFloor > 0) {
+                        dungeon.progress.floor = dungeon.replayFloor;
+                        dungeon.progress.room = 1;
+                    }
+                    saveData();
+                };
+            }
+            const capUp = document.querySelector("#cap-up");
+            if (capUp) {
+                capUp.onclick = function () {
+                    if ((player.crystals || 0) < LEVEL_CAP_UPGRADE_COST || levelCap() >= 1000) return;
+                    sfxConfirm.play();
+                    player.crystals -= LEVEL_CAP_UPGRADE_COST;
+                    player.levelCapUpgrades = (player.levelCapUpgrades || 0) + 1;
+                    const lv = document.querySelector("#cap-level");
+                    if (lv) lv.innerText = levelCap();
+                    if (levelCap() >= 1000 || (player.crystals || 0) < LEVEL_CAP_UPGRADE_COST) capUp.disabled = true;
+                    playerLoadStats();
                     saveData();
                 };
             }
@@ -594,6 +622,7 @@ const progressReset = () => {
     dungeon.progress.floor = diffStartFloor(playerDiffTier());
     dungeon.progress.floorLimit = 200;
     dungeon.progress.room = 1;
+    dungeon.replayFloor = 0;
     dungeon.statistics.kills = 0;
     dungeon.status = {
         exploring: false,
@@ -1064,6 +1093,9 @@ const objectValidation = () => {
     }
     if (player.ngPlus == undefined) {
         player.ngPlus = 0;
+    }
+    if (player.levelCapUpgrades == undefined) {
+        player.levelCapUpgrades = 0;
     }
     if (player.tempStats == undefined) {
         player.tempStats = {};

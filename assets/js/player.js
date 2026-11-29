@@ -7,7 +7,11 @@ if (player && player.skills) {
 if (player) {
     player.crystals = player.crystals || 0;
     player.crystalWard = !!player.crystalWard;
+    player.levelCapUpgrades = player.levelCapUpgrades || 0;
 }
+// Level cap: base 500, +10 per crystal upgrade purchase (100 crystals each), max 1000
+const levelCap = () => Math.min(1000, 500 + (player.levelCapUpgrades || 0) * 10);
+const LEVEL_CAP_UPGRADE_COST = 100;
 let inventoryOpen = false;
 let leveled = false;
 const lvlupSelect = document.querySelector("#lvlupSelect");
@@ -35,7 +39,7 @@ const playerExpGain = () => {
     player.exp.expCurr += expGain;
     player.exp.expCurrLvl += expGain;
 
-    while (player.exp.expCurr >= player.exp.expMax && player.lvl < 500) {
+    while (player.exp.expCurr >= player.exp.expMax && player.lvl < levelCap()) {
         playerLvlUp();
     }
     if (leveled) {
@@ -52,7 +56,7 @@ const playerLvlUp = () => {
 
     // Calculates the excess exp and the new exp required to level up
     let expMaxIncrease = Math.floor(((player.exp.expMax * 1.1) + 100) - player.exp.expMax);
-    if (player.lvl >= 500) {
+    if (player.lvl >= levelCap()) {
         expMaxIncrease = 1000000;
     }
     let excessExp = player.exp.expCurr - player.exp.expMax;

@@ -13,6 +13,8 @@ let dungeon = {
         floorLimit: 200,
         roomLimit: 5,
     },
+    clearedFloors: {},
+    replayFloor: 0,
     settings: {
         enemyBaseLvl: 1,
         enemyLvlGap: 5,
@@ -89,7 +91,13 @@ const dungeonCounter = () => {
 const loadDungeonProgress = () => {
     if (dungeon.progress.room > dungeon.progress.roomLimit) {
         dungeon.progress.room = 1;
-        if (dungeon.progress.floor < dungeon.progress.floorLimit) {
+        const rf = dungeon.replayFloor || 0;
+        if (rf > 0) {
+            // Floor replay: loop the chosen cleared floor forever
+            dungeon.progress.floor = rf;
+        } else if (dungeon.progress.floor < dungeon.progress.floorLimit) {
+            dungeon.clearedFloors = dungeon.clearedFloors || {};
+            dungeon.clearedFloors[dungeon.progress.floor] = true;
             dungeon.progress.floor++;
         }
     }

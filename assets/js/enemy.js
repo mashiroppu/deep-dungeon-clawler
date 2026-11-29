@@ -214,6 +214,7 @@ const generateRandomEnemy = (condition) => {
     enemy.elite = false;
     enemy.named = false;
     enemy.stageBoss = false;
+    enemy.crystalDrop = false;
     enemy.mods = [];
     enemy.combatDebuffs = [];
     // Boss phase state
@@ -400,8 +401,58 @@ const generateRandomEnemy = (condition) => {
     if (!condition && Math.random() < 0.12) {
         applyElite();
     }
+    // Rare crystal bearer: always drops bonus crystals on kill
+    if (!condition && Math.random() < 0.04) {
+        enemy.crystalDrop = true;
+        enemy.name = "Crystal " + enemy.name;
+    }
     applyEnemyModifiers(condition);
 }
+
+// Dynamic anti-counters: compares the player's REAL final stats against this
+// enemy's fully-scaled stats (floor/curse/difficulty/NG+ already applied) and
+// reinforces ONLY the relevant enemy stat in deterministic stages (max 5).
+// - Player hit would overshoot enemy HP  -> enemy DEF rises so one-pan isn't easy
+// - Enemy can't threaten player HP       -> enemy ATK rises (max 5 stages)
+// Other stats (HP, ATK.SPD, crit, etc.) are never touched by this.
+const applyDynamicCounters = () => {
+    const p = (player && player.stats) || {};
+    const e = enemy.stats || {};
+    const eq = (player && player.equippedStats) || {};
+    const bs = (player && player.bonusStats) || {};
+    if (!e.hpMax || !e.atk || !p.atk || !p.hpMax) return;
+
+    // ---- Anti one-shot (DEF side) ----
+    // Estimated max realistic player hit: ATK + ATK% + N.ATK + half crit-DMG expectation
+    const atkPct = (eq.atkPct || 0) + (bs.atk || 0)
+        + Math.min(200, (bs.nAtk || 0) + (eq.normAtkPct || 0) + (eq.secretAtk || 0));
+    const pHit = (p.atk || 0) * (1 + atkPct / 100) * (1 + (p.critDmg || 0) / 200);
+    const ratio = pHit / e.hpMax;
+    if (ratio > 1) {
+        const stage = Math.min(5, Math.floor(Math.log2(ratio)) + 1);
+        // DEF required so a max hit can't erase the enemy, scaled by stage margin.
+        // penFactor mirrors combat.js: player PEN reduces effective DEF.
+        const penFactor = Math.max(0.1, 1 - Math.min(90, eq.penPct || 0) / 100);
+        const margin = 1 + stage * 0.15;
+        const needDef = (pHit * (ratio - 1) * margin) / penFactor;
+        if (needDef > e.def) e.def = Math.round(needDef);
+    }
+
+    // ---- Anti turtle (ATK side) ----
+    // If the enemy's damage output can't meaningfully threaten the player,
+    // raise ATK only — in stages based on how long the player would survive.
+    const pDef = p.def || 0;
+    const eHit = e.atk * (e.atk / (e.atk + pDef));
+    const ttk = p.hpMax / Math.max(0.01, eHit * (e.atkSpd || 1));
+    if (ttk > 90) {
+        const stage = Math.min(5, Math.floor(Math.log2(ttk / 90)) + 1);
+        const targetTtk = Math.max(20, 90 / Math.pow(2, stage - 1));
+        // Solve atk' so that atk'²/(atk'+pDef) * atkSpd = hpMax / targetTtk
+        const dmgNeed = p.hpMax / (targetTtk * (e.atkSpd || 1));
+        const atkNeed = (dmgNeed + Math.sqrt(dmgNeed * dmgNeed + 4 * dmgNeed * pDef)) / 2;
+        if (atkNeed > e.atk) e.atk = Math.round(atkNeed);
+    }
+};
 
 // Set a randomly generated stat for the enemy
 const setEnemyStats = (type, condition) => {
@@ -582,6 +633,8 @@ const setEnemyStats = (type, condition) => {
     } else {
         enemy.rewards.drop = false;
     }
+
+    applyDynamicCounters();
 
     enemy.stats.hp = enemy.stats.hpMax;
     enemy.stats.hpPercent = 100;

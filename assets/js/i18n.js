@@ -61,6 +61,9 @@ const STRINGS = {
     // ---- Current Run tab ----
     "run.title":            { en: "Current Run", ja: "現在のラン" },
     "run.difficulty":       { en: "Difficulty:", ja: "難易度:" },
+    "run.replay":           { en: "Floor Replay:", ja: "階層周回:" },
+    "run.replayOff":        { en: "Off", ja: "なし" },
+    "run.levelCap":         { en: "Level Cap:", ja: "レベル上限:" },
     "run.blessing":         { en: "Blessing Lvl.", ja: "祝福Lv." },
     "run.curse":            { en: "Curse Lvl.", ja: "呪いLv." },
     "run.kills":            { en: "Kills:", ja: "撃破数:" },

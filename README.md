@@ -56,9 +56,16 @@ and heals. Up to 3 abilities can be slotted in the loadout.
   Clearing OMEGA (floor 200) extends the dungeon by 20 floors per NG+
   cycle (NG+1 cap = floor 220, NG+2 = 240, ...) — enemies and rewards
   scale up each cycle, endlessly
-- Level cap 500. Level up by choosing 1 of 3 stat boosts (with rerolls);
-  rare picks include **N.ATK** (+6% normal attack damage, ~20% drop rate,
-  cap 300%) and **THORN** (damage reflect, cap 10%)
+- **Enemies**: rare **Crystal** monsters always drop bonus crystals.
+  Enemy stats dynamically counter your build — if your attack could
+  one-shot a foe its DEF rises (max 5 stages), and if your DEF makes
+  enemies harmless their ATK rises instead
+- Level cap 500, expandable to 1000 — each +10 of cap costs 100 crystals
+  (buy from Menu → Current Run). Level up by choosing 1 of 3 stat boosts
+  (with rerolls); rare picks include **N.ATK** (+6% normal attack damage,
+  ~20% drop rate, cap 300%) and **THORN** (damage reflect, cap 10%)
+- **Floor replay**: floors you've cleared can be farmed forever — pick one
+  from Menu → Current Run → Floor Replay and the dungeon loops that floor
 - **Revive**: once per 100-floor band, spend your entire gold purse
   (minimum 500,000) to revive mid-battle — the enemy is finished
 - **Warehouse**: wayside caches every 5 floors let you stash 1 item per

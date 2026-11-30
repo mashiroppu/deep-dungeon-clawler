@@ -230,6 +230,10 @@ const openInventory = () => {
         sellRarityElement.className = rarity;
     };
     updateWarehouseBar();
+    // The modal was hidden during prior playerLoadStats() calls, so its
+    // lists are stale — render them now that it is open.
+    showInventory();
+    showEquipment();
 }
 
 // Closes inventory

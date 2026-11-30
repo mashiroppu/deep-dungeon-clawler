@@ -391,7 +391,7 @@ const showItemInfo = (item, icon, type, i) => {
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
                     <button id="sell-equip"><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
-                    ${!storageFull() ? `<button id="store-equip"><i class="fas fa-warehouse"></i>${t("dgn.c.stashSend")}</button>` : ""}
+                    ${inStashLoop() && !storageFull() ? `<button id="store-equip"><i class="fas fa-warehouse"></i>${t("dgn.c.stashSend")}</button>` : ""}
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
             </div>`;
@@ -476,7 +476,7 @@ const showItemInfo = (item, icon, type, i) => {
         }
     };
 
-    // Store to warehouse anytime (mid-run, including loop mode)
+    // Store to warehouse — only during Floor Replay, same rule as the stash point
     const storeBtn = document.querySelector("#store-equip");
     if (storeBtn) storeBtn.onclick = function () {
         sfxEquip.play();
@@ -502,6 +502,9 @@ const showItemInfo = (item, icon, type, i) => {
 
 // Show inventory
 const showInventory = () => {
+    // Skip the costly re-render while the modal is closed — playerLoadStats()
+    // calls this on every combat tick. openInventory() refreshes on open.
+    if (!inventoryOpen) return;
     // Clear the inventory container
     let playerInventoryList = document.getElementById("playerInventory");
     playerInventoryList.innerHTML = "";
@@ -530,6 +533,8 @@ const showInventory = () => {
 
 // Show equipment
 const showEquipment = () => {
+    // Same guard as showInventory: no point rebuilding a hidden modal.
+    if (!inventoryOpen) return;
     // Clear the inventory container
     let playerEquipmentList = document.getElementById("playerEquipment");
     playerEquipmentList.innerHTML = "";
@@ -874,12 +879,12 @@ const showLegacyModal = (onDone) => {
     };
 };
 
-// True while looping a floor (replay mode or the 220 cap floor): stash stays open
-const inStashLoop = () => (dungeon.replayFloor || 0) > 0 || dungeon.progress.floor >= dungeon.progress.floorLimit;
+// True only during a Floor Replay run: sending to the warehouse is limited to it
+const inStashLoop = () => (dungeon.replayFloor || 0) > 0;
 
-// Mid-run stash point (every 5 floors): send ONE item to the warehouse, or
-// retrieve items back into the inventory. Bidirectional. In loop mode
-// (floor replay / 220 cap) sends are unlimited per visit.
+// Mid-run stash point: retrieve stored items back into the inventory at any
+// time. Sending to the warehouse is only possible during Floor Replay,
+// where sends are unlimited per visit.
 const showStashModal = (onDone) => {
     player.storage = player.storage || [];
     const finish = () => {
@@ -890,11 +895,10 @@ const showStashModal = (onDone) => {
         onDone();
     };
 
-    const unlimitedSend = inStashLoop();
-    let sentOnce = false; // one item per stash point, even though retrieval is unlimited
+    const sendAllowed = inStashLoop();
     const render = () => {
         const candidates = carryCandidates();
-        const canSend = (!sentOnce || unlimitedSend) && candidates.length > 0 && !storageFull();
+        const canSend = sendAllowed && candidates.length > 0 && !storageFull();
         const stored = player.storage
             .map((s, idx) => { try { return { idx, s, item: JSON.parse(s) }; } catch (e) { return null; } })
             .filter(Boolean);
@@ -913,7 +917,7 @@ const showStashModal = (onDone) => {
             </div>
             <div class="button-container">
                 <button id="stash-send">${t("dgn.c.stashSend")}</button>
-            </div>` : `<p class="legacy-hint">${storageFull() ? t("wh.full") : t("smith.noItems")}</p>`}
+            </div>` : `<p class="legacy-hint">${!sendAllowed ? t("stash.locked") : storageFull() ? t("wh.full") : t("smith.noItems")}</p>`}
 
             <h4 class="smith-section">${tParams("wh.section", { n: player.storage.length, max: storageMax() })}</h4>
             <div class="legacy-list">
@@ -944,7 +948,6 @@ const showStashModal = (onDone) => {
             if (!selected) { sfxDeny.play(); return; }
             sfxEquip.play();
             stashItem(selected);
-            sentOnce = true;
             addDungeonLog(tParams("stash.stored", { r: selected.item.rarity, item: itemName(selected.item) }));
             render();
         };

@@ -68,9 +68,11 @@ and heals. Up to 3 abilities can be slotted in the loadout.
   from Menu → Current Run → Floor Replay and the dungeon loops that floor
 - **Revive**: once per 100-floor band, spend your entire gold purse
   (minimum 500,000) to revive mid-battle — the enemy is finished
-- **Warehouse**: wayside caches every 5 floors let you stash 1 item per
-  floor (up to 20 per band). Capacity starts at 20 and expands ×2
-  (40→80→160) for 200k gold each; contents persist between runs
+- **Warehouse**: wayside caches every 5 floors let you take stored
+  items back (unlimited retrieval). During Floor Replay the cache also
+  lets you send items into the warehouse (once per loop, unlimited per
+  visit). Capacity starts at 20 and expands ×2 (40→80→160) for 200k
+  gold each; contents persist between runs
 - Death ends your run — on death you may send ONE item into the warehouse;
   everything else from the run is lost
 - Rename your character from Menu → Statistics

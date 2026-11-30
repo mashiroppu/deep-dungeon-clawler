@@ -541,6 +541,11 @@ const saveData = () => {
     localStorage.setItem("volumeData", volumeData);
 }
 
+// Persist state when the page is hidden/closed — mobile browsers suspend
+// timers, so the throttled periodic save may not run before unload.
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveData(); });
+window.addEventListener("pagehide", saveData);
+
 // Calculate every player stat
 const calculateStats = () => {
     let equipmentAtkSpd = player.baseStats.atkSpd * (player.equippedStats.atkSpd / 100);

@@ -62,6 +62,12 @@ const initialDungeonLoad = () => {
         }
         if (dungeon.clearedFloors == undefined) dungeon.clearedFloors = {};
         if (dungeon.replayFloor == undefined) dungeon.replayFloor = 0;
+        // Trim legacy saves whose backlog grew unbounded (see addDungeonLog)
+        if (Array.isArray(dungeon.backlog) && dungeon.backlog.length > 300) {
+            dungeon.backlog = dungeon.backlog.slice(-300);
+        } else if (!Array.isArray(dungeon.backlog)) {
+            dungeon.backlog = [];
+        }
         if (!dungeon.statistics || typeof dungeon.statistics !== "object") {
             dungeon.statistics = { kills: 0, runtime: 0 };
         }
@@ -106,7 +112,9 @@ const dungeonCounter = () => {
     player.playtime++;
     dungeon.statistics.runtime++;
     dungeonTime.innerHTML = new Date(dungeon.statistics.runtime * 1000).toISOString().slice(11, 19);
-    saveData();
+    // Throttle the full-state save: localStorage writes are synchronous and
+    // costly on mobile. Everything else calls saveData() on change anyway.
+    if (dungeon.statistics.runtime % 5 === 0) saveData();
 }
 
 // Loads the floor and room count
@@ -123,7 +131,9 @@ const loadDungeonProgress = () => {
             dungeon.clearedFloors[dungeon.progress.floor] = true;
             dungeon.progress.floor++;
         } else {
-            // Cap floor (220) reached: the same floor loops forever
+            // On the cap floor without the boss down (e.g. fled the fight):
+            // the floor cannot advance — floorLimit only extends on a
+            // cap-boss kill (NG+), so this floor is retried.
             dungeon.loopCycle = (dungeon.loopCycle || 0) + 1;
         }
     }
@@ -353,14 +363,18 @@ const dungeonEvent = () => {
 
 // ========= Warehouse Stash Point (every 5 floors) ==========
 const stashFloorsUsed = () => player.stashUsedFloors || (player.stashUsedFloors = {});
-// Loop-aware key: replay/cap-floor cycles get a fresh stash visit each loop
+// Loop-aware key: each Floor Replay cycle gets a fresh stash visit
 const stashKey = () => `${dungeon.progress.floor}:${dungeon.loopCycle || 0}`;
 const stashPointReady = () => {
+    const looping = inStashLoop();
     const f = dungeon.progress.floor;
-    if (f % 5 !== 0 || stashFloorsUsed()[stashKey()]) return false;
+    // Normal runs: wayside cache once per 5 floors (retrieve only).
+    // Floor Replay: once per loop on any floor — sending is replay-only.
+    if ((!looping && f % 5 !== 0) || stashFloorsUsed()[stashKey()]) return false;
     const hasItems = (player.inventory.equipment || []).length + (player.equipped || []).length > 0;
     const hasStored = (player.storage || []).length > 0;
-    if ((!hasItems || storageFull()) && !hasStored) { stashFloorsUsed()[stashKey()] = true; return false; }
+    const canSend = looping && hasItems && !storageFull();
+    if (!hasStored && !canSend) { stashFloorsUsed()[stashKey()] = true; return false; }
     return true;
 };
 const stashPointEvent = () => {
@@ -371,7 +385,7 @@ const stashPointEvent = () => {
             <button id="choice1">${t("dgn.c.stash")}</button>
             <button id="choice2">${t("dgn.c.ignore")}</button>
         </div>`;
-    addDungeonLog(t("dgn.log.stashPoint"), choices);
+    addDungeonLog(inStashLoop() ? t("dgn.log.stashPoint") : t("dgn.log.stashPointRetrieve"), choices);
     document.querySelector("#choice1").onclick = function () {
         showStashModal(() => { dungeon.status.event = false; });
     };
@@ -612,6 +626,9 @@ const updateDungeonLog = (choices) => {
 // Add a log to the dungeon backlog
 const addDungeonLog = (message, choices) => {
     dungeon.backlog.push(message);
+    // Bound the backlog: it is serialized into localStorage on every save,
+    // so an unbounded log would slow saves down over a long session.
+    if (dungeon.backlog.length > 300) dungeon.backlog.splice(0, dungeon.backlog.length - 300);
     updateDungeonLog(choices);
 }
 

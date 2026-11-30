@@ -161,7 +161,6 @@ const STRINGS = {
     "cb.diffUnlocked":      { en: "New difficulty unlocked: {name}!", ja: "新しい難易度が解放された：{name}！" },
     "cb.dungeonClear":      { en: "You have cleared the dungeon!", ja: "ダンジョンを制覇した！" },
     "cb.ngPlus":            { en: "Cap boss down! NG+{n} — the dungeon extends to floor {floor}!", ja: "最奥ボス撃破！NG+{n} — ダンジョンが{floor}階まで拡張！" },
-    "cb.ngPlusLoop":        { en: "Cap boss down! NG+{n} — floor {floor} loops forever!", ja: "最奥ボス撃破！NG+{n} — {floor}階を永遠に周回します！" },
 
     // ---- Equipment / Inventory ----
     "eq.equip":             { en: "Equip", ja: "装備" },
@@ -187,10 +186,12 @@ const STRINGS = {
     "wh.expanded":          { en: "Warehouse expanded! Capacity: {max}", ja: "倉庫を拡張した！容量: {max}" },
     "wh.full":              { en: "Warehouse is full.", ja: "倉庫がいっぱいです。" },
 
-    // ---- Stash point (every 5 floors) ----
-    "dgn.log.stashPoint":   { en: "You found a wayside cache. Send ONE item to your warehouse, or take items back.", ja: "道端の物置を見つけた。アイテムを1つ倉庫へ送るか、倉庫からアイテムを取り出せる。" },
+    // ---- Stash point (every 5 floors; every loop during Floor Replay) ----
+    "dgn.log.stashPoint":   { en: "You found a wayside cache. Send items to your warehouse, or take items back.", ja: "道端の物置を見つけた。アイテムを倉庫へ送るか、倉庫からアイテムを取り出せる。" },
+    "dgn.log.stashPointRetrieve": { en: "You found a wayside cache. Take items back from your warehouse.", ja: "道端の物置を見つけた。倉庫からアイテムを取り出せる。" },
     "dgn.c.stash":          { en: "Open cache", ja: "物置を開ける" },
     "dgn.c.stashSend":      { en: "Send to Warehouse", ja: "倉庫へ送る" },
+    "stash.locked":         { en: "You can only send items to the warehouse during Floor Replay.", ja: "倉庫への送付は階層周回中のみ可能です。" },
     "wh.section":           { en: "Warehouse ({n}/{max})", ja: "倉庫（{n}/{max}）" },
     "wh.retrieve":          { en: "Take", ja: "取り出す" },
     "wh.retrieved":         { en: "You retrieved <span class=\"{r}\">{item}</span> from the warehouse.", ja: "倉庫から<span class=\"{r}\">{item}</span>を取り出した。" },

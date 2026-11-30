@@ -620,6 +620,11 @@ const updateDungeonLog = (choices) => {
         dungeonLog.appendChild(eventChoices);
     }
 
+    // Highlight the newest entry (choices div, if any, is not a <p>)
+    const entries = dungeonLog.querySelectorAll("p");
+    const latest = entries[entries.length - 1];
+    if (latest) latest.classList.add("log-latest");
+
     dungeonLog.scrollTop = dungeonLog.scrollHeight;
 }
 

@@ -398,7 +398,14 @@ button:focus {
 }
 
 #inventory .content .inventorySlots {
+    flex: 1 1 auto;
+    min-height: 0;
     padding: 0 0.7em 0.4em;
+}
+
+#inventory .content .warehouse-bar,
+#inventory .content #menu-btn {
+    flex-shrink: 0;
 }
 
 /* Menu Modal */
@@ -1509,27 +1516,6 @@ button:active {
         radial-gradient(90% 70% at 50% 30%, rgba(60, 40, 20, 0.35), transparent 70%),
         radial-gradient(120% 100% at 50% 110%, #241407 0%, #0b0b12 60%);
 }
-#title-screen::before,
-#title-screen::after {
-    content: "";
-    position: absolute;
-    inset: -20% 0;
-    pointer-events: none;
-    background-image: radial-gradient(circle, rgba(255, 190, 90, 0.9) 1.5px, transparent 2.5px);
-    background-size: 140px 140px;
-    animation: ember-rise 7s linear infinite;
-}
-#title-screen::after {
-    background-image: radial-gradient(circle, rgba(212, 175, 55, 0.55) 1px, transparent 2px);
-    background-size: 90px 90px;
-    animation-duration: 11s;
-    animation-direction: reverse;
-    opacity: 0.6;
-}
-@keyframes ember-rise {
-    from { transform: translateY(15%); }
-    to   { transform: translateY(-15%); }
-}
 #title-screen h1 {
     font-size: 2.09rem;
     letter-spacing: 3px;
@@ -1802,4 +1788,184 @@ body[data-lang="ja"] #allocate-stats .row select {
     font-size: 0.7rem;
     opacity: 0.65;
     margin: 0.25rem 0 0.6rem;
+}
+
+/* =========================================================
+   Design pass — journal chrome
+   パレットは据え置き（黒×金〜灰）。罫線・質感・タイポで品位を上げる。
+   ========================================================= */
+
+/* ---- Panels: 内側に金のヘアラインを通す ---- */
+.primary-panel,
+.stat-panel .box,
+.battle-info-panel {
+    box-shadow:
+        inset 0 0 0 1px rgba(212, 175, 55, 0.10),
+        inset 0 0 18px rgba(0, 0, 0, 0.6),
+        0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* ---- Modal: 天面に淡い金の光を落とす ---- */
+.modal-container .content {
+    background:
+        linear-gradient(180deg, rgba(212, 175, 55, 0.06) 0%, transparent 32%),
+        linear-gradient(180deg, #1b1b28 0%, #101018 100%);
+}
+
+/* ---- Modal見出し: 小さく字間を空けて石碑っぽく ---- */
+.modal-container .content h1,
+.modal-container .content h3,
+.modal-container .content h4 {
+    letter-spacing: 0.14em;
+}
+
+/* ---- 見出し行だけ下に金の罫線（2段目の行には引かない） ---- */
+.content-head:has(h1),
+.content-head:has(h3),
+.content-head:has(h4) {
+    border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+    padding-bottom: 0.6em;
+}
+
+/* ---- ボタン: ホバーで金属面を走る光沢（ability-btnは独自仕様なので除外） ---- */
+button:not(.ability-btn) {
+    position: relative;
+    overflow: hidden;
+}
+button:not(.ability-btn)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg,
+        transparent 42%,
+        rgba(255, 240, 190, 0.16) 50%,
+        transparent 58%);
+    transform: translateX(-130%);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+}
+button:not(.ability-btn):hover::after {
+    transform: translateX(130%);
+}
+
+/* ---- Dungeon head: ステータス行を見出し罫線で締める ---- */
+.dungeon-head {
+    border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+    padding-bottom: 0.45em;
+}
+
+/* ---- 現在の行動行: 金のステータスライン ---- */
+.logBox #dungeonAction {
+    color: var(--gold);
+    letter-spacing: 0.14em;
+    font-size: 0.95rem;
+    border-top: 1px solid rgba(212, 175, 55, 0.14);
+    border-bottom: 1px solid rgba(212, 175, 55, 0.14);
+    padding-top: 0.5em;
+    padding-bottom: 0.5em;
+}
+
+/* ---- ログ: 項目に左の金の刻み線、最新行だけ明るく ---- */
+#dungeonLog p,
+#combatLogBox p {
+    border-left: 2px solid rgba(212, 175, 55, 0.12);
+    padding-left: 0.6em;
+    margin-left: 0.2em;
+}
+#dungeonLog p.log-latest,
+#combatLogBox p.log-latest {
+    border-left-color: var(--gold);
+    animation: log-in 0.45s ease both;
+}
+@keyframes log-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ---- ステータス箱: 見出しを金の小見出しに ---- */
+.stat-panel .box h4 {
+    color: var(--gold);
+    letter-spacing: 0.1em;
+}
+
+/* ---- メイン行動ボタンと選択肢: 金の縁を意識させる ---- */
+#dungeonActivity {
+    border-color: var(--gold-dim);
+    color: var(--gold);
+    letter-spacing: 0.08em;
+}
+.decision-panel button {
+    border-color: var(--gold-dim);
+}
+
+/* ---- 名前入力: 石版に刻まれたような窪み ---- */
+#character-creation input {
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid var(--gold-dim);
+    color: var(--ink);
+    padding: 0.5em 0.8em;
+    text-align: center;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.65);
+}
+#character-creation input:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow:
+        inset 0 0 14px rgba(0, 0, 0, 0.65),
+        0 0 12px rgba(212, 175, 55, 0.28);
+}
+
+/* ---- Title screen: 額縁と金の題字 ---- */
+#title-screen {
+    box-shadow:
+        inset 0 0 0 1px rgba(212, 175, 55, 0.30),
+        inset 0 0 90px rgba(0, 0, 0, 0.55);
+}
+#title-screen p {
+    letter-spacing: 0.18em;
+    color: #cfc7b2;
+}
+
+/* 石のアーチ門: 内側から暖色に光り、床へ光が漏れる */
+.title-gate {
+    position: absolute;
+    left: 50%;
+    bottom: -8%;
+    width: 12rem;
+    height: 16rem;
+    transform: translateX(-50%);
+    border-radius: 7rem 7rem 0 0 / 9rem 9rem 0 0;
+    background:
+        radial-gradient(75% 62% at 50% 80%,
+            rgba(255, 182, 84, 0.60) 0%,
+            rgba(170, 86, 28, 0.20) 52%,
+            transparent 78%),
+        linear-gradient(180deg, #0b0812 0%, #040309 100%);
+    box-shadow:
+        0 0 70px rgba(255, 150, 50, 0.22),
+        inset 0 0 40px rgba(0, 0, 0, 0.8);
+    z-index: 0;
+    pointer-events: none;
+    animation: gate-breathe 6.5s ease-in-out infinite;
+}
+.title-gate::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -1.4rem;
+    width: 18rem;
+    height: 3.2rem;
+    transform: translateX(-50%);
+    background: radial-gradient(50% 50% at 50% 50%,
+        rgba(255, 172, 72, 0.30), transparent 70%);
+    filter: blur(3px);
+    animation: gate-spill 6.5s ease-in-out infinite;
+}
+@keyframes gate-breathe {
+    0%, 100% { filter: brightness(0.88); }
+    50%      { filter: brightness(1.15); }
+}
+@keyframes gate-spill {
+    0%, 100% { opacity: 0.55; transform: translateX(-50%) scaleX(0.92); }
+    50%      { opacity: 1;    transform: translateX(-50%) scaleX(1.06); }
 }

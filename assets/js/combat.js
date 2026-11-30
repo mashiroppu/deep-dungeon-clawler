@@ -595,6 +595,10 @@ const updateCombatLog = () => {
         combatLogBox.appendChild(logElement);
     }
 
+    const combatEntries = combatLogBox.querySelectorAll("p");
+    const combatLatest = combatEntries[combatEntries.length - 1];
+    if (combatLatest) combatLatest.classList.add("log-latest");
+
     if (enemyDead) {
         let button = document.createElement("div");
         button.className = "decision-panel";

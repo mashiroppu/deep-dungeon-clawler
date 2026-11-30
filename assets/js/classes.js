@@ -10,12 +10,12 @@ const CLASSES = {
 // Each class: 6 abilities with distinct roles (nuke / multi-hit / DoT / CC / buff / sustain / defense / finisher)
 const ABILITIES = {
     // ===== Warrior: balanced bruiser — nuke, control, defense, buffs, sustain, finisher =====
-    cleave:        { cls: "warrior", lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Cleave",          desc: "Deal 260% ATK damage.",                                  icon: "ra-axe" },
-    temporal_snare:{ cls: "warrior", lvl: 8,  cd: 6, rec: 1, uses: 3, name: "Temporal Snare",   desc: "150% ATK dmg, enemy ATK.SPD -50% for 6s.",                 icon: "ra-hourglass-sand" },
-    shield_wall:   { cls: "warrior", lvl: 5,  cd: 5.5, rec: 1, uses: 2, name: "Shield Wall",    desc: "Shield 25% max HP + take 25% less damage for 8s.",       icon: "ra-shield" },
-    warcry:        { cls: "warrior", lvl: 12, cd: 5, rec: 1, uses: 3, name: "War Cry",         desc: "+35% damage for 12s.",                                     icon: "ra-lightning-storm" },
-    undying_oath:  { cls: "warrior", lvl: 20, cd: 6.5, rec: 1.25, uses: 2, name: "Undying Oath",   desc: "100% ATK dmg + regen 3% max HP/s for 10s.",               icon: "ra-crowned-heart" },
-    execute:       { cls: "warrior", lvl: 25, cd: 7.5, rec: 1.25, uses: 2, name: "Execute",         desc: "220% ATK dmg — 550% if enemy HP is below 30%.",          icon: "ra-sword" },
+    cleave:        { cls: "warrior", lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Cleave",          desc: "Deal 260% ATK damage.",                                  icon: "img:assets/icon/abilities/cleave.png?v=2" },
+    temporal_snare:{ cls: "warrior", lvl: 8,  cd: 6, rec: 1, uses: 3, name: "Temporal Snare",   desc: "150% ATK dmg, enemy ATK.SPD -50% for 6s.",                 icon: "img:assets/icon/abilities/temporal-snare.png?v=2" },
+    shield_wall:   { cls: "warrior", lvl: 5,  cd: 5.5, rec: 1, uses: 2, name: "Shield Wall",    desc: "Shield 25% max HP + take 25% less damage for 8s.",       icon: "img:assets/icon/abilities/shield-wall.png?v=2" },
+    warcry:        { cls: "warrior", lvl: 12, cd: 5, rec: 1, uses: 3, name: "War Cry",         desc: "+35% damage for 12s.",                                     icon: "img:assets/icon/abilities/war-cry.png?v=2" },
+    undying_oath:  { cls: "warrior", lvl: 20, cd: 6.5, rec: 1.25, uses: 2, name: "Undying Oath",   desc: "100% ATK dmg + regen 3% max HP/s for 10s.",               icon: "img:assets/icon/abilities/undying-oath.png?v=2" },
+    execute:       { cls: "warrior", lvl: 25, cd: 7.5, rec: 1.25, uses: 2, name: "Execute",         desc: "220% ATK dmg — 550% if enemy HP is below 30%.",          icon: "img:assets/icon/abilities/execute.png?v=2" },
     // ===== Mage: glass cannon — nuke, multi-hit, DoT, slow, hard CC, shield =====
     fireball:      { cls: "mage",    lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, name: "Fireball",        desc: "350% ATK dmg, ignores 50% DEF.",                          icon: "ra-fire-breath" },
     petrify:       { cls: "mage",    lvl: 8,  cd: 6, rec: 1, uses: 3, name: "Petrify",          desc: "150% dmg. Builds petrify (5 stacks = petrified 4s: no attacks, +25% dmg taken). Hits during petrify deal bonus damage.", icon: "ra-hourglass" },

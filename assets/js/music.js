@@ -1,13 +1,15 @@
 // Volume settings
 let volume;
-if (JSON.parse(localStorage.getItem("volumeData")) == undefined) {
+let savedVolume = null;
+try { savedVolume = JSON.parse(localStorage.getItem("volumeData")); } catch (e) {}
+if (savedVolume == undefined) {
     volume = {
         master: 100 / 100,
         bgm: (80 / 100) / 2,
         sfx: 100 / 100
     }
 } else {
-    volume = JSON.parse(localStorage.getItem("volumeData"));
+    volume = savedVolume;
 }
 
 

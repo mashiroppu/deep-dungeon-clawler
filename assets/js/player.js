@@ -1,4 +1,8 @@
-let player = JSON.parse(localStorage.getItem("playerData"));
+let player = null;
+try { player = JSON.parse(localStorage.getItem("playerData")); } catch (e) {
+    // Corrupt save: drop it so the game can start fresh instead of hard-freezing
+    try { localStorage.removeItem("playerData"); } catch (e2) {}
+}
 // Migrate renamed passive
 if (player && player.skills) {
     player.skills = player.skills.map(s => s === "Aegis Renewal" ? "Blood Tithe" : s);
@@ -7,6 +11,16 @@ if (player && player.skills) {
 if (player) {
     player.crystals = player.crystals || 0;
     player.crystalWard = !!player.crystalWard;
+    // Migrate legacy warehouse storage into the warded stash (one-time amnesty)
+    if (Array.isArray(player.storage) && player.storage.length) {
+        player.wardedItems = (player.wardedItems || []).concat(player.storage);
+        player.storage = [];
+    }
+    player.wardedItems = player.wardedItems || [];
+    // Normalize legacy numeric difficulty (0-9) to tier keys
+    if (typeof player.difficulty === "number" || player.difficulty === 0) {
+        player.difficulty = ["normal","hard","terror","abyss","inferno","eclipse","oblivion","genesis","apocalypse","omega"][player.difficulty] || "normal";
+    }
     player.levelCapUpgrades = Number(player.levelCapUpgrades) || 0;
 }
 // Level cap: base 500, +10 per crystal upgrade purchase (100 crystals each), max 1000
@@ -67,6 +81,9 @@ const playerLvlUp = () => {
     player.lvl++;
     player.exp.lvlGained++;
     player.exp.expMax += expMaxIncrease;
+
+    // Meta-progression: cumulative level counter for achievements
+    if (typeof achvTrack === "function") achvTrack("levels");
 
     // Increase player bonus stats per level
     player.bonusStats.hp += 4;
@@ -153,23 +170,6 @@ const refreshCombatHp = () => {
     if (hpDmg) hpDmg.style.width = `${player.stats.hpPercent}%`;
 };
 
-// Warehouse bar inside the inventory modal
-const updateWarehouseBar = () => {
-    const info = document.querySelector("#warehouse-info");
-    const btn = document.querySelector("#warehouse-expand");
-    if (!info || !btn) return;
-    player.storage = player.storage || [];
-    info.textContent = tParams("wh.info", { n: player.storage.length, max: storageMax() });
-    if (storageTier() >= STORAGE_MAX_TIER) {
-        btn.textContent = t("wh.maxed");
-        btn.disabled = true;
-    } else {
-        btn.textContent = tParams("wh.expand", { c: nFormatter(STORAGE_EXPAND_COST) });
-        btn.disabled = player.gold < STORAGE_EXPAND_COST;
-    }
-    btn.onclick = () => { if (expandStorage()) updateWarehouseBar(); };
-};
-
 // Opens inventory
 const openInventory = () => {
     sfxOpen.play();
@@ -229,7 +229,6 @@ const openInventory = () => {
         let rarity = sellRarityElement.value;
         sellRarityElement.className = rarity;
     };
-    updateWarehouseBar();
     // The modal was hidden during prior playerLoadStats() calls, so its
     // lists are stale — render them now that it is open.
     showInventory();
@@ -322,7 +321,9 @@ const generateLvlStats = (percentages) => {
         const cost = lvlRerollCost();
         if (player.gold < cost) { sfxDeny.play(); return; }
         player.gold -= cost;
+        if (typeof achvTrack === "function") achvTrack("goldSpent", cost);
         lvlRerollCount++;
+        if (typeof achvTrack === "function") achvTrack("rerolls");
         sfxSell.play();
         playerLoadStats();
         saveData();
@@ -348,6 +349,7 @@ const generateLvlStats = (percentages) => {
                 if (!lvlupClickOk()) return;
                 sfxItem.play();
                 player.bonusStats[selectedStats[i]] = (player.bonusStats[selectedStats[i]] || 0) + percentages[selectedStats[i]];
+                if (typeof achvTrack === "function") achvTrack("statups");
                 if (selectedStats[i] === "thorns") {
                     player.bonusStats.thorns = Math.min(10, player.bonusStats.thorns);
                 }

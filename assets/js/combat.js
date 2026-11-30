@@ -14,6 +14,7 @@ const applyPlayerHeal = (amount) => {
         hp = Math.min(hp, player.stats.hpMax * 0.51);
     }
     player.stats.hp = Math.min(player.stats.hpMax, hp);
+    if (amount > 0 && typeof achvBattleHeal === "function") achvBattleHeal(amount);
     // SURGE: healing empowers the next attack for 5s
     const surgePct = (player.equippedStats && player.equippedStats.healSurge) || 0;
     if (amount > 0 && surgePct > 0) {
@@ -23,6 +24,7 @@ const applyPlayerHeal = (amount) => {
 
 // ========== Validation ==========
 const hpValidation = () => {
+    if (typeof achvSyncHp === "function") achvSyncHp();
     // Prioritizes player death before the enemy
     if (!playerDead && player.stats.hp < 1) {
         // Second Wind: survive lethal damage once per battle at 1 HP
@@ -50,19 +52,15 @@ const hpValidation = () => {
             combatPanel.style.display = "none";
 
             const finishDeath = () => {
+                if (typeof achvOnDeath === "function") achvOnDeath(enemy);
                 clearInterval(dungeonTimer);
                 clearInterval(playTimer);
                 progressReset();
                 runLoad("title-screen", "flex");
             };
-            // Crystal Ward: all gear is stashed automatically, no legacy pick
-            if (player.crystalWard) {
-                wardStashAll();
-                finishDeath();
-            } else {
-                // Legacy: choose one item to carry into storage before the run resets
-                showLegacyModal(finishDeath);
-            }
+            // Crystal Ward: warded gear is stashed for return next run; the rest is lost
+            stashWardedItems();
+            finishDeath();
         };
         endCombat();
     } else if (!enemyDead && enemy.stats.hp < 1) {
@@ -80,6 +78,7 @@ const hpValidation = () => {
         if (enemy.mods && enemy.mods.includes("volatile")) {
             const boom = Math.round(player.stats.hpMax * 0.08);
             player.stats.hp -= boom;
+            if (typeof achvBattleHurt === "function") achvBattleHurt(boom);
             addCombatLog(tParams("cb.explode", { name: enemy.name, dmg: nFormatter(boom) }));
             if (player.stats.hp < 1) {
                 player.stats.hp = 0;
@@ -89,12 +88,15 @@ const hpValidation = () => {
         }
         player.kills++;
         dungeon.statistics.kills++;
+        if (typeof achvOnKill === "function") achvOnKill(enemy, achvBattle);
         addCombatLog(tParams("cb.enemyDied", { name: enemy.name, time: new Date(combatSeconds * 1000).toISOString().substring(14, 19) }));
         addCombatLog(tParams("cb.earnedExp", { exp: nFormatter(enemy.rewards.exp) }))
         playerExpGain();
         const goldGain = Math.round(enemy.rewards.gold * (1 + ((player.equippedStats && player.equippedStats.goldFind) || 0) / 100));
         addCombatLog(tParams("cb.droppedGold", { name: enemy.name, icon: '<i class="fas fa-coins" style="color: #FFD700;"></i>', g: nFormatter(goldGain) }))
         player.gold += goldGain;
+        if (typeof achvTrack === "function") achvTrack("goldEarned", goldGain);
+        if (typeof achvGoldKill === "function") achvGoldKill(goldGain);
         playerLoadStats();
         if (enemy.rewards.drop) {
             createEquipmentPrint("combat");
@@ -102,6 +104,7 @@ const hpValidation = () => {
         if (enemy.crystalDrop || (enemy.named && Math.random() < 1 / 3)) {
             const gems = (enemy.crystalDrop ? 2 : 1) + diffTierOfFloor(dungeon.progress.floor);
             player.crystals = (player.crystals || 0) + gems;
+            if (typeof achvTrack === "function") achvTrack("crystalsEarned", gems);
             addCombatLog(tParams("cb.crystalDrop", { name: enemy.name, n: gems }));
             saveData();
         }
@@ -129,6 +132,7 @@ const hpValidation = () => {
                 // every cycle, endlessly. Enemies/rewards scale with ngPlus.
                 dungeon.clearedTiers[tier] = true;
                 player.ngPlus = (player.ngPlus || 0) + 1;
+                if (typeof achvTrack === "function") achvTrack("ngp");
                 dungeon.progress.floorLimit += 20;
                 addCombatLog(tParams("cb.ngPlus", { n: player.ngPlus, floor: dungeon.progress.floorLimit }));
                 saveData();
@@ -276,6 +280,7 @@ const playerAttack = () => {
 
     // Apply the calculations to combat
     enemy.stats.hp -= damage;
+    if (damage > 0 && typeof achvBattleAttack === "function") achvBattleAttack(damage, crit);
     if (!dodged) {
         player.openerReady = false;
         player.hunterStacks = Math.min((player.hunterStacks || 0) + 1, 20);
@@ -290,6 +295,7 @@ const playerAttack = () => {
         const refDmg = Math.round(damage * enemy.thornsPct / 100);
         if (refDmg > 0) {
             player.stats.hp -= refDmg;
+            if (typeof achvBattleHurt === "function") achvBattleHurt(refDmg);
             addCombatLog(tParams("cb.reflects", { name: enemy.name, dmg: nFormatter(refDmg) }));
         }
     }
@@ -303,7 +309,7 @@ const playerAttack = () => {
         applyPlayerHeal(Math.round(damage * siphonPct / 100));
     }
     // VAMP: lifesteal — heal for a % of all damage dealt (in addition to the on-kill heal)
-    const vampLsPct = player.stats.vamp || 0;
+    const vampLsPct = vampLifestealPct();
     if (!dodged && damage > 0 && vampLsPct > 0) {
         applyPlayerHeal(Math.round(damage * vampLsPct / 100));
     }
@@ -323,13 +329,17 @@ const playerAttack = () => {
         player.invulnUntil = Date.now() + invulnSec * 1000;
     }
 
-    // Afterimage: 30% chance per attack to strike again at 50% damage, can chain (max 10)
-    if (!enemyDead && !dodged && (player.combatBuffs || []).some(b => b.type === "afterimage" && b.expire > Date.now())) {
+    // Afterimage: chance per attack to strike again at bonus damage, can chain (max 10)
+    // Chance/damage scale with the ability's upgrade rank (buff.pow = fraction of original)
+    const afterimageBuff = (player.combatBuffs || []).find(b => b.type === "afterimage" && b.expire > Date.now());
+    if (!enemyDead && !dodged && afterimageBuff) {
+        const pw = afterimageBuff.pow ?? 0.35;
         let chains = 0;
-        while (chains < 10 && !enemyDead && Math.random() < 0.3) {
+        while (chains < 10 && !enemyDead && Math.random() < 0.3 * pw) {
             chains++;
-            const bonus = Math.max(1, Math.round(damage * 0.5));
+            const bonus = Math.max(1, Math.round(damage * 0.5 * pw));
             enemy.stats.hp -= bonus;
+            if (typeof achvBattleDmg === "function") achvBattleDmg("attack", bonus);
             spawnDamageNumber(bonus, false);
         }
         if (chains) addCombatLog(tParams("cb.afterimages", { name: player.name, n: chains, s: chains > 1 ? "s" : "" }));
@@ -341,6 +351,7 @@ const playerAttack = () => {
         for (let i = 0; i < burstStacks && enemy.stats.hp > 0; i++) {
             const frag = Math.max(1, Math.round(damage * 0.10));
             enemy.stats.hp -= frag;
+            if (typeof achvBattleDmg === "function") achvBattleDmg("attack", frag);
             spawnDamageNumber(frag, false);
             frags++;
         }
@@ -351,6 +362,7 @@ const playerAttack = () => {
     if (!dodged && flourishPct > 0 && enemy.stats.hp > 0 && Math.random() * 100 < flourishPct) {
         const bonus = Math.max(1, damage);
         enemy.stats.hp -= bonus;
+        if (typeof achvBattleDmg === "function") achvBattleDmg("attack", bonus);
         spawnDamageNumber(bonus, crit);
         addCombatLog(tParams("cb.flourish", { name: player.name, target: enemy.name }));
     }
@@ -494,10 +506,12 @@ const enemyAttack = () => {
 
     // Apply the calculations
     player.stats.hp -= damage;
+    if (damage > 0 && typeof achvBattleHurt === "function") achvBattleHurt(damage);
     // Boss phase effect: Twin Strikes — chance of a follow-up hit
     if (enemy.doubleStrike > 0 && damage > 0 && Math.random() < enemy.doubleStrike) {
         const bonus = Math.max(1, Math.round(damage * 0.6));
         player.stats.hp -= bonus;
+        if (typeof achvBattleHurt === "function") achvBattleHurt(bonus);
         spawnDamageNumber(bonus, false);
         addCombatLog(tParams("cb.doubleStrike", { name: enemy.name }));
     }
@@ -513,21 +527,27 @@ const enemyAttack = () => {
         const thornAtkPct = ((player.equippedStats && player.equippedStats.atkPct) || 0);
         const refDmg = Math.round(damage * (thornsPct / 100) * (player.stats.atk / 10) * (1 + thornAtkPct / 100));
         enemy.stats.hp -= refDmg;
+        if (refDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("thorns", refDmg);
         // THORN VIPER: thorns heal a % of max HP; VAMPTHORN: heal a % of reflected damage
         const thornViperPct = (player.equippedStats && player.equippedStats.thornViper) || 0;
         const vampThornsPct = (player.equippedStats && player.equippedStats.vampThorns) || 0;
         if (thornViperPct > 0) applyPlayerHeal(Math.round(player.stats.hpMax * thornViperPct / 100));
         if (vampThornsPct > 0) applyPlayerHeal(Math.round(refDmg * vampThornsPct / 100));
-        // Thorns Nova: reflected damage bursts for +50%
-        if ((player.combatBuffs || []).some(b => b.type === "thornsNova" && b.expire > Date.now())) {
-            enemy.stats.hp -= Math.round(refDmg * 0.5);
+        // Thorns Nova: reflected damage bursts for a bonus (scales with ability rank)
+        const novaBuff = (player.combatBuffs || []).find(b => b.type === "thornsNova" && b.expire > Date.now());
+        if (novaBuff) {
+            const novaDmg = Math.round(refDmg * 0.5 * (novaBuff.pow ?? 0.35));
+            enemy.stats.hp -= novaDmg;
+            if (novaDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("thorns", novaDmg);
         }
     }
     // Aegis Thorns skill
     objectValidation();
     if (player.skills.includes("Aegis Thorns")) {
         // Enemies receive 20% of the damage they dealt
-        enemy.stats.hp -= Math.round((20 * damage) / 100);
+        const aegisDmg = Math.round((20 * damage) / 100);
+        enemy.stats.hp -= aegisDmg;
+        if (aegisDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("reflect", aegisDmg);
     }
     // Blood Tithe: taking damage heals 6% of max HP
     if (player.skills.includes("Blood Tithe") && damage > 0) {
@@ -538,6 +558,7 @@ const enemyAttack = () => {
     if (reflectPct > 0 && damage > 0) {
         const refDmg = Math.round(damage * reflectPct / 100);
         enemy.stats.hp -= refDmg;
+        if (refDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("reflect", refDmg);
         addCombatLog(tParams("cb.reflects", { name: player.name, dmg: nFormatter(refDmg) }));
         spawnDamageNumber(refDmg, false);
     }
@@ -652,6 +673,7 @@ const startCombat = (battleMusic) => {
     player.openerReady = true;
     player.hunterStacks = 0;
     player.surgeNext = null;
+    if (typeof achvBattleReset === "function") achvBattleReset();
     delete player.hot;
     if (enemy) { delete enemy.petrifyStacks; enemy.petrifiedUntil = 0; }
     // Trial regen: while below 50% HP, recover REGEN% of max HP every 0.5s
@@ -707,6 +729,7 @@ const endCombat = () => {
     bgmBattleBoss.stop();
     sfxCombatEnd.play();
     player.inCombat = false;
+    if (typeof achvBattleCommit === "function") achvBattleCommit();
     // Skill validation
     if (player.skills.includes("Rampager")) {
         // Remove Rampager attack buff
@@ -743,10 +766,12 @@ const reviveCombat = () => {
     if (!reviveAvailable()) { sfxDeny.play(); return; }
     sfxConfirm.play();
     player.reviveUsedBands[reviveBand()] = true;
+    if (typeof achvTrack === "function") achvTrack("revives");
     player.crystals -= REVIVE_CRYSTAL_COST;
     player.stats.hp = Math.max(1, Math.round(player.stats.hpMax * 0.5));
     player.stats.hpPercent = Math.round((player.stats.hp / player.stats.hpMax) * 100);
     playerDead = false;
+    if (typeof achvBattle !== "undefined") achvBattle.revived = true;
     // The battle ends as a victory: enemy is defeated and rewards are granted
     enemy.stats.hp = 0;
     hpValidation();
@@ -757,6 +782,7 @@ const reviveCombat = () => {
 // Flee mid-combat: no rewards, return to dungeon exploration
 const fleeCombat = () => {
     sfxConfirm.play();
+    if (typeof achvOnFlee === "function") achvOnFlee(enemy);
     endCombat();
     addDungeonLog(tParams("dgn.log.fleeFrom", { name: enemy.name }));
 

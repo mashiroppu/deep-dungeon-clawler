@@ -10,40 +10,40 @@ const CLASSES = {
 // Each class: 6 abilities with distinct roles (nuke / multi-hit / DoT / CC / buff / sustain / defense / finisher)
 const ABILITIES = {
     // ===== Warrior: balanced bruiser — nuke, control, defense, buffs, sustain, finisher =====
-    cleave:        { cls: "warrior", lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Cleave",          desc: "Deal 260% ATK damage.",                                  icon: "img:assets/icon/abilities/cleave.png?v=2" },
-    temporal_snare:{ cls: "warrior", lvl: 8,  cd: 6, rec: 1, uses: 3, name: "Temporal Snare",   desc: "150% ATK dmg, enemy ATK.SPD -50% for 6s.",                 icon: "img:assets/icon/abilities/temporal-snare.png?v=2" },
-    shield_wall:   { cls: "warrior", lvl: 5,  cd: 5.5, rec: 1, uses: 2, name: "Shield Wall",    desc: "Shield 25% max HP + take 25% less damage for 8s.",       icon: "img:assets/icon/abilities/shield-wall.png?v=2" },
-    warcry:        { cls: "warrior", lvl: 12, cd: 5, rec: 1, uses: 3, name: "War Cry",         desc: "+35% damage for 12s.",                                     icon: "img:assets/icon/abilities/war-cry.png?v=2" },
-    undying_oath:  { cls: "warrior", lvl: 20, cd: 6.5, rec: 1.25, uses: 2, name: "Undying Oath",   desc: "100% ATK dmg + regen 3% max HP/s for 10s.",               icon: "img:assets/icon/abilities/undying-oath.png?v=2" },
-    execute:       { cls: "warrior", lvl: 25, cd: 7.5, rec: 1.25, uses: 2, name: "Execute",         desc: "220% ATK dmg — 550% if enemy HP is below 30%.",          icon: "img:assets/icon/abilities/execute.png?v=2" },
+    cleave:        { cls: "warrior", lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Cleave",          descT: "Deal {0}% ATK damage.", vals: [260], icon: "img:assets/icon/abilities/cleave.png?v=2" },
+    temporal_snare:{ cls: "warrior", lvl: 8,  cd: 6, rec: 1, uses: 3, name: "Temporal Snare",   descT: "{0}% ATK dmg, enemy ATK.SPD -{1}% for 6s.", vals: [150, 50], icon: "img:assets/icon/abilities/temporal-snare.png?v=2" },
+    shield_wall:   { cls: "warrior", lvl: 5,  cd: 5.5, rec: 1, uses: 2, name: "Shield Wall",    descT: "Shield {0}% max HP + take {1}% less damage for 8s.", vals: [25, 25], icon: "img:assets/icon/abilities/shield-wall.png?v=2" },
+    warcry:        { cls: "warrior", lvl: 12, cd: 5, rec: 1, uses: 3, name: "War Cry",         descT: "+{0}% damage for 12s.", vals: [35], icon: "img:assets/icon/abilities/war-cry.png?v=2" },
+    undying_oath:  { cls: "warrior", lvl: 20, cd: 6.5, rec: 1.25, uses: 2, name: "Undying Oath",   descT: "{0}% ATK dmg + regen {1}% max HP/s for 10s.", vals: [100, 3], icon: "img:assets/icon/abilities/undying-oath.png?v=2" },
+    execute:       { cls: "warrior", lvl: 25, cd: 7.5, rec: 1.25, uses: 2, name: "Execute",         descT: "{0}% ATK dmg — {1}% if enemy HP is below 30%.", vals: [220, 550], icon: "img:assets/icon/abilities/execute.png?v=2" },
     // ===== Mage: glass cannon — nuke, multi-hit, DoT, slow, hard CC, shield =====
-    fireball:      { cls: "mage",    lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, name: "Fireball",        desc: "350% ATK dmg, ignores 50% DEF.",                          icon: "ra-fire-breath" },
-    petrify:       { cls: "mage",    lvl: 8,  cd: 6, rec: 1, uses: 3, name: "Petrify",          desc: "150% dmg. Builds petrify (5 stacks = petrified 4s: no attacks, +25% dmg taken). Hits during petrify deal bonus damage.", icon: "ra-hourglass" },
-    flame_nova:    { cls: "mage",    lvl: 5,  cd: 4, rec: 0.75, uses: 3, name: "Flame Nova",      desc: "200% ATK dmg + burn (1.5% max HP/s for 8s).",             icon: "ra-fire-ring" },
-    frostbolt:     { cls: "mage",    lvl: 12, cd: 4, rec: 0.75, uses: 3, name: "Frostbolt",       desc: "180% dmg, slows enemy ATK.SPD 35%/6s.",                   icon: "ra-snowflake" },
-    stasis:        { cls: "mage",    lvl: 15, cd: 8, rec: 1.25, uses: 2, name: "Stasis",          desc: "Freezes enemy for 2s (ATK.SPD -95%).",                    icon: "ra-hourglass" },
-    mana_shield:   { cls: "mage",    lvl: 25, cd: 5.5, rec: 1, uses: 3, name: "Mana Shield",     desc: "Shield absorbing 45% of max HP.",                          icon: "ra-potion" },
+    fireball:      { cls: "mage",    lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, name: "Fireball",        descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [350], icon: "ra-fire-breath" },
+    petrify:       { cls: "mage",    lvl: 8,  cd: 6, rec: 1, uses: 3, name: "Petrify",          descT: "{0}% dmg. Builds petrify (5 stacks = petrified 4s: no attacks, +25% dmg taken). Hits during petrify deal bonus damage.", vals: [150], icon: "ra-hourglass" },
+    flame_nova:    { cls: "mage",    lvl: 5,  cd: 4, rec: 0.75, uses: 3, name: "Flame Nova",      descT: "{0}% ATK dmg + burn ({1}% max HP/s for 8s).", vals: [200, 1.5], icon: "ra-fire-ring" },
+    frostbolt:     { cls: "mage",    lvl: 12, cd: 4, rec: 0.75, uses: 3, name: "Frostbolt",       descT: "{0}% dmg, slows enemy ATK.SPD {1}%/6s.", vals: [180, 35], icon: "ra-snowflake" },
+    stasis:        { cls: "mage",    lvl: 15, cd: 8, rec: 1.25, uses: 2, name: "Stasis",          descT: "Freezes enemy for 2s (ATK.SPD -{0}%).", vals: [95], icon: "ra-hourglass" },
+    mana_shield:   { cls: "mage",    lvl: 25, cd: 5.5, rec: 1, uses: 3, name: "Mana Shield",     descT: "Shield absorbing {0}% of max HP.", vals: [45], icon: "ra-potion" },
     // ===== Rogue: speedster — nuke, atk-spd buff, poison, defense, crit buff, multi-hit =====
-    backstab:      { cls: "rogue",   lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Backstab",        desc: "Deal 350% ATK damage.",                                    icon: "ra-diving-dagger" },
-    fan_of_knives: { cls: "rogue",   lvl: 1,  cd: 3.8, rec: 0.75, uses: 5, name: "Fan of Knives",   desc: "180% ATK dmg, +30% ATK.SPD for 6s.",                       icon: "ra-arrow-cluster" },
-    venom_dagger:  { cls: "rogue",   lvl: 5,  cd: 4.8, rec: 1, uses: 3, name: "Venom Dagger",    desc: "120% ATK dmg + poison (1.25% max HP/s for 8s).",          icon: "ra-poison-cloud" },
-    godspeed:      { cls: "rogue",   lvl: 12, cd: 7, rec: 1.25, uses: 2, name: "Godspeed",        desc: "+100% ATK.SPD for 10s.",                                   icon: "ra-dash" },
-    deadly_precision:{ cls: "rogue", lvl: 18, cd: 5, rec: 1, uses: 2, name: "Deadly Precision",desc: "300% ATK dmg, +30% crit rate for 8s.",                  icon: "ra-targeted" },
-    thousand_cuts: { cls: "rogue",   lvl: 25, cd: 6, rec: 1, uses: 5, name: "Thousand Cuts",   desc: "7 hits of 70% ATK damage.",                               icon: "ra-daggers" },
+    backstab:      { cls: "rogue",   lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Backstab",        descT: "Deal {0}% ATK damage.", vals: [350], icon: "ra-diving-dagger" },
+    fan_of_knives: { cls: "rogue",   lvl: 1,  cd: 3.8, rec: 0.75, uses: 5, name: "Fan of Knives",   descT: "{0}% ATK dmg, +{1}% ATK.SPD for 6s.", vals: [180, 30], icon: "ra-arrow-cluster" },
+    venom_dagger:  { cls: "rogue",   lvl: 5,  cd: 4.8, rec: 1, uses: 3, name: "Venom Dagger",    descT: "{0}% ATK dmg + poison ({1}% max HP/s for 8s).", vals: [120, 1.25], icon: "ra-poison-cloud" },
+    godspeed:      { cls: "rogue",   lvl: 12, cd: 7, rec: 1.25, uses: 2, name: "Godspeed",        descT: "+{0}% ATK.SPD for 10s.", vals: [100], icon: "ra-dash" },
+    deadly_precision:{ cls: "rogue", lvl: 18, cd: 5, rec: 1, uses: 2, name: "Deadly Precision",descT: "{0}% ATK dmg, +{1}% crit rate for 8s.", vals: [300, 30], icon: "ra-targeted" },
+    thousand_cuts: { cls: "rogue",   lvl: 25, cd: 6, rec: 1, uses: 5, name: "Thousand Cuts",   descT: "7 hits of {0}% ATK damage.", vals: [70], icon: "ra-daggers" },
     // ===== Lancer: reach fighter — pierce nukes, atk-spd, sweep control, stun, atk debuff, ultimate =====
-    impale:        { cls: "lancer",  lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Impale",          desc: "300% ATK dmg, pierces 25% of DEF.",                        icon: "ra-spear-head" },
-    dragon_thrust: { cls: "lancer",  lvl: 1,  cd: 3.8, rec: 0.75, uses: 4, name: "Dragon's Thrust",  desc: "220% ATK dmg, +40% ATK.SPD for 5s.",                    icon: "ra-dragon" },
-    afterimage:    { cls: "lancer",  lvl: 8,  cd: 5.5, rec: 1, uses: 3, name: "Afterimage",       desc: "100% ATK dmg. For 8s, attacks have 30% chance to strike again at 50% (can chain).", icon: "ra-ghost" },
-    sky_piercer:   { cls: "lancer",  lvl: 5,  cd: 6.5, rec: 1.25, uses: 2, name: "Sky Piercer",     desc: "280% ATK dmg, pierces 60% DEF, stuns 1s.",                icon: "ra-supersonic-arrow" },
-    dragon_roar:   { cls: "lancer",  lvl: 15, cd: 5, rec: 1, uses: 3, name: "Dragon Roar",     desc: "180% ATK dmg, enemy ATK -40% for 5s.",                    icon: "ra-dragon-breath" },
-    dragon_fall:   { cls: "lancer",  lvl: 25, cd: 8, rec: 1.25, uses: 2, name: "Dragon's Fall",   desc: "450% ATK dmg, ignores 50% DEF.",                           icon: "ra-two-dragons" },
+    impale:        { cls: "lancer",  lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, name: "Impale",          descT: "{0}% ATK dmg, pierces 25% of DEF.", vals: [300], icon: "ra-spear-head" },
+    dragon_thrust: { cls: "lancer",  lvl: 1,  cd: 3.8, rec: 0.75, uses: 4, name: "Dragon's Thrust",  descT: "{0}% ATK dmg, +{1}% ATK.SPD for 5s.", vals: [220, 40], icon: "ra-dragon" },
+    afterimage:    { cls: "lancer",  lvl: 8,  cd: 5.5, rec: 1, uses: 3, name: "Afterimage",       descT: "{0}% ATK dmg. For 8s, attacks have {1}% chance to strike again at {2}% (can chain).", vals: [100, 30, 50], icon: "ra-ghost" },
+    sky_piercer:   { cls: "lancer",  lvl: 5,  cd: 6.5, rec: 1.25, uses: 2, name: "Sky Piercer",     descT: "{0}% ATK dmg, pierces 60% DEF, stuns 1s.", vals: [280], icon: "ra-supersonic-arrow" },
+    dragon_roar:   { cls: "lancer",  lvl: 15, cd: 5, rec: 1, uses: 3, name: "Dragon Roar",     descT: "{0}% ATK dmg, enemy ATK -{1}% for 5s.", vals: [180, 40], icon: "ra-dragon-breath" },
+    dragon_fall:   { cls: "lancer",  lvl: 25, cd: 8, rec: 1.25, uses: 2, name: "Dragon's Fall",   descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [450], icon: "ra-two-dragons" },
     // ===== Paladin: holy counterattacker — strike+heal, reflect, armor break, shield, conditional nuke, ultimate =====
-    holy_strike:   { cls: "paladin", lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, name: "Holy Strike",     desc: "240% ATK dmg, recover 8% max HP.",                       icon: "img:assets/icon/abilities/holy-strike.png?v=2" },
-    judgment_counter:{ cls: "paladin",lvl: 15, cd: 6, rec: 1, uses: 2, name: "Judgment Counter",desc: "For 8s, reflect 200% damage taken but take +30% damage.",  icon: "img:assets/icon/abilities/judgment-counter.png?v=2" },
-    thorns_nova:   { cls: "paladin", lvl: 10, cd: 5.5, rec: 1, uses: 3, name: "Thorns Nova",     desc: "150% ATK dmg. For 10s, reflected damage also bursts for +50%.", icon: "img:assets/icon/abilities/thorns-nova.png?v=2" },
-    aegis_oath:    { cls: "paladin", lvl: 12, cd: 6, rec: 1, uses: 2, name: "Aegis Oath",      desc: "Shield 30% max HP, reflect 50% for 10s.",                 icon: "img:assets/icon/abilities/aegis-oath.png?v=2" },
-    divine_judgement:{ cls: "paladin",lvl: 20, cd: 7.5, rec: 1.25, uses: 2, name: "Divine Judgement",desc: "300% ATK dmg — 500% while shielded.",               icon: "img:assets/icon/abilities/divine-judgement.png?v=2" },
-    sanctuary:     { cls: "paladin", lvl: 25, cd: 8, rec: 1.25, uses: 2, name: "Sanctuary",       desc: "Heal 30% max HP, shield 20%, reflect 40% for 12s.",        icon: "img:assets/icon/abilities/sanctuary.png?v=2" },
+    holy_strike:   { cls: "paladin", lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, name: "Holy Strike",     descT: "{0}% ATK dmg, recover {1}% max HP.", vals: [240, 8], icon: "img:assets/icon/abilities/holy-strike.png?v=2" },
+    judgment_counter:{ cls: "paladin",lvl: 15, cd: 6, rec: 1, uses: 2, name: "Judgment Counter",descT: "For 8s, reflect {0}% damage taken but take +{1}% damage.", vals: [200, 30], icon: "img:assets/icon/abilities/judgment-counter.png?v=2" },
+    thorns_nova:   { cls: "paladin", lvl: 10, cd: 5.5, rec: 1, uses: 3, name: "Thorns Nova",     descT: "{0}% ATK dmg. For 10s, reflected damage also bursts for +{1}%.", vals: [150, 50], icon: "img:assets/icon/abilities/thorns-nova.png?v=2" },
+    aegis_oath:    { cls: "paladin", lvl: 12, cd: 6, rec: 1, uses: 2, name: "Aegis Oath",      descT: "Shield {0}% max HP, reflect {1}% for 10s.", vals: [30, 50], icon: "img:assets/icon/abilities/aegis-oath.png?v=2" },
+    divine_judgement:{ cls: "paladin",lvl: 20, cd: 7.5, rec: 1.25, uses: 2, name: "Divine Judgement",descT: "{0}% ATK dmg — {1}% while shielded.", vals: [300, 500], icon: "img:assets/icon/abilities/divine-judgement.png?v=2" },
+    sanctuary:     { cls: "paladin", lvl: 25, cd: 8, rec: 1.25, uses: 2, name: "Sanctuary",       descT: "Heal {0}% max HP, shield {1}%, reflect {2}% for 12s.", vals: [30, 20, 40], icon: "img:assets/icon/abilities/sanctuary.png?v=2" },
 };
 
 const playerClassKey = () => (player && CLASSES[player.cls]) ? player.cls : "warrior";
@@ -90,6 +90,75 @@ const abilityEffectiveCd = (id) => {
     return Math.max(0.5, (a.cd || 1) * (1 - cdr / 100));
 };
 const abilityReady = (id) => abilityCharges(id) >= 1 && abilityRecLeft(id) <= 0;
+
+// ===== Ability power: global nerf + per-class upgrade ranks =====
+// All abilities are globally scaled to ~1/3 potency (ABILITY_NERF). Each class
+// has a fixed pool of 10 ability points; each ability can be upgraded up to 5
+// ranks (+20% of the nerfed value per rank), reaching ~70% of the original
+// strength at max rank.
+const ABILITY_NERF = 0.35;
+const ABILITY_MAX_RANK = 5;
+const ABILITY_RANK_STEP = 0.2;
+const ABILITY_AP_PER_CLASS = 10;
+
+const abilityClassRanks = () => {
+    player.abilityRanks = player.abilityRanks || {};
+    const cls = playerClassKey();
+    player.abilityRanks[cls] = player.abilityRanks[cls] || {};
+    return player.abilityRanks[cls];
+};
+const abilityRank = (id) => abilityClassRanks()[id] || 0;
+const abilityApSpent = () => Object.values(abilityClassRanks()).reduce((s, r) => s + (r || 0), 0);
+const abilityApLeft = () => Math.max(0, ABILITY_AP_PER_CLASS - abilityApSpent());
+// Fraction of ORIGINAL ability strength: 0.35 at rank 0 -> 0.70 at rank 5
+const abilityPower = (id) => ABILITY_NERF * (1 + ABILITY_RANK_STEP * abilityRank(id));
+// Upgrade-only multiplier for UI display: 1.00 -> 2.00
+const abilityUpgradeMult = (id) => 1 + ABILITY_RANK_STEP * abilityRank(id);
+// Rank-aware description: descT placeholders {0},{1}... are filled with the
+// ability's potency values scaled by the global nerf and current upgrade rank.
+const abilityDescOf = (id) => {
+    const a = ABILITIES[id];
+    if (!a) return "";
+    if (!a.descT) return a.desc || "";
+    const ap = abilityPower(id);
+    const fmt = (v) => {
+        const s = Math.round(v * ap * 10) / 10;
+        return String(s);
+    };
+    return a.descT.replace(/\{(\d+)\}/g, (_, i) => fmt(a.vals[+i]));
+};
+const abilityCanUpgrade = (id) => {
+    const a = ABILITIES[id];
+    return !!a && a.cls === playerClassKey() && player.lvl >= a.lvl &&
+        abilityRank(id) < ABILITY_MAX_RANK && abilityApLeft() > 0;
+};
+const abilityUpgrade = (id) => {
+    if (!abilityCanUpgrade(id)) { sfxDeny.play(); return false; }
+    abilityClassRanks()[id] = abilityRank(id) + 1;
+    sfxConfirm.play();
+    saveData();
+    return true;
+};
+// Respec: refund one rank (or all ranks for the class) back to the AP pool
+const abilityDowngrade = (id) => {
+    const ranks = abilityClassRanks();
+    if (!(ranks[id] > 0)) { sfxDeny.play(); return false; }
+    ranks[id]--;
+    if (ranks[id] <= 0) delete ranks[id];
+    sfxDecline.play();
+    saveData();
+    return true;
+};
+const abilityResetAll = () => {
+    const ranks = abilityClassRanks();
+    if (!Object.keys(ranks).length) { sfxDeny.play(); return false; }
+    for (const k in ranks) delete ranks[k];
+    sfxDecline.play();
+    saveData();
+    return true;
+};
+// Potency of the ability currently being cast (set in useAbility, read by abilityDamage)
+let _abPower = 1;
 // Charge regen tick + ability bar UI refresh
 setInterval(() => {
     if (!player) return;
@@ -136,6 +205,9 @@ const buffAdd = (list, type) => {
     return s;
 };
 const playerCritRate = () => Math.min(75, player.stats.critRate + buffAdd(player.combatBuffs, "critRateAdd"));
+// VAMP lifesteal: effective heal rate = vamp/20 percent, capped at 25%
+// (vamp 100 -> 5%, vamp 500 -> 25%, vamp 600+ still 25%)
+const vampLifestealPct = () => Math.min(player.stats.vamp || 0, 500) / 20;
 
 // (cooldown system removed — each ability is usable once per battle)
 
@@ -175,7 +247,7 @@ const abilityDamage = (mult, defScale = 1) => {
     if (enemyDead || !enemy.stats || enemy.stats.hp <= 0) return 0;
     const penFactor = 1 - Math.min(90, (player.equippedStats && player.equippedStats.penPct) || 0) / 100;
     const defDebuff = enemyDebuffMult("defMult");
-    let damage = player.stats.atk * mult * (player.stats.atk / (player.stats.atk + enemy.stats.def * defScale * defDebuff * penFactor));
+    let damage = player.stats.atk * mult * _abPower * (player.stats.atk / (player.stats.atk + enemy.stats.def * defScale * defDebuff * penFactor));
     damage *= 0.9 + Math.random() * 0.2;
     // ATK%: equipment-only damage multiplier now (level-up ATK+ is baked into stats.atk)
     const atkPctTotal = ((player.equippedStats && player.equippedStats.atkPct) || 0);
@@ -213,12 +285,13 @@ const abilityDamage = (mult, defScale = 1) => {
     if (enemy.dr) damage = Math.max(1, Math.round(damage * (1 - enemy.dr / 100)));
     petrifyOnHit();
     enemy.stats.hp -= damage;
+    if (damage > 0 && typeof achvBattleDmg === "function") achvBattleDmg("ability", damage, { ability: (typeof achvBattle !== "undefined" ? achvBattle.curAbility : null) });
     player.hunterStacks = Math.min((player.hunterStacks || 0) + 1, 20);
     // SIPHON: heal for a % of the damage dealt
     const siphonPct = (player.equippedStats && player.equippedStats.siphon) || 0;
     if (damage > 0 && siphonPct > 0) applyPlayerHeal(Math.round(damage * siphonPct / 100));
     // VAMP: lifesteal on ability damage too
-    const vampLsPct = player.stats.vamp || 0;
+    const vampLsPct = vampLifestealPct();
     if (damage > 0 && vampLsPct > 0) applyPlayerHeal(Math.round(damage * vampLsPct / 100));
     // C.HEAL: critical hits restore a % of max HP
     const critHealPct = (player.equippedStats && player.equippedStats.critHeal) || 0;
@@ -230,6 +303,7 @@ const abilityDamage = (mult, defScale = 1) => {
         const refDmg = Math.round(damage * enemy.thornsPct / 100);
         if (refDmg > 0) {
             player.stats.hp -= refDmg;
+            if (typeof achvBattleHurt === "function") achvBattleHurt(refDmg);
             addCombatLog(tParams("cb.reflects", { name: enemy.name, dmg: nFormatter(refDmg) }));
         }
     }
@@ -311,6 +385,14 @@ const useAbility = (id) => {
         player.abilityCds[id] = nowMs + abilityEffectiveCd(id) * 1000;
     }
     player.abilityRecs[id] = nowMs + (a.rec || 0.3) * 1000;
+    if (typeof achvTrack === "function") { achvTrack("abilities"); achvTrack("ab_" + id); }
+    if (typeof achvBattleCast === "function") achvBattleCast(id);
+
+    // Ability potency for this cast: global nerf x upgrade rank (0.35 -> 0.70 of original)
+    const ap = abilityPower(id);
+    _abPower = ap;
+    // Scales a buff/debuff multiplier's deviation from 1.0 by current potency
+    const mScale = (m) => 1 + (m - 1) * ap;
 
     (ABILITY_SFX[id] ? ABILITY_SFX[id]() : sfxAbility).play();
     const now = Date.now();
@@ -319,9 +401,9 @@ const useAbility = (id) => {
         enemy.combatDebuffs = enemy.combatDebuffs || [];
         enemy.combatDebuffs.push({ type, mult, expire: now + Math.round(sec * 1000) });
     };
-    const pushPlayerBuff = (type, mult, sec, add = 0) => {
+    const pushPlayerBuff = (type, mult, sec, add = 0, pow = 0) => {
         player.combatBuffs = player.combatBuffs || [];
-        player.combatBuffs.push({ type, mult, add, expire: now + Math.round(sec * 1000) });
+        player.combatBuffs.push({ type, mult, add, pow, expire: now + Math.round(sec * 1000) });
     };
     const healPlayer = (pct) => {
         const before = player.stats.hp;
@@ -336,21 +418,21 @@ const useAbility = (id) => {
         case "cleave": abilityDamage(2.6); break;
         case "temporal_snare":
             abilityDamage(1.5);
-            pushEnemyDebuff("atkSpdMult", 0.5, 6);
+            pushEnemyDebuff("atkSpdMult", mScale(0.5), 6);
             addCombatLog(tParams("cb.ab.timeSlows", { name: enemy.name }));
             break;
         case "shield_wall":
-            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.25));
-            pushPlayerBuff("damageTakenMult", 0.75, 8);
+            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.25 * ap));
+            pushPlayerBuff("damageTakenMult", mScale(0.75), 8);
             addCombatLog(tParams("cb.ab.shieldWall", { name: player.name, s: nFormatter(player.shield) }));
             break;
         case "warcry":
-            pushPlayerBuff("atkMult", 1.35, 12);
+            pushPlayerBuff("atkMult", mScale(1.35), 12);
             addCombatLog(tParams("cb.ab.warcry", { name: player.name }));
             break;
         case "undying_oath":
             abilityDamage(1.0);
-            player.hot = { dps: Math.round(player.stats.hpMax * 0.03), ticks: 10 };
+            player.hot = { dps: Math.round(player.stats.hpMax * 0.03 * ap), ticks: 10 };
             addCombatLog(tParams("cb.ab.oath", { name: player.name }));
             break;
         case "execute": {
@@ -376,41 +458,41 @@ const useAbility = (id) => {
         }
         case "flame_nova":
             abilityDamage(2.0);
-            if (!enemy.statusResist) enemy.dot = { dps: Math.round(enemy.stats.hpMax * 0.015), ticks: 8 };
+            if (!enemy.statusResist) enemy.dot = { dps: Math.round(enemy.stats.hpMax * 0.015 * ap), ticks: 8 };
             addCombatLog(tParams("cb.ab.flames", { name: enemy.name }));
             break;
         case "frostbolt":
             abilityDamage(1.8);
-            pushEnemyDebuff("atkSpdMult", 0.65, 6);
+            pushEnemyDebuff("atkSpdMult", mScale(0.65), 6);
             addCombatLog(tParams("cb.ab.movementsSlow", { name: enemy.name }));
             break;
         case "stasis":
-            pushEnemyDebuff("atkSpdMult", 0.05, 2);
+            pushEnemyDebuff("atkSpdMult", mScale(0.05), 2);
             addCombatLog(tParams("cb.ab.frozenStasis", { name: enemy.name }));
             break;
         case "mana_shield":
-            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.45));
+            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.45 * ap));
             addCombatLog(tParams("cb.ab.manaShield", { name: player.name, s: nFormatter(player.shield) }));
             break;
         // ===== Rogue =====
         case "backstab": abilityDamage(3.5); break;
         case "fan_of_knives":
             abilityDamage(1.8);
-            pushPlayerBuff("atkSpdMult", 1.3, 6);
+            pushPlayerBuff("atkSpdMult", mScale(1.3), 6);
             addCombatLog(tParams("cb.ab.fanKnives", { name: player.name }));
             break;
         case "venom_dagger":
             abilityDamage(1.2);
-            if (!enemy.statusResist) enemy.dot = { dps: Math.round(enemy.stats.hpMax * 0.0125), ticks: 8 };
+            if (!enemy.statusResist) enemy.dot = { dps: Math.round(enemy.stats.hpMax * 0.0125 * ap), ticks: 8 };
             addCombatLog(tParams("cb.ab.envenomed", { name: enemy.name }));
             break;
         case "godspeed":
-            pushPlayerBuff("atkSpdMult", 2.0, 10);
+            pushPlayerBuff("atkSpdMult", mScale(2.0), 10);
             addCombatLog(tParams("cb.ab.godspeed", { name: player.name }));
             break;
         case "deadly_precision":
             abilityDamage(3.0);
-            pushPlayerBuff("critRateAdd", 1, 8, 30);
+            pushPlayerBuff("critRateAdd", 1, 8, 30 * ap);
             addCombatLog(tParams("cb.ab.deadlyStance", { name: player.name }));
             break;
         case "thousand_cuts":
@@ -420,22 +502,22 @@ const useAbility = (id) => {
         case "impale": abilityDamage(3.0, 0.75); break;
         case "dragon_thrust":
             abilityDamage(2.2);
-            pushPlayerBuff("atkSpdMult", 1.4, 5);
+            pushPlayerBuff("atkSpdMult", mScale(1.4), 5);
             addCombatLog(tParams("cb.ab.surges", { name: player.name }));
             break;
         case "afterimage":
             abilityDamage(1.0);
-            pushPlayerBuff("afterimage", 1, 8);
+            pushPlayerBuff("afterimage", 1, 8, 0, ap);
             addCombatLog(tParams("cb.ab.afterimageSplit", { name: player.name }));
             break;
         case "sky_piercer":
             abilityDamage(2.8, 0.4);
-            pushEnemyDebuff("atkSpdMult", 0.1, 1);
+            pushEnemyDebuff("atkSpdMult", mScale(0.1), 1);
             addCombatLog(tParams("cb.ab.impaled", { name: enemy.name }));
             break;
         case "dragon_roar":
             abilityDamage(1.8);
-            pushEnemyDebuff("atkMult", 0.6, 5);
+            pushEnemyDebuff("atkMult", mScale(0.6), 5);
             addCombatLog(tParams("cb.ab.dragonRoar", { name: enemy.name }));
             break;
         case "dragon_fall": abilityDamage(4.5, 0.5); break;
@@ -443,24 +525,24 @@ const useAbility = (id) => {
         case "holy_strike":
             playAbilityFx(id);
             abilityDamage(2.4);
-            healPlayer(8);
+            healPlayer(8 * ap);
             break;
         case "judgment_counter":
             playAbilityFx(id);
-            pushPlayerBuff("reflectPct", 1, 8, 200);
-            pushPlayerBuff("damageTakenMult", 1.3, 8);
+            pushPlayerBuff("reflectPct", 1, 8, 200 * ap);
+            pushPlayerBuff("damageTakenMult", mScale(1.3), 8);
             addCombatLog(tParams("cb.ab.judgment", { name: player.name }));
             break;
         case "thorns_nova":
             playAbilityFx(id);
             abilityDamage(1.5);
-            pushPlayerBuff("thornsNova", 1, 10);
+            pushPlayerBuff("thornsNova", 1, 10, 0, ap);
             addCombatLog(tParams("cb.ab.thornsNova", { name: player.name }));
             break;
         case "aegis_oath":
             playAbilityFx(id);
-            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.30));
-            pushPlayerBuff("reflectPct", 1, 10, 50);
+            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.30 * ap));
+            pushPlayerBuff("reflectPct", 1, 10, 50 * ap);
             addCombatLog(tParams("cb.ab.aegisOath", { name: player.name, s: nFormatter(player.shield) }));
             break;
         case "divine_judgement": {
@@ -471,12 +553,13 @@ const useAbility = (id) => {
             break;
         }
         case "sanctuary":
-            healPlayer(30);
-            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.20));
-            pushPlayerBuff("reflectPct", 1, 12, 40);
+            healPlayer(30 * ap);
+            player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * 0.20 * ap));
+            pushPlayerBuff("reflectPct", 1, 12, 40 * ap);
             addCombatLog(tParams("cb.ab.sanctuary", { name: player.name }));
             break;
     }
+    _abPower = 1;
     updateAbilityBar();
     playerLoadStats();
 };
@@ -493,6 +576,7 @@ const combatSecondTick = () => {
     }
     if (enemy && enemy.dot && enemy.dot.ticks > 0 && enemy.stats.hp > 0) {
         enemy.stats.hp -= enemy.dot.dps;
+        if (typeof achvBattleDmg === "function") achvBattleDmg("dot", enemy.dot.dps);
         enemy.dot.ticks--;
         if (enemy.dot.ticks <= 0) delete enemy.dot;
         if (enemy.stats.hp < 1) {
@@ -531,7 +615,7 @@ const renderAbilityBar = () => {
     const abs = equippedAbilities();
     if (!abs.length) { bar.innerHTML = ""; return; }
     bar.innerHTML = abs.map(a =>
-        `<button class="ability-btn" data-ab="${a.id}" title="${a.name}: ${a.desc}">${abilityIconHtml(a.icon)}</button>`
+        `<button class="ability-btn" data-ab="${a.id}" title="${a.name}: ${abilityDescOf(a.id)}">${abilityIconHtml(a.icon)}</button>`
     ).join("");
     // Loadout is managed from the dungeon header gear button only — never inside combat
     bar.querySelectorAll(".ability-btn").forEach(btn => {
@@ -558,10 +642,21 @@ const showLoadoutModal = () => {
                         <input type="checkbox" value="${a.id}" ${current.includes(a.id) ? "checked" : ""}>
                         ${abilityIconHtml(a.icon)}
                         <span class="loadout-name">${a.name}</span>
-                        <span class="loadout-desc">${a.desc}</span>
+                        <span class="loadout-desc">${abilityDescOf(a.id)}</span>
                         <span class="loadout-cd">x${a.uses} / ${a.cd}s</span>
                         <span class="loadout-lv">Lv.${a.lvl}</span>
                     </label>`).join("")}
+            </div>
+            <div class="upgrade-section">
+                <div class="upgrade-head">
+                    <span>${t("loadout.upgrade")}</span>
+                    <span>
+                        <button id="upgradeReset" class="upgrade-reset">${t("loadout.resetUp")}</button>
+                        <span class="upgrade-ap" id="upgradeAp">AP ${abilityApLeft()}/${ABILITY_AP_PER_CLASS}</span>
+                    </span>
+                </div>
+                <div id="upgradeList"></div>
+                <div id="upgradeTable"></div>
             </div>
             <div class="preset-row">
                 <span class="preset-label">${t("loadout.presets")}:</span>
@@ -587,6 +682,65 @@ const showLoadoutModal = () => {
     };
     boxes.forEach(b => b.onchange = sync);
     sync();
+
+    // Ability upgrade section: spend the class's fixed AP pool on rank-ups
+    const upgradeListEl = overlay.querySelector("#upgradeList");
+    const upgradeTableEl = overlay.querySelector("#upgradeTable");
+    const upgradeApEl = overlay.querySelector("#upgradeAp");
+    // Rank value table: rows = abilities, columns = ranks 0-5.
+    // Cells show the ability's PRIMARY effect value (vals[0]) at that rank —
+    // the same numbers that appear in the rank-aware description.
+    const rankCellVal = (a, r) => {
+        const p = ABILITY_NERF * (1 + ABILITY_RANK_STEP * r);
+        const s = Math.round((a.vals[0] || 0) * p * 10) / 10;
+        return String(s);
+    };
+    const renderUpgradeTable = () => {
+        const ranks = [0, 1, 2, 3, 4, 5];
+        upgradeTableEl.innerHTML = `
+        <table class="upgrade-table">
+            <thead><tr><th></th>${ranks.map(r => `<th class="${r === ABILITY_MAX_RANK ? "max" : ""}">+${r}</th>`).join("")}</tr></thead>
+            <tbody>
+            ${unlocked.map(a => {
+                const cur = abilityRank(a.id);
+                return `<tr>
+                    <td class="up-name" title="${abilityDescOf(a.id)}">${a.name}</td>
+                    ${ranks.map(r => {
+                        const cls = r === cur ? "cur" : r < cur ? "past" : "";
+                        return `<td class="${cls}">${rankCellVal(a, r)}</td>`;
+                    }).join("")}
+                </tr>`;
+            }).join("")}
+            </tbody>
+        </table>
+        <p class="upgrade-table-note">${t("loadout.upgradeNote")}</p>`;
+    };
+    const renderUpgrades = () => {
+        upgradeListEl.innerHTML = unlocked.map(a => {
+            const r = abilityRank(a.id);
+            const pips = Array.from({ length: ABILITY_MAX_RANK }, (_, i) =>
+                `<span class="upgrade-pip ${i < r ? "on" : ""}"></span>`).join("");
+            const can = abilityCanUpgrade(a.id);
+            return `<div class="upgrade-row">
+                ${abilityIconHtml(a.icon)}
+                <span class="upgrade-name">${a.name}</span>
+                <span class="upgrade-pips">${pips}</span>
+                <span class="upgrade-pct">${Math.round(abilityPower(a.id) * 100)}%</span>
+                <button class="upgrade-buy upgrade-down" data-down="${a.id}" ${r > 0 ? "" : "disabled"}>−</button>
+                <button class="upgrade-buy" data-up="${a.id}" ${can ? "" : "disabled"}>+</button>
+            </div>`;
+        }).join("");
+        upgradeApEl.textContent = `AP ${abilityApLeft()}/${ABILITY_AP_PER_CLASS}`;
+        upgradeListEl.querySelectorAll(".upgrade-buy[data-up]").forEach(btn => {
+            btn.onclick = () => { if (abilityUpgrade(btn.dataset.up)) renderUpgrades(); };
+        });
+        upgradeListEl.querySelectorAll(".upgrade-buy[data-down]").forEach(btn => {
+            btn.onclick = () => { if (abilityDowngrade(btn.dataset.down)) renderUpgrades(); };
+        });
+        renderUpgradeTable();
+    };
+    overlay.querySelector("#upgradeReset").onclick = () => { if (abilityResetAll()) renderUpgrades(); };
+    renderUpgrades();
 
     // Loadout presets: 3 saved slots storing ability ids + equipped item uids
     // (reference type — items are moved, not duplicated). Legacy array format = abilities only.
@@ -684,7 +838,7 @@ const updateAbilityBar = () => {
 const checkAbilityUnlocks = (prevIds) => {
     for (const a of unlockedAbilities()) {
         if (!prevIds.includes(a.id)) {
-            addDungeonLog(tParams("dgn.log.abilityNew", { name: a.name, desc: a.desc }));
+            addDungeonLog(tParams("dgn.log.abilityNew", { name: a.name, desc: abilityDescOf(a.id) }));
         }
     }
 };

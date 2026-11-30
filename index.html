@@ -53,9 +53,9 @@
             <header>
                 <p id="player-name"></p>
                 <div class="header-btns">
-                    <button onclick="openInventory()"><i class="fas fa-bars" style="font-size: 1.3rem;"></i></button>
+                    <button onclick="openInventory()"><i class="fas fa-bars" style="font-size: 1.3rem; position: relative; top: 1.3px; left: 0.2px;"></i></button>
                     <button onclick="showLoadoutModal()" data-i18n-title="loadout.title" title="Ability Loadout"><i class="fas fa-sliders" style="font-size: 1.15rem;"></i></button>
-                    <button onclick="showTips()" title="Tips"><i class="fas fa-lightbulb" style="font-size: 1.3rem;"></i></button>
+                    <button onclick="showTips()" title="Tips"><i class="fas fa-lightbulb" style="font-size: 1.3rem; position: relative; top: 1.0px;"></i></button>
                 </div>
             </header>
             <div class="stat-panel">
@@ -120,10 +120,6 @@
                         <div id="playerEquipment"></div>
                     </div>
                 </div>
-                <div class="warehouse-bar">
-                    <span id="warehouse-info"></span>
-                    <button id="warehouse-expand"></button>
-                </div>
                 <button id="menu-btn" data-i18n="inv.menu">Menu</button>
             </div>
         </div>
@@ -157,6 +153,7 @@
     <script src="./assets/js/dungeon.js"></script>
     <script src="./assets/js/enemy.js"></script>
     <script src="./assets/js/main.js"></script>
+    <script src="./assets/js/achievements.js"></script>
     <script src="./assets/js/tips.js"></script>
     <script src="./assets/js/ambience.js"></script>
 </body>

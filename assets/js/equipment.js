@@ -226,11 +226,8 @@ const createEquipment = () => {
         // Stat scaling for equipment
         const maxLvl = dungeon.progress.floor * dungeon.settings.enemyLvlGap + (dungeon.settings.enemyBaseLvl - 1);
         const minLvl = maxLvl - (dungeon.settings.enemyLvlGap - 1);
-        // Set equipment level with Lv.100 cap
+        // Item level scales with dungeon floor with no cap (NG+ keeps growing)
         equipment.lvl = randomizeNum(minLvl, maxLvl);
-        if (equipment.lvl > 100) {
-            equipment.lvl = 100;
-        }
         // Stat scaling and equipment tier Tier 10 cap.
         // Gear uses an effective scaling floored at 1.1 so item stats always
         // grow with item level; the curse (enemyScaling) can raise it further.
@@ -391,7 +388,6 @@ const showItemInfo = (item, icon, type, i) => {
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
                     <button id="sell-equip"><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
-                    ${inStashLoop() && !storageFull() ? `<button id="store-equip"><i class="fas fa-warehouse"></i>${t("dgn.c.stashSend")}</button>` : ""}
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
             </div>`;
@@ -459,6 +455,10 @@ const showItemInfo = (item, icon, type, i) => {
                 player.gold += item.value;
                 player.equipped.splice(i, 1);
             }
+            if (typeof achvTrack === "function") {
+                achvTrack("itemsSold"); achvTrack("goldEarned", item.value);
+                if (item.rarity) achvTrack("sold_" + item.rarity.toLowerCase());
+            }
 
             defaultModalElement.style.display = "none";
             defaultModalElement.innerHTML = "";
@@ -474,19 +474,6 @@ const showItemInfo = (item, icon, type, i) => {
             itemInfo.style.display = "flex";
             continueExploring();
         }
-    };
-
-    // Store to warehouse — only during Floor Replay, same rule as the stash point
-    const storeBtn = document.querySelector("#store-equip");
-    if (storeBtn) storeBtn.onclick = function () {
-        sfxEquip.play();
-        stashItem({ src: type === "Equip" ? "inv" : "eq", idx: i, item });
-        addDungeonLog(tParams("stash.stored", { r: item.rarity, item: itemName(item) }));
-        itemInfo.style.display = "none";
-        dimContainer.style.filter = "brightness(100%)";
-        playerLoadStats();
-        saveData();
-        continueExploring();
     };
 
     // Close item info
@@ -698,15 +685,20 @@ const unequipAll = () => {
 }
 
 const sellAll = (rarity) => {
+    let soldCount = 0, soldGold = 0;
+    const tally = () => { if (typeof achvTrack === "function" && soldCount) { achvTrack("itemsSold", soldCount); achvTrack("goldEarned", soldGold); } };
     if (rarity == "All") {
         if (player.inventory.equipment.length !== 0) {
             sfxSell.play();
             for (let i = 0; i < player.inventory.equipment.length; i++) {
                 const equipment = JSON.parse(player.inventory.equipment[i]);
                 player.gold += equipment.value;
+                soldCount++; soldGold += equipment.value;
+                if (typeof achvTrack === "function" && equipment.rarity) achvTrack("sold_" + equipment.rarity.toLowerCase());
                 player.inventory.equipment.splice(i, 1);
                 i--;
             }
+            tally();
             playerLoadStats();
             saveData();
         } else {
@@ -727,10 +719,13 @@ const sellAll = (rarity) => {
                 const equipment = JSON.parse(player.inventory.equipment[i]);
                 if (equipment.rarity === rarity) {
                     player.gold += equipment.value;
+                    soldCount++; soldGold += equipment.value;
+                    if (typeof achvTrack === "function") achvTrack("sold_" + equipment.rarity.toLowerCase());
                     player.inventory.equipment.splice(i, 1);
                     i--;
                 }
             }
+            tally();
             playerLoadStats();
             saveData();
         } else {
@@ -742,6 +737,7 @@ const sellAll = (rarity) => {
 const createEquipmentPrint = (condition) => {
     let rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
     let item = createEquipment();
+    if (typeof achvTrack === "function" && item.rarity) achvTrack("item_" + item.rarity.toLowerCase());
     let panel = `
         <div class="primary-panel" style="padding: 0.5rem; margin-top: 0.5rem;">
                 <h4 class="${item.rarity}"><b>${item.icon}${itemName(item)}</b></h4>
@@ -754,52 +750,32 @@ const createEquipmentPrint = (condition) => {
         addDungeonLog(tParams("eq.gotItem", { r: item.rarity, item: `${item.icon}${itemName(item)}`, panel }));
     }
 }
-// ===== Legacy Storage (persists across runs, max 12) =====
-const STORAGE_BASE = 20;
-const STORAGE_MAX_TIER = 3; // 20 -> 40 -> 80 -> 160
-const STORAGE_EXPAND_COST = 200000;
-const STORAGE_EQUIP_MAX = 3;
-const storageTier = () => player.storageTier || 0;
-const storageMax = () => STORAGE_BASE * Math.pow(2, Math.min(storageTier(), STORAGE_MAX_TIER));
-const storageFull = () => (player.storage || []).length >= storageMax();
-const expandStorage = () => {
-    if (storageTier() >= STORAGE_MAX_TIER || player.gold < STORAGE_EXPAND_COST) { sfxDeny.play(); return false; }
-    player.gold -= STORAGE_EXPAND_COST;
-    player.storageTier = storageTier() + 1;
-    sfxConfirm.play();
-    addDungeonLog(tParams("wh.expanded", { max: storageMax() }));
-    saveData();
-    playerLoadStats();
-    return true;
-};
-
+// ===== Crystal Ward stash (warded gear survives death) =====
 // Items that can be stashed on death: inventory (JSON strings) + equipped (objects)
 const carryCandidates = () => {
-    const inv = (player.inventory.equipment || []).map((s, idx) => ({ src: "inv", idx, item: JSON.parse(s) }));
+    const inv = (player.inventory.equipment || [])
+        .map((s, idx) => { try { return { src: "inv", idx, item: JSON.parse(s) }; } catch (e) { return null; } })
+        .filter(Boolean);
     const eq = (player.equipped || []).map((item, idx) => ({ src: "eq", idx, item }));
     return [...inv, ...eq];
 };
 
-const stashItem = (cand) => {
-    if (cand.src === "inv") player.inventory.equipment.splice(cand.idx, 1);
-    else player.equipped.splice(cand.idx, 1);
-    player.storage = player.storage || [];
-    player.storage.push(JSON.stringify(cand.item));
-};
-
-// Crystal Ward: on death every carried item goes to storage (overflow is lost).
-// progressReset moves storage back into the inventory for ward holders.
-const wardStashAll = () => {
-    player.storage = player.storage || [];
-    while (player.storage.length < storageMax()) {
-        const cands = carryCandidates();
-        if (!cands.length) break;
-        stashItem(cands[0]);
+// On death, warded gear moves to player.wardedItems; progressReset returns it
+// to the inventory at the start of the next run. The legacy account-wide
+// Crystal Ward treats ALL carried gear as warded.
+const stashWardedItems = () => {
+    player.wardedItems = player.wardedItems || [];
+    for (;;) {
+        const c = carryCandidates().find(c => c.item.warded || player.crystalWard);
+        if (!c) break;
+        if (c.src === "inv") player.inventory.equipment.splice(c.idx, 1);
+        else player.equipped.splice(c.idx, 1);
+        player.wardedItems.push(JSON.stringify(c.item));
     }
 };
 
 // Equip-preset support: presets store item uids (reference type, no duplication).
-// Pulls the referenced items out of equipped/inventory/storage and equips them in order.
+// Pulls the referenced items out of equipped/inventory/warded stash and equips them in order.
 const applyEquipPreset = (uids) => {
     const found = [];
     for (const uid of uids) {
@@ -809,7 +785,7 @@ const applyEquipPreset = (uids) => {
             found.push(player.equipped.splice(idx, 1)[0]);
             continue;
         }
-        for (const pool of [player.inventory.equipment, player.storage || []]) {
+        for (const pool of [player.inventory.equipment, player.wardedItems || []]) {
             idx = pool.findIndex(s => { try { return JSON.parse(s).uid === uid; } catch (e) { return false; } });
             if (idx >= 0) {
                 found.push(JSON.parse(pool.splice(idx, 1)[0]));
@@ -827,154 +803,11 @@ const applyEquipPreset = (uids) => {
     return found.length;
 };
 
-// Shown on death: pick ONE item to send to legacy storage, rest is lost
-const showLegacyModal = (onDone) => {
-    player.storage = player.storage || [];
-    const candidates = carryCandidates();
-    if (!candidates.length || storageFull()) { onDone(); return; }
-
-    let selected = null;
-    defaultModalElement.style.display = "flex";
-    defaultModalElement.innerHTML = `
-    <div class="content" id="legacy-modal">
-        <div class="content-head"><h3>${t("legacy.title")}</h3></div>
-        <p class="legacy-hint">${tParams("legacy.hint", { n: player.storage.length, max: storageMax() })}</p>
-        <div class="legacy-list">
-            ${candidates.map((c, i) => {
-                const icon = equipmentIcon(c.item.category);
-                return `<div class="items legacy-item" data-i="${i}"><p class="${c.item.rarity}">${icon}${itemName(c.item)}</p></div>`;
-            }).join("")}
-        </div>
-        <div class="button-container">
-            <button id="legacy-send">${t("legacy.send")}</button>
-            <button id="legacy-skip">${t("legacy.lose")}</button>
-        </div>
-    </div>`;
-
-    const finish = () => {
-        defaultModalElement.style.display = "none";
-        defaultModalElement.innerHTML = "";
-        playerLoadStats();
-        saveData();
-        onDone();
-    };
-
-    defaultModalElement.querySelectorAll(".legacy-item").forEach(el => {
-        el.onclick = () => {
-            sfxConfirm.play();
-            defaultModalElement.querySelectorAll(".legacy-item").forEach(x => x.classList.remove("selected"));
-            el.classList.add("selected");
-            selected = candidates[Number(el.dataset.i)];
-        };
-    });
-    defaultModalElement.querySelector("#legacy-send").onclick = () => {
-        if (!selected) { sfxDeny.play(); return; }
-        sfxEquip.play();
-        stashItem(selected);
-        finish();
-    };
-    defaultModalElement.querySelector("#legacy-skip").onclick = () => {
-        sfxDecline.play();
-        finish();
-    };
-};
-
-// True only during a Floor Replay run: sending to the warehouse is limited to it
-const inStashLoop = () => (dungeon.replayFloor || 0) > 0;
-
-// Mid-run stash point: retrieve stored items back into the inventory at any
-// time. Sending to the warehouse is only possible during Floor Replay,
-// where sends are unlimited per visit.
-const showStashModal = (onDone) => {
-    player.storage = player.storage || [];
-    const finish = () => {
-        defaultModalElement.style.display = "none";
-        defaultModalElement.innerHTML = "";
-        playerLoadStats();
-        saveData();
-        onDone();
-    };
-
-    const sendAllowed = inStashLoop();
-    const render = () => {
-        const candidates = carryCandidates();
-        const canSend = sendAllowed && candidates.length > 0 && !storageFull();
-        const stored = player.storage
-            .map((s, idx) => { try { return { idx, s, item: JSON.parse(s) }; } catch (e) { return null; } })
-            .filter(Boolean);
-
-        defaultModalElement.style.display = "flex";
-        defaultModalElement.innerHTML = `
-        <div class="content" id="legacy-modal">
-            <div class="content-head"><h3>${t("legacy.title")}</h3></div>
-            <p class="legacy-hint">${tParams("legacy.hint", { n: player.storage.length, max: storageMax() })}</p>
-            ${canSend ? `
-            <div class="legacy-list">
-                ${candidates.map((c, i) => {
-                    const icon = equipmentIcon(c.item.category);
-                    return `<div class="items legacy-item" data-i="${i}"><p class="${c.item.rarity}">${icon}${itemName(c.item)}</p></div>`;
-                }).join("")}
-            </div>
-            <div class="button-container">
-                <button id="stash-send">${t("dgn.c.stashSend")}</button>
-            </div>` : `<p class="legacy-hint">${!sendAllowed ? t("stash.locked") : storageFull() ? t("wh.full") : t("smith.noItems")}</p>`}
-
-            <h4 class="smith-section">${tParams("wh.section", { n: player.storage.length, max: storageMax() })}</h4>
-            <div class="legacy-list">
-                ${stored.length ? stored.map(c => {
-                    const icon = equipmentIcon(c.item.category);
-                    return `<div class="items stash-stored-item">
-                        <p class="${c.item.rarity}">${icon}${itemName(c.item)}</p>
-                        <button class="smith-buy" data-idx="${c.idx}">${t("wh.retrieve")}</button>
-                    </div>`;
-                }).join("") : `<p class="legacy-hint">${t("wh.empty")}</p>`}
-            </div>
-            <div class="button-container">
-                <button id="stash-close">${t("smith.close")}</button>
-            </div>
-        </div>`;
-
-        let selected = null;
-        defaultModalElement.querySelectorAll(".legacy-item").forEach(el => {
-            el.onclick = () => {
-                sfxConfirm.play();
-                defaultModalElement.querySelectorAll(".legacy-item").forEach(x => x.classList.remove("selected"));
-                el.classList.add("selected");
-                selected = candidates[Number(el.dataset.i)];
-            };
-        });
-        const sendBtn = defaultModalElement.querySelector("#stash-send");
-        if (sendBtn) sendBtn.onclick = () => {
-            if (!selected) { sfxDeny.play(); return; }
-            sfxEquip.play();
-            stashItem(selected);
-            addDungeonLog(tParams("stash.stored", { r: selected.item.rarity, item: itemName(selected.item) }));
-            render();
-        };
-        defaultModalElement.querySelectorAll(".stash-stored-item .smith-buy").forEach(btn => {
-            btn.onclick = () => {
-                const idx = Number(btn.dataset.idx);
-                const raw = player.storage[idx];
-                if (raw === undefined) { render(); return; }
-                sfxEquip.play();
-                player.inventory.equipment.push(raw);
-                player.storage.splice(idx, 1);
-                const item = JSON.parse(raw);
-                addDungeonLog(tParams("wh.retrieved", { r: item.rarity, item: itemName(item) }));
-                render();
-            };
-        });
-        defaultModalElement.querySelector("#stash-close").onclick = () => {
-            sfxDecline.play();
-            finish();
-        };
-    };
-    render();
-};
-
 // ========== Blacksmith (per-item gold enhance / crystal rank / crystal ward) ==========
 const CRYSTAL_WARD_COST = 100;
+const ITEM_WARD_COST = 50; // per-item ward price at the blacksmith
 const RANK_UP_COST = 10;
+const LEVEL_UP_MAX = 10; // crystal level-ups per item, permanent across the save
 
 const itemAt = (src, idx) => src === "eq" ? player.equipped[idx] : JSON.parse(player.inventory.equipment[idx]);
 const writeItemAt = (src, idx, item) => { if (src === "inv") player.inventory.equipment[idx] = JSON.stringify(item); };
@@ -1000,6 +833,11 @@ const goldEnhanceItem = (src, idx) => {
     if (player.gold < cost) { sfxDeny.play(); return false; }
     player.gold -= cost;
     item.goldTier = tier + 1;
+    if (typeof achvTrack === "function") {
+        achvTrack("enhance");
+        achvTrack("goldSpent", cost);
+        if (item.goldTier >= GOLD_ENHANCE_MAX) achvTrack("finalized");
+    }
     writeItemAt(src, idx, item);
     playerLoadStats();
     saveData();
@@ -1007,14 +845,17 @@ const goldEnhanceItem = (src, idx) => {
     return true;
 };
 
-// Crystal level-up: raises ONE item's own level by +1 (+25% stats per bonus level)
+// Crystal level-up: raises ONE item's level by +25% of its CURRENT level
+// (Lv100 -> Lv125 -> Lv156 ...). Stats rescale via rescaleItemStats.
 const levelUpItem = (src, idx) => {
     const item = itemAt(src, idx);
-    if (!item || (player.crystals || 0) < RANK_UP_COST) { sfxDeny.play(); return false; }
+    if (!item || (player.crystals || 0) < RANK_UP_COST || (item.lvUps || 0) >= LEVEL_UP_MAX) { sfxDeny.play(); return false; }
     player.crystals -= RANK_UP_COST;
-    const oldLvl = item.lvl;
+    if (typeof achvTrack === "function") achvTrack("rankup");
+    const oldLvl = item.lvl || 1;
     if (item.lvBase == null) item.lvBase = item.lvl - itemLvBonus(item);
-    item.lvl += 1;
+    item.lvUps = (item.lvUps || 0) + 1;
+    item.lvl = oldLvl + Math.max(1, Math.round(oldLvl * 0.25));
     rescaleItemStats(item, oldLvl);
     delete item.upgLvl;
     delete item.rank;
@@ -1029,6 +870,21 @@ const buyCrystalWard = () => {
     if (player.crystalWard || (player.crystals || 0) < CRYSTAL_WARD_COST) { sfxDeny.play(); return false; }
     player.crystals -= CRYSTAL_WARD_COST;
     player.crystalWard = true;
+    if (typeof achvCheck === "function") achvCheck();
+    saveData();
+    sfxConfirm.play();
+    return true;
+};
+
+// Per-item Crystal Ward: this gear auto-stashes on death and returns next run
+const buyItemWard = (src, idx) => {
+    const item = itemAt(src, idx);
+    if (!item || item.warded || (player.crystals || 0) < ITEM_WARD_COST) { sfxDeny.play(); return false; }
+    player.crystals -= ITEM_WARD_COST;
+    item.warded = true;
+    writeItemAt(src, idx, item);
+    if (typeof achvTrack === "function") achvTrack("warded");
+    if (typeof achvCheck === "function") achvCheck();
     saveData();
     sfxConfirm.play();
     return true;
@@ -1037,6 +893,8 @@ const buyCrystalWard = () => {
 const showBlacksmithModal = (onDone) => {
     defaultModalElement.style.display = "flex";
     const pctLabel = (p) => Math.round(p * 1000) / 10;
+    // One crystal level-up per blacksmith visit (per-item cap is LEVEL_UP_MAX)
+    let lvUsed = false;
 
     const rankableItems = () => {
         const list = [];
@@ -1059,14 +917,9 @@ const showBlacksmithModal = (onDone) => {
                 </p>
             </div>
 
-            <div class="smith-ward">
-                ${player.crystalWard
-                    ? `<p class="smith-ward-owned"><i class="fas fa-shield-alt"></i> ${t("smith.owned")}</p>`
-                    : `<button class="smith-buy smith-ward-btn" id="smith-ward-buy" ${(player.crystals || 0) < CRYSTAL_WARD_COST ? "disabled" : ""}>
-                           <i class="fas fa-shield-alt"></i> ${t("smith.ward")}
-                           <em>${tParams("smith.wardBuy", { n: CRYSTAL_WARD_COST })}</em>
-                       </button>`}
-            </div>
+            ${player.crystalWard
+                ? `<div class="smith-ward"><p class="smith-ward-owned"><i class="fas fa-shield-alt"></i> ${t("smith.owned")}</p></div>`
+                : ""}
 
             <h4 class="smith-section"><i class="fas fa-hammer"></i> ${t("smith.items")}</h4>
             <p class="legacy-hint">${t("smith.hint")}</p>
@@ -1074,6 +927,9 @@ const showBlacksmithModal = (onDone) => {
                 ${items.length ? items.map(c => {
                     const icon = equipmentIcon(c.item.category);
                     const lvUp = itemLvBonus(c.item);
+                    const lvUps = c.item.lvUps || 0;
+                    const lvMaxed = lvUps >= LEVEL_UP_MAX;
+                    const warded = !!c.item.warded;
                     const gTier = c.item.goldTier || 0;
                     const gMaxed = gTier >= GOLD_ENHANCE_MAX;
                     const nextG = GOLD_ENHANCE_TIERS[gTier];
@@ -1083,6 +939,7 @@ const showBlacksmithModal = (onDone) => {
                             <p class="${c.item.rarity}">${itemName(c.item)}</p>
                             <div class="smith-badges">
                                 ${lvUp > 0 ? `<span class="rank-badge">Lv+${lvUp}</span>` : ""}
+                                ${warded ? `<span class="gold-badge ward">${t("smith.wardedTag")}</span>` : ""}
                                 ${gTier > 0 ? `<span class="gold-badge">G${gTier}</span>` : ""}
                                 ${gMaxed ? `<span class="gold-badge max">MAX</span>` : ""}
                             </div>
@@ -1092,9 +949,13 @@ const showBlacksmithModal = (onDone) => {
                                 title="${t("smith.enhanceTitle")}">
                                 ${gMaxed ? t("smith.enhMax") : `+${pctLabel(nextG.pct)}% · ${nFormatter(nextG.cost)}G`}
                             </button>
-                            <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < RANK_UP_COST ? "disabled" : ""}
+                            <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < RANK_UP_COST || lvMaxed || lvUsed ? "disabled" : ""}
                                 title="${t("smith.rankUp")}">
-                                Lv↑ ${RANK_UP_COST}◆
+                                ${lvMaxed ? "MAX" : `Lv↑ ${RANK_UP_COST}◆ · ${lvUps}/${LEVEL_UP_MAX}`}
+                            </button>
+                            <button class="smith-buy smith-item-ward" data-ward="${c.src}:${c.idx}" ${warded || (player.crystals || 0) < ITEM_WARD_COST ? "disabled" : ""}
+                                title="${tParams("smith.wardItem", { n: ITEM_WARD_COST })}">
+                                ${warded ? t("smith.wardedTag") : `Ward ${ITEM_WARD_COST}◆`}
                             </button>
                         </div>
                     </div>`;
@@ -1117,8 +978,14 @@ const showBlacksmithModal = (onDone) => {
         defaultModalElement.querySelectorAll("[data-lvup]").forEach(btn => {
             btn.onclick = () => {
                 const [src, idx] = btn.dataset.lvup.split(":");
-                levelUpItem(src, Number(idx));
+                if (levelUpItem(src, Number(idx))) lvUsed = true;
                 render();
+            };
+        });
+        defaultModalElement.querySelectorAll("[data-ward]").forEach(btn => {
+            btn.onclick = () => {
+                const [src, idx] = btn.dataset.ward.split(":");
+                if (buyItemWard(src, Number(idx))) render();
             };
         });
         defaultModalElement.querySelector("#smith-close").onclick = () => {

@@ -444,15 +444,21 @@ const applyDynamicCounters = () => {
         + Math.min(200, (bs.nAtk || 0) + (eq.normAtkPct || 0) + (eq.secretAtk || 0));
     const pHit = (p.atk || 0) * (1 + atkPct / 100) * (1 + (p.critDmg || 0) / 200);
     const ratio = pHit / e.hpMax;
+    // penFactor mirrors combat.js: player PEN reduces effective DEF.
+    const penFactor = Math.max(0.1, 1 - Math.min(90, eq.penPct || 0) / 100);
     if (ratio > 1) {
         const stage = Math.min(5, Math.floor(Math.log2(ratio)) + 1);
         // DEF required so a max hit can't erase the enemy, scaled by stage margin.
-        // penFactor mirrors combat.js: player PEN reduces effective DEF.
-        const penFactor = Math.max(0.1, 1 - Math.min(90, eq.penPct || 0) / 100);
         const margin = 1 + stage * 0.15;
         const needDef = Math.min(pHit * 10, (pHit * (ratio - 1) * margin) / penFactor);
         if (needDef > e.def) e.def = Math.round(needDef);
     }
+
+    // ---- DEF relevance floor ----
+    // The damage formula saturates when ATK >> DEF, leaving DEF meaningless.
+    // Raise DEF until it mitigates ~20% after PEN — never lowers it.
+    const defFloor = (p.atk * 0.25) / penFactor;
+    if (defFloor > (e.def || 0)) e.def = Math.round(defFloor);
 
     // ---- Anti turtle (ATK side) ----
     // If the enemy's damage output can't meaningfully threaten the player,
@@ -528,6 +534,14 @@ const setEnemyStats = (type, condition) => {
             critRate: randomizeDecimal(4, 8),
             critDmg: randomizeDecimal(6, 9)
         };
+    }
+
+    // Global enemy stat buff: bulkier/meaner across the board.
+    // Reward calc below divides ENEMY_STAT_BUFF back out so kill payouts
+    // stay at the pre-buff economy.
+    const ENEMY_STAT_BUFF = { hpMax: 1.7, atk: 1.25, def: 2.0 };
+    for (const k in ENEMY_STAT_BUFF) {
+        enemy.stats[k] = Math.round(enemy.stats[k] * ENEMY_STAT_BUFF[k]);
     }
 
     if (dungeon.enemyMultipliers == undefined) {
@@ -629,7 +643,9 @@ const setEnemyStats = (type, condition) => {
     for (const stat in enemy.stats) {
         let statExp;
         if (["hpMax", "atk", "def"].includes(stat)) {
-            statExp = enemy.stats[stat] + enemy.stats[stat] * 0.5;
+            // Strip the global stat buff so rewards aren't inflated by it
+            const v = enemy.stats[stat] / (ENEMY_STAT_BUFF[stat] || 1);
+            statExp = v + v * 0.5;
         } else if (["atkSpd", "critRate", "critDmg"].includes(stat)) {
             statExp = enemy.stats[stat] + enemy.stats[stat] * 2;
         } else if (["vamp", "hp"].includes(stat)) {

@@ -47,6 +47,18 @@ const STRINGS = {
     "menu.ei":              { en: "Export/Import Data", ja: "データのエクスポート/インポート" },
     "menu.quit":            { en: "Abandon", ja: "ランを放棄" },
     "menu.lang":            { en: "Language", ja: "言語" },
+    "menu.achv":            { en: "Achievements", ja: "実績" },
+
+    // ---- Achievements tab ----
+    "achv.title":           { en: "Achievements", ja: "実績" },
+    "achv.count":           { en: "Unlocked {u} / {t}", ja: "解除済み {u} / {t}" },
+    "achv.unlocked":        { en: "Achievement unlocked: {name}", ja: "実績解除: {name}" },
+    "achv.reward":          { en: "Reward: +{n} crystals", ja: "報酬: クリスタル+{n}" },
+
+    // ---- Loadout / ability upgrades ----
+    "loadout.upgrade":      { en: "Ability Growth", ja: "アビリティ強化" },
+    "loadout.resetUp":      { en: "Reset", ja: "リセット" },
+    "loadout.upgradeNote":  { en: "Table shows each rank's primary effect value (see ability description for units). % next to each ability = strength vs original (35% base, 70% at max rank).", ja: "表は各ランクの主要効果値（単位は技の説明文参照）。技名横の%は元性能比（基礎35%、最大70%）。" },
 
     // ---- Profile tab ----
     "profile.title":        { en: "Statistics", ja: "プロフィール" },
@@ -202,7 +214,7 @@ const STRINGS = {
     "dgn.c.visit":          { en: "Visit the blacksmith", ja: "鍛冶屋を訪ねる" },
     "smith.title":          { en: "Blacksmith", ja: "鍛冶屋" },
     "smith.crystals":       { en: "Crystals: {n}", ja: "クリスタル: {n}" },
-    "smith.hint":           { en: "Pick an item: gold enhances up to 2 of its stats (G), crystals raise its Level (Lv).", ja: "アイテムを選択：ゴールドで能力を最大2つ強化（G）、クリスタルでレベルアップ（Lv）。" },
+    "smith.hint":           { en: "Pick an item: gold enhances stats (G), crystals raise Level (Lv) or Ward it against death.", ja: "アイテムを選択：ゴールドで能力強化（G）、クリスタルでレベルアップ（Lv）または死亡防止ワード。" },
     "smith.enhanceTitle":   { en: "Enhance this item's stats with gold", ja: "ゴールドでこのアイテムの能力値を強化" },
     "smith.pickStats":      { en: "Choose up to 2 stats on this item to enhance with gold.", ja: "ゴールドで強化する能力をこのアイテムから2つまで選んでください。" },
     "smith.pickFirst":      { en: "Select stats first", ja: "先に能力を選択" },
@@ -211,9 +223,11 @@ const STRINGS = {
     "smith.enhMax":         { en: "MAX", ja: "MAX" },
     "smith.owned":          { en: "Owned", ja: "強化済み" },
     "smith.ward":           { en: "Crystal Ward — gear is never lost on death (auto-stored, returned next run)", ja: "クリスタルワード — 死亡しても装備が失われない（自動で倉庫へ保管され次のランで返還）" },
-    "smith.rankUp":         { en: "Level Up — 10 crystals (+1 Lv, stats recalculated)", ja: "レベルアップ — クリスタル10個（Lv+1、能力値を再計算）" },
+    "smith.rankUp":         { en: "Level Up — 10 crystals (+25% Lv, max 10 per item)", ja: "レベルアップ — クリスタル10個（現在Lvの+25%、1アイテム最大10回）" },
     "smith.wardBuy":        { en: "Buy — {n} crystals", ja: "購入 — クリスタル{n}個" },
     "smith.rankMax":        { en: "MAX LV", ja: "レベルMAX" },
+    "smith.wardItem":       { en: "Ward — {n} crystals (this item survives death and returns next run)", ja: "ワード — クリスタル{n}個（この装備は死亡時に失われず次のランで返還）" },
+    "smith.wardedTag":      { en: "Warded", ja: "ワード済" },
     "smith.items":          { en: "Equipment", ja: "装備" },
     "smith.noItems":        { en: "No equipment.", ja: "装備がありません。" },
     "smith.close":          { en: "Leave", ja: "立ち去る" },

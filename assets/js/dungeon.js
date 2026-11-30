@@ -45,7 +45,12 @@ dungeonActivity.addEventListener('click', function () {
 // Sets up the initial dungeon
 const initialDungeonLoad = () => {
     if (localStorage.getItem("dungeonData") !== null) {
-        dungeon = JSON.parse(localStorage.getItem("dungeonData"));
+        try {
+            dungeon = JSON.parse(localStorage.getItem("dungeonData"));
+        } catch (e) {
+            // Corrupt save: keep the default dungeon object and drop the bad key
+            try { localStorage.removeItem("dungeonData"); } catch (e2) {}
+        }
         // Migration defaults: missing fields would soft-lock progression or NaN stats
         if (!dungeon.progress || typeof dungeon.progress !== "object") {
             dungeon.progress = {};
@@ -115,6 +120,7 @@ const dungeonCounter = () => {
     // Throttle the full-state save: localStorage writes are synchronous and
     // costly on mobile. Everything else calls saveData() on change anyway.
     if (dungeon.statistics.runtime % 5 === 0) saveData();
+    if (dungeon.statistics.runtime % 30 === 0 && typeof achvCheck === "function") achvCheck();
 }
 
 // Loads the floor and room count
@@ -137,6 +143,7 @@ const loadDungeonProgress = () => {
             dungeon.loopCycle = (dungeon.loopCycle || 0) + 1;
         }
     }
+    if (typeof achvOnFloor === "function") achvOnFloor(dungeon.progress.floor);
     // Curse resets to the band's starting stage on difficulty change
     const band = diffTierOfFloor(dungeon.progress.floor);
     const bandBase = bandCurseScaling(band);
@@ -159,9 +166,7 @@ const loadDungeonProgress = () => {
 // ========== Events in the Dungeon ==========
 const dungeonEvent = () => {
     if (dungeon.status.exploring && !dungeon.status.event) {
-        // Warehouse stash point: once per 5-floor milestone (5, 10, ... 100)
-        if (stashPointReady()) { stashPointEvent(); return; }
-        // Blacksmith: 5% per action on band-relative floors 25-100, once per band
+        // Blacksmith: 15% per action on any floor
         if (blacksmithReady()) { blacksmithEvent(); return; }
         dungeon.action++;
         let choices;
@@ -276,6 +281,7 @@ const dungeonEvent = () => {
                             addDungeonLog(t("dgn.log.noGold"));
                         } else {
                             player.gold -= cost;
+                            if (typeof achvTrack === "function") achvTrack("goldSpent", cost);
                             sfxConfirm.play();
                             statBlessing();
                         }
@@ -321,6 +327,7 @@ const dungeonEvent = () => {
                             confirmationModalElement.style.display = "none";
                             confirmationModalElement.innerHTML = "";
                             player.gold -= cost;
+                            if (typeof achvTrack === "function") achvTrack("goldSpent", cost);
                             sfxConfirm.play();
                             cursedTotem(curseLvl);
                             dungeon.status.event = false;
@@ -361,50 +368,9 @@ const dungeonEvent = () => {
     }
 }
 
-// ========= Warehouse Stash Point (every 5 floors) ==========
-const stashFloorsUsed = () => player.stashUsedFloors || (player.stashUsedFloors = {});
-// Loop-aware key: each Floor Replay cycle gets a fresh stash visit
-const stashKey = () => `${dungeon.progress.floor}:${dungeon.loopCycle || 0}`;
-const stashPointReady = () => {
-    const looping = inStashLoop();
-    const f = dungeon.progress.floor;
-    // Normal runs: wayside cache once per 5 floors (retrieve only).
-    // Floor Replay: once per loop on any floor — sending is replay-only.
-    if ((!looping && f % 5 !== 0) || stashFloorsUsed()[stashKey()]) return false;
-    const hasItems = (player.inventory.equipment || []).length + (player.equipped || []).length > 0;
-    const hasStored = (player.storage || []).length > 0;
-    const canSend = looping && hasItems && !storageFull();
-    if (!hasStored && !canSend) { stashFloorsUsed()[stashKey()] = true; return false; }
-    return true;
-};
-const stashPointEvent = () => {
-    stashFloorsUsed()[stashKey()] = true;
-    dungeon.status.event = true;
-    const choices = `
-        <div class="decision-panel">
-            <button id="choice1">${t("dgn.c.stash")}</button>
-            <button id="choice2">${t("dgn.c.ignore")}</button>
-        </div>`;
-    addDungeonLog(inStashLoop() ? t("dgn.log.stashPoint") : t("dgn.log.stashPointRetrieve"), choices);
-    document.querySelector("#choice1").onclick = function () {
-        showStashModal(() => { dungeon.status.event = false; });
-    };
-    document.querySelector("#choice2").onclick = function () {
-        ignoreEvent();
-    };
-};
-
-// ========== Blacksmith (5% per action on band-relative floors 25-100, once per band) ==========
-const blacksmithReady = () => {
-    const bandFloor = ((dungeon.progress.floor - 1) % 20) + 1;
-    if (bandFloor < 15) return false;
-    // Band index (not diff tier) so NG+ floors beyond 200 can spawn him too
-    const bandIdx = Math.floor((dungeon.progress.floor - 1) / 20);
-    if (dungeon.blacksmithBand === bandIdx) return false;
-    return Math.random() < 0.05;
-};
+// ========== Blacksmith (15% per action, any floor) ==========
+const blacksmithReady = () => Math.random() < 0.15;
 const blacksmithEvent = () => {
-    dungeon.blacksmithBand = Math.floor((dungeon.progress.floor - 1) / 20);
     dungeon.status.event = true;
     const choices = `
         <div class="decision-panel">
@@ -479,6 +445,7 @@ const fleeBattle = () => {
 // Chest event randomizer
 const chestEvent = () => {
     sfxConfirm.play();
+    if (typeof achvTrack === "function") achvTrack("chests");
     let eventRoll = randomizeNum(1, 4);
     if (eventRoll == 1) {
         mimicBattle("chest");
@@ -504,6 +471,7 @@ const goldDrop = () => {
     let goldValue = randomizeNum(50, 500) * dungeon.progress.floor;
     addDungeonLog(tParams("dgn.log.gold", { g: `<i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(goldValue)}` }));
     player.gold += goldValue;
+    if (typeof achvTrack === "function") achvTrack("goldEarned", goldValue);
     playerLoadStats();
 }
 

@@ -1,5 +1,6 @@
 // Display settings (brightness)
-let settings = JSON.parse(localStorage.getItem("settingsData")) || { brightness: 100 };
+let settings = { brightness: 100 };
+try { settings = JSON.parse(localStorage.getItem("settingsData")) || settings; } catch (e) {}
 const applyBrightness = () => {
     document.body.style.filter = settings.brightness === 100 ? "" : `brightness(${settings.brightness / 100})`;
 };
@@ -17,10 +18,11 @@ window.addEventListener("load", function () {
 
     // Title Screen Validation
     document.querySelector("#title-screen").addEventListener("click", function () {
-        const player = JSON.parse(localStorage.getItem("playerData"));
-        if (player.allocated) {
+        let player = null;
+        try { player = JSON.parse(localStorage.getItem("playerData")); } catch (e) {}
+        if (player && player.allocated) {
             enterDungeon();
-        } else {
+        } else if (player) {
             allocationPopup();
         }
     });
@@ -103,7 +105,7 @@ window.addEventListener("load", function () {
                         consumables: [],
                         equipment: []
                     },
-                    storage: [],
+                    wardedItems: [],
                     equipped: [],
                     gold: 0,
                     crystals: 0,
@@ -113,7 +115,9 @@ window.addEventListener("load", function () {
                     deaths: 0,
                     skills: [],
                     ngPlus: 0,
-                    inCombat: false
+                    inCombat: false,
+                    abilityRanks: {},
+                    achv: { unlocked: {}, stats: {} }
                 };
                 calculateStats();
                 player.stats.hp = player.stats.hpMax;
@@ -176,6 +180,7 @@ window.addEventListener("load", function () {
                 <p id="close-menu"><i class="fa fa-xmark"></i></p>
             </div>
             <button id="player-menu"><i class="fas fa-user"></i>${player.name}</button>
+            <button id="achv-btn"><i class="fas fa-trophy"></i>${t("menu.achv")}</button>
             <button id="stats">${t("menu.run")}</button>
             <button id="volume-btn">${t("menu.settings")}</button>
             <button id="export-import">${t("menu.ei")}</button>
@@ -185,6 +190,7 @@ window.addEventListener("load", function () {
 
         let close = document.querySelector('#close-menu');
         let playerMenu = document.querySelector('#player-menu');
+        let achvBtn = document.querySelector('#achv-btn');
         let runMenu = document.querySelector('#stats');
         let quitRun = document.querySelector('#quit-run');
         let exportImport = document.querySelector('#export-import');
@@ -201,6 +207,18 @@ window.addEventListener("load", function () {
             menuModalElement.innerHTML = "";
             openMenuModal();
         };
+
+        // Talents / Achievements meta screens: hide menu, open modal, return to menu on close
+        const openMetaModal = (showFn, closeSel) => {
+            menuModalElement.style.display = "none";
+            showFn();
+            const btn = defaultModalElement.querySelector(closeSel);
+            if (btn && btn.onclick) {
+                const orig = btn.onclick;
+                btn.onclick = () => { orig(); menuModalElement.style.display = "flex"; };
+            }
+        };
+        achvBtn.onclick = () => openMetaModal(showAchievementsModal, "#achv-close");
 
         // Player profile click function
         playerMenu.onclick = function () {
@@ -500,16 +518,22 @@ const enterDungeon = () => {
     document.querySelector("#title-screen").style.display = "none";
     runLoad("dungeon-main", "flex");
     if (player.inCombat) {
-        enemy = JSON.parse(localStorage.getItem("enemyData"));
+        try { enemy = JSON.parse(localStorage.getItem("enemyData")); } catch (e) {}
         showCombatInfo();
         startCombat(bgmBattleMain);
     } else {
         bgmDungeon.play();
     }
     if (player.stats.hp == 0) {
+        // Died and reloaded before clicking through: stash warded gear first
+        // so progressReset doesn't drop it
+        stashWardedItems();
         progressReset();
     }
     initialDungeonLoad();
+    // Retroactive achievement check — dungeon is loaded now, so saveData()
+    // inside achvCheck writes real progress, not the defaults
+    if (typeof achvCheck === "function") { try { achvCheck(); } catch (e) {} }
     // Apply the start floor / floor-replay chosen at run setup (saved dungeon
     // was just loaded, so these writes persist via saveData below)
     if (player.pendingStartFloor != null) {
@@ -523,7 +547,6 @@ const enterDungeon = () => {
         dungeon.progress.floorLimit = 200;
         dungeon.curseBand = undefined;
         dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(sf));
-        dungeon.blacksmithBand = undefined;
         saveData();
     }
     playerLoadStats();
@@ -610,16 +633,13 @@ const progressReset = () => {
     player.combatBuffs = [];
     player.shield = 0;
     player.inCombat = false;
-    // Only legacy storage persists between runs — gear is lost on reset
-    player.storage = player.storage || [];
-    player.stashUsedFloors = {};
+    // Crystal Ward stash: warded gear returns to the inventory at run start
+    player.wardedItems = player.wardedItems || [];
     player.reviveUsedBands = {};
     player.inventory.equipment = [];
     player.equipped = [];
-    // Crystal Ward: stored gear returns to the inventory at the start of the next run
-    if (player.crystalWard) {
-        player.inventory.equipment = (player.storage || []).splice(0);
-    }
+    // Crystal Ward: warded gear returns to the inventory at the start of the next run
+    player.inventory.equipment = (player.wardedItems || []).splice(0);
     applyEquipmentStats();
     player.stats.hp = player.stats.hpMax;
     // NG+ cycle count is per-run: a new run starts back at NORMAL+ progression
@@ -645,7 +665,6 @@ const progressReset = () => {
     };
     delete dungeon.enemyMultipliers;
     dungeon.curseBand = diffTierOfFloor(dungeon.progress.floor);
-    dungeon.blacksmithBand = undefined;
     delete player.allocated;
     dungeon.backlog.length = 0;
     dungeon.action = 0;
@@ -850,51 +869,12 @@ const allocationPopup = () => {
                     })()}
                 </select>
             </div>
-            <div class="row primary-panel pad" id="legacy-box" style="display:none">
-                <p>${tParams("cc.legacy", { n: `<span id="legacy-count">0</span>`, max: storageMax() })}</p>
-                <div id="legacy-list" class="legacy-list"></div>
-                <p class="legacy-hint">${tParams("cc.legacyHint", { n: STORAGE_EQUIP_MAX })}</p>
-            </div>
             <button id="allocate-confirm">${t("common.confirm")}</button>
         </div>`;
     }
     defaultModalElement.style.display = "flex";
     document.querySelector("#title-screen").style.filter = "brightness(50%)";
     loadContent();
-
-    // Legacy Storage: pick up to STORAGE_EQUIP_MAX items to start equipped
-    let legacySelected = [];
-    player.storage = player.storage || [];
-    const legacyBox = document.querySelector("#legacy-box");
-    if (legacyBox && player.storage.length) {
-        legacyBox.style.display = "block";
-        document.querySelector("#legacy-count").textContent = player.storage.length;
-        const legacyList = document.querySelector("#legacy-list");
-        legacyList.innerHTML = "";
-        player.storage.forEach((s, i) => {
-            const item = JSON.parse(s);
-            const icon = equipmentIcon(item.category);
-            const el = document.createElement("div");
-            el.className = "items legacy-item";
-            el.dataset.i = i;
-            el.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}</p>`;
-            el.onclick = () => {
-                sfxConfirm.play();
-                const idx = legacySelected.indexOf(i);
-                if (idx >= 0) {
-                    legacySelected.splice(idx, 1);
-                    el.classList.remove("selected");
-                } else if (legacySelected.length < STORAGE_EQUIP_MAX) {
-                    legacySelected.push(i);
-                    el.classList.add("selected");
-                } else {
-                    sfxDeny.play();
-                    return;
-                }
-            };
-            legacyList.appendChild(el);
-        });
-    }
 
     // Stat Allocation
     const handleStatButtons = (e) => {
@@ -980,6 +960,37 @@ const allocationPopup = () => {
         };
     }
 
+    // Floor replay locks the difficulty to the replayed floor's tier.
+    // The lock is display-only: the player's own difficulty is kept in
+    // dataset.home so confirming a replay run doesn't overwrite it.
+    const selectReplay = document.querySelector("#select-replay");
+    if (selectReplay && selectDiff && diffDesc) {
+        const homeKey = () => {
+            const unlocked = DIFFICULTY_TIERS.filter((d, i) => i <= maxDiffTier());
+            const curKey = DIFFICULTY_TIERS[playerDiffTier()] ? player.difficulty : "normal";
+            return unlocked.some(d => d.key === curKey) ? curKey : unlocked[unlocked.length - 1].key;
+        };
+        const syncReplayDiff = () => {
+            const f = Number(selectReplay.value) || 0;
+            if (f > 0) {
+                if (!selectDiff.dataset.home) selectDiff.dataset.home = homeKey();
+                const key = DIFFICULTY_TIERS[diffTierOfFloor(f)] && DIFFICULTY_TIERS[diffTierOfFloor(f)].key;
+                if (key && [...selectDiff.options].some(o => o.value === key)) selectDiff.value = key;
+                selectDiff.disabled = true;
+            } else {
+                selectDiff.disabled = false;
+                const home = selectDiff.dataset.home;
+                delete selectDiff.dataset.home;
+                const unlocked = DIFFICULTY_TIERS.filter((d, i) => i <= maxDiffTier());
+                const curKey = home || (DIFFICULTY_TIERS[playerDiffTier()] ? player.difficulty : "normal");
+                selectDiff.value = unlocked.some(d => d.key === curKey) ? curKey : unlocked[unlocked.length - 1].key;
+            }
+            diffDesc.innerHTML = t(`cc.diffdesc.${selectDiff.value}`);
+        };
+        selectReplay.onchange = () => { sfxConfirm.play(); syncReplayDiff(); };
+        syncReplayDiff();
+    }
+
     // Operation Buttons
     let confirm = document.querySelector("#allocate-confirm");
     let reset = document.querySelector("#allocate-reset");
@@ -1012,15 +1023,19 @@ const allocationPopup = () => {
         player.baseStats.def = Math.round(player.baseStats.def * clsDef.mult.def);
         player.baseStats.atkSpd = Number((player.baseStats.atkSpd * clsDef.mult.atkSpd).toFixed(3));
 
-        // Set difficulty mode
-        player.difficulty = document.querySelector("#select-difficulty").value;
+        // Set difficulty mode — a floor replay keeps the player's own
+        // difficulty (the replayed floor's band governs the run via floor stats)
+        const replayVal0 = Number(document.querySelector("#select-replay")?.value) || 0;
+        player.difficulty = replayVal0 > 0
+            ? (document.querySelector("#select-difficulty")?.dataset.home || document.querySelector("#select-difficulty").value)
+            : document.querySelector("#select-difficulty").value;
 
         // New run always starts at the selected difficulty's band head —
         // previously the floor was only reset on death/quit, so picking a
         // different difficulty here left you on the old floor (e.g. HARD -> floor 1).
         // NOTE: dungeon isn't loaded from the save until enterDungeon, so the
         // start floor/replay choice is stashed on player and applied there.
-        const replayVal = Number(document.querySelector("#select-replay")?.value) || 0;
+        const replayVal = replayVal0;
         player.pendingReplayFloor = replayVal;
         player.pendingStartFloor = replayVal > 0 ? replayVal : diffStartFloor(playerDiffTier());
 
@@ -1073,19 +1088,6 @@ const allocationPopup = () => {
         }
         if (selectSkill.value == "Leech Lord") {
             player.skills.push("Leech Lord");
-        }
-
-        // Equip selected legacy storage items (removed from storage, max STORAGE_EQUIP_MAX)
-        if (legacySelected.length) {
-            const picked = legacySelected.slice().sort((a, b) => b - a);
-            for (const i of picked) {
-                const item = JSON.parse(player.storage[i]);
-                player.storage.splice(i, 1);
-                player.equipped.push(item);
-            }
-            applyEquipmentStats();
-            playerLoadStats();
-            saveData();
         }
 
         // Proceed to dungeon
@@ -1162,11 +1164,11 @@ const objectValidation = () => {
     if (!Array.isArray(player.equipped)) {
         player.equipped = [];
     }
-    if (!Array.isArray(player.storage)) {
-        player.storage = [];
+    if (!Array.isArray(player.wardedItems)) {
+        player.wardedItems = [];
     }
     if (player.difficulty == undefined) {
-        player.difficulty = 0;
+        player.difficulty = "normal";
     }
     if (player.cls == undefined) {
         player.cls = "warrior";

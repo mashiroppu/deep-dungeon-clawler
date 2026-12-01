@@ -324,7 +324,7 @@ button:focus {
     display: inline-block;
     position: relative;
     width: 100%;
-    max-width: 42rem;
+    max-width: 38rem;
     height: 100%;
 }
 

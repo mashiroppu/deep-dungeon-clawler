@@ -14,4 +14,6 @@ const defaultModalElement = document.querySelector('#defaultModal');
 const confirmationModalElement = document.querySelector('#confirmationModal');
 const sellAllElement = document.querySelector("#sell-all");
 const sellRarityElement = document.querySelector('#sell-rarity');
+const salvageCfgElement = document.querySelector("#salvage-cfg");
+const tagFilterElement = document.querySelector("#tag-filter");
 const menuModalElement = document.querySelector('#menuModal');

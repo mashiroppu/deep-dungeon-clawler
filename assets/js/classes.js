@@ -74,12 +74,12 @@ const abilityCharges = (id) => {
 // player.abilityCds[id] = timestamp when the next charge finishes regenerating
 const abilityCdLeft = (id) => {
     const cds = (player && player.abilityCds) || {};
-    return Math.max(0, ((cds[id] || 0) - Date.now()) / 1000);
+    return Math.max(0, ((cds[id] || 0) - combatNow()) / 1000);
 };
 // player.abilityRecs[id] = timestamp when this ability's recovery ends (per-ability lock)
 const abilityRecLeft = (id) => {
     const recs = (player && player.abilityRecs) || {};
-    return Math.max(0, ((recs[id] || 0) - Date.now()) / 1000);
+    return Math.max(0, ((recs[id] || 0) - combatNow()) / 1000);
 };
 // Effective cooldown after CDR affix (cap 50% reduction)
 const abilityEffectiveCd = (id) => {
@@ -162,7 +162,7 @@ let _abPower = 1;
 // Charge regen tick + ability bar UI refresh
 setInterval(() => {
     if (!player) return;
-    const now = Date.now();
+    const now = combatNow();
     player.abilityCharges = player.abilityCharges || {};
     player.abilityCds = player.abilityCds || {};
     for (const a of equippedAbilities()) {
@@ -191,7 +191,7 @@ const equippedAbilities = () => {
 
 // ===== Buff / Debuff helpers =====
 const buffMult = (list, type, dflt = 1) => {
-    const now = Date.now();
+    const now = combatNow();
     let m = dflt;
     (list || []).forEach(b => { if (b.type === type && b.expire > now) m *= b.mult; });
     return m;
@@ -199,7 +199,7 @@ const buffMult = (list, type, dflt = 1) => {
 const playerBuffMult = (type) => buffMult(player.combatBuffs, type);
 const enemyDebuffMult = (type) => buffMult(enemy && enemy.combatDebuffs, type);
 const buffAdd = (list, type) => {
-    const now = Date.now();
+    const now = combatNow();
     let s = 0;
     (list || []).forEach(b => { if (b.type === type && b.expire > now) s += b.add || 0; });
     return s;
@@ -228,15 +228,15 @@ const spawnDamageNumber = (damage, crit) => {
 };
 
 // Petrify helpers: enemy.petrifyStacks builds while "petrifyLink" buff is active; 5 stacks = petrified 4s
-const isEnemyPetrified = () => !!(enemy && enemy.petrifiedUntil && enemy.petrifiedUntil > Date.now());
+const isEnemyPetrified = () => !!(enemy && enemy.petrifiedUntil && enemy.petrifiedUntil > combatNow());
 const petrifyOnHit = () => {
     if (!enemy || enemyDead || isEnemyPetrified() || enemy.statusResist) return;
-    const linked = (player.combatBuffs || []).some(b => b.type === "petrifyLink" && b.expire > Date.now());
+    const linked = (player.combatBuffs || []).some(b => b.type === "petrifyLink" && b.expire > combatNow());
     if (!linked) return;
     enemy.petrifyStacks = Math.min(5, (enemy.petrifyStacks || 0) + 1);
     if (enemy.petrifyStacks >= 5) {
         enemy.petrifyStacks = 0;
-        enemy.petrifiedUntil = Date.now() + 4000;
+        enemy.petrifiedUntil = combatNow() + 4000;
         addCombatLog(tParams("cb.ab.petrified4s", { name: enemy.name }));
     }
 };
@@ -270,7 +270,7 @@ const abilityDamage = (mult, defScale = 1) => {
     const markPct = Math.min(player.hunterStacks || 0, 20) * ((player.equippedStats && player.equippedStats.hunterMark) || 0);
     if (markPct > 0) damage = Math.round(damage * (1 + markPct / 100));
     // SURGE: the next attack after a heal deals bonus damage (5s window)
-    if (player.surgeNext && player.surgeNext.expire > Date.now() && player.surgeNext.pct > 0) {
+    if (player.surgeNext && player.surgeNext.expire > combatNow() && player.surgeNext.pct > 0) {
         damage = Math.round(damage * (1 + player.surgeNext.pct / 100));
         player.surgeNext = null;
     }
@@ -299,7 +299,7 @@ const abilityDamage = (mult, defScale = 1) => {
     // Blade Dance: ability hits also grant ATK.SPD stacks
     if (player.skills.includes("Blade Dance")) player.bladeDanceStacks = (player.bladeDanceStacks || 0) + 1;
     // Boss thorns: reflect a % of damage taken
-    if (enemy.thornsPct && damage > 0 && !(player.invulnTrueUntil > Date.now())) {
+    if (enemy.thornsPct && damage > 0 && !(player.invulnTrueUntil > combatNow())) {
         const refDmg = Math.round(damage * enemy.thornsPct / 100);
         if (refDmg > 0) {
             player.stats.hp -= refDmg;
@@ -379,7 +379,7 @@ const useAbility = (id) => {
     player.abilityRecs = player.abilityRecs || {};
     const cur = player.abilityCharges[id] ?? abilityMaxUses(id);
     player.abilityCharges[id] = cur - 1;
-    const nowMs = Date.now();
+    const nowMs = combatNow();
     // Stock empty -> start the full-refill cooldown
     if (cur - 1 <= 0 && (!player.abilityCds[id] || player.abilityCds[id] <= nowMs)) {
         player.abilityCds[id] = nowMs + abilityEffectiveCd(id) * 1000;
@@ -395,7 +395,7 @@ const useAbility = (id) => {
     const mScale = (m) => 1 + (m - 1) * ap;
 
     (ABILITY_SFX[id] ? ABILITY_SFX[id]() : sfxAbility).play();
-    const now = Date.now();
+    const now = combatNow();
     const pushEnemyDebuff = (type, mult, sec) => {
         if (enemy.statusResist) return; // Null Ward: immune to debuffs
         enemy.combatDebuffs = enemy.combatDebuffs || [];
@@ -571,7 +571,7 @@ const combatSecondTick = () => {
     if (player.skills.includes("Adrenaline") && !player.adrenalineUsed &&
         player.stats.hp > 0 && player.stats.hp < player.stats.hpMax * 0.3) {
         player.adrenalineUsed = true;
-        player.invulnTrueUntil = Date.now() + 6000;
+        player.invulnTrueUntil = combatNow() + 6000;
         addCombatLog(tParams("cb.trueInvuln", { name: player.name, s: 6 }));
     }
     if (enemy && enemy.dot && enemy.dot.ticks > 0 && enemy.stats.hp > 0) {

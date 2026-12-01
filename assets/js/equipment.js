@@ -89,6 +89,29 @@ const formatStatLine = (stat) => {
     return `<li>${parts.join(" ")}</li>`;
 };
 
+// ===== Auto-salvage rules (player.salvage) =====
+// Priority: sellAffixes match -> sell; keepAffixes match or lvl >= keepLvl -> keep;
+// rarity index < rarityMax -> sell; otherwise keep. rarityMax 0 = feature off.
+const RARITY_ORDER = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Heirloom"];
+const shouldAutoSell = (item) => {
+    const cfg = player.salvage;
+    if (!cfg || !(cfg.rarityMax > 0) && !(cfg.sellAffixes || []).length) return false;
+    const keys = new Set((item.affixes || []).map(a => a.key));
+    if ((cfg.sellAffixes || []).some(k => keys.has(k))) return true;
+    if ((cfg.keepAffixes || []).some(k => keys.has(k))) return false;
+    if ((cfg.keepLvl || 0) > 0 && (item.lvl || 0) >= cfg.keepLvl) return false;
+    const idx = RARITY_ORDER.indexOf(item.rarity);
+    return idx >= 0 && idx < (cfg.rarityMax || 0);
+};
+const autoSellItem = (item) => {
+    player.gold += item.value;
+    if (typeof achvTrack === "function") {
+        achvTrack("itemsSold");
+        if (item.rarity) achvTrack("sold_" + item.rarity.toLowerCase());
+        achvTrack("goldEarned", item.value);
+    }
+};
+
 const rollAffixes = (equipment) => {
     const affixCount = AFFIX_COUNT[equipment.rarity] || 0;
     equipment.affixes = [];
@@ -318,7 +341,12 @@ const createEquipment = () => {
     rollAffixes(equipment);
     equipmentValue += equipment.affixes.reduce((sum, a) => sum + a.value + (a.pairValue || 0), 0) * 25;
     equipment.value = Math.round(equipmentValue * 3);
-    player.inventory.equipment.push(JSON.stringify(equipment));
+    const autoSold = shouldAutoSell(equipment);
+    if (autoSold) {
+        autoSellItem(equipment);
+    } else {
+        player.inventory.equipment.push(JSON.stringify(equipment));
+    }
 
     saveData();
     showInventory();
@@ -330,7 +358,9 @@ const createEquipment = () => {
         lvl: equipment.lvl,
         tier: equipment.tier,
         icon: equipmentIcon(equipment.category),
-        stats: equipment.stats
+        stats: equipment.stats,
+        value: equipment.value,
+        autoSold,
     }
     return itemShow;
 }
@@ -380,6 +410,8 @@ const showItemInfo = (item, icon, type, i) => {
     }
     itemInfo.style.display = "flex";
     dimContainer.style.filter = "brightness(50%)";
+    // Inventory slots hold JSON strings; equipped slots hold live objects
+    const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); };
     itemInfo.innerHTML = `
             <div class="content">
                 <h3 class="${item.rarity}">${icon}${itemName(item)}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
@@ -388,6 +420,8 @@ const showItemInfo = (item, icon, type, i) => {
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
                     <button id="sell-equip"><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
+                    <button id="rename-equip"><i class="fas fa-pen"></i>${t("eq.rename")}</button>
+                    <button id="tag-equip"><i class="fas fa-tag"></i>${t("eq.tag")}</button>
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
             </div>`;
@@ -476,6 +510,118 @@ const showItemInfo = (item, icon, type, i) => {
         }
     };
 
+    // Rename the item + name decoration (customName overrides the default label)
+    let rename = document.querySelector("#rename-equip");
+    rename.onclick = function () {
+        sfxOpen.play();
+        let curColor = item.nameColor ?? -1;
+        let curMark = item.nameMark || 0;
+        const previewItem = () => ({ ...item, customName: document.querySelector("#rename-input").value.trim().replace(/[<>]/g, "").slice(0, 20) || null, nameColor: curColor >= 0 ? curColor : null, nameMark: curMark });
+        itemInfo.innerHTML = `
+            <div class="content">
+                <h3 class="${item.rarity}">${icon}<span id="rename-preview">${itemName(item)}</span></h3>
+                <input type="text" id="rename-input" value="${(item.customName || "").replace(/"/g, "&quot;")}" maxlength="20" autocomplete="off">
+                <p class="legacy-hint">${t("eq.renamePh")}</p>
+                <p class="legacy-hint">${t("eq.nameStyle")}</p>
+                <div class="nc-swatches">
+                    <button class="nc-swatch nc-none ${curColor < 0 ? "on" : ""}" data-c="-1">A</button>
+                    ${[0, 1, 2, 3, 4, 5].map(c => `<button class="nc-swatch itm-nc${c} ${curColor === c ? "on" : ""}" data-c="${c}">A</button>`).join("")}
+                </div>
+                <select id="rename-mark">
+                    ${NAME_MARKS.map((m, mi) => `<option value="${mi}" ${curMark === mi ? "selected" : ""}>${m.trim() || "—"}</option>`).join("")}
+                </select>
+                <div class="button-container">
+                    <button id="rename-confirm">${t("common.confirm")}</button>
+                    <button id="rename-cancel">${t("common.cancel")}</button>
+                </div>
+            </div>`;
+        let input = document.querySelector("#rename-input");
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        const refreshPreview = () => { document.querySelector("#rename-preview").innerHTML = itemName(previewItem()); };
+        itemInfo.querySelectorAll(".nc-swatch").forEach(btn => {
+            btn.onclick = () => {
+                curColor = Number(btn.dataset.c);
+                itemInfo.querySelectorAll(".nc-swatch").forEach(b => b.classList.toggle("on", b === btn));
+                refreshPreview();
+            };
+        });
+        document.querySelector("#rename-mark").onchange = (e) => { curMark = Number(e.target.value) || 0; refreshPreview(); };
+        input.oninput = refreshPreview;
+        const back = () => showItemInfo(item, icon, type, i);
+        document.querySelector("#rename-cancel").onclick = function () {
+            sfxDecline.play();
+            back();
+        };
+        document.querySelector("#rename-confirm").onclick = function () {
+            // Strip markup chars — itemName is rendered via innerHTML elsewhere
+            const name = input.value.trim().slice(0, 20).replace(/[<>]/g, "");
+            if (name) item.customName = name; else delete item.customName;
+            if (curColor >= 0) item.nameColor = curColor; else delete item.nameColor;
+            if (curMark > 0) item.nameMark = curMark; else delete item.nameMark;
+            persistItem();
+            sfxConfirm.play();
+            playerLoadStats();
+            saveData();
+            showInventory();
+            showEquipment();
+            back();
+        };
+    };
+
+    // Tags: free-form labels (max 3), shown as badges and usable as an inventory filter
+    let tagBtn = document.querySelector("#tag-equip");
+    tagBtn.onclick = function () {
+        sfxOpen.play();
+        const allTags = new Set();
+        const collect = (s) => { try { (JSON.parse(s).tags || []).forEach(tg => allTags.add(tg)); } catch (e) {} };
+        player.inventory.equipment.forEach(collect);
+        (player.wardedItems || []).forEach(collect);
+        (player.equipped || []).forEach(it => (it.tags || []).forEach(tg => allTags.add(tg)));
+        const curTags = item.tags || [];
+        const renderTags = () => {
+            itemInfo.innerHTML = `
+            <div class="content">
+                <h3 class="${item.rarity}">${icon}${itemName(item)}</h3>
+                <p class="legacy-hint">${t("eq.tagMax")}</p>
+                <div class="tag-list">
+                    ${curTags.map((tg, ti) => `<span class="tag-badge">${tg}<b class="tag-x" data-untag="${ti}">×</b></span>`).join("")}
+                </div>
+                <div class="tag-add-row">
+                    <input type="text" id="tag-input" list="tag-suggest" maxlength="12" placeholder="${t("eq.tagPh")}" autocomplete="off">
+                    <datalist id="tag-suggest">${[...allTags].sort().map(tg => `<option value="${tg}">`).join("")}</datalist>
+                    <button id="tag-add">+</button>
+                </div>
+                <div class="button-container">
+                    <button id="tag-back">${t("common.back")}</button>
+                </div>
+            </div>`;
+            itemInfo.querySelectorAll(".tag-x").forEach(x => {
+                x.onclick = () => {
+                    curTags.splice(Number(x.dataset.untag), 1);
+                    item.tags = curTags;
+                    persistItem();
+                    saveData();
+                    renderTags();
+                };
+            });
+            const addTag = () => {
+                const v = document.querySelector("#tag-input").value.trim().slice(0, 12).replace(/[<>]/g, "");
+                if (!v || curTags.length >= 3 || curTags.some(tg => tg.toLowerCase() === v.toLowerCase())) { sfxDeny.play(); return; }
+                curTags.push(v);
+                item.tags = curTags;
+                persistItem();
+                saveData();
+                sfxConfirm.play();
+                renderTags();
+            };
+            document.querySelector("#tag-add").onclick = addTag;
+            document.querySelector("#tag-input").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } };
+            document.querySelector("#tag-back").onclick = () => { sfxDecline.play(); showItemInfo(item, icon, type, i); };
+        };
+        renderTags();
+    };
+
     // Close item info
     let close = document.querySelector("#close-item-info");
     close.onclick = function () {
@@ -487,6 +633,28 @@ const showItemInfo = (item, icon, type, i) => {
     };
 }
 
+// Collect every tag used on inventory/equipped items (for filter + suggestions)
+const allItemTags = () => {
+    const tags = new Set();
+    const collect = (item) => { try { (item.tags || []).forEach(tg => tags.add(tg)); } catch (e) {} };
+    const collectStr = (s) => { try { collect(JSON.parse(s)); } catch (e) {} };
+    player.inventory.equipment.forEach(collectStr);
+    (player.wardedItems || []).forEach(collectStr);
+    (player.equipped || []).forEach(collect);
+    return [...tags].sort();
+};
+const tagBadgesHtml = (item) => (item.tags || []).map(tg => `<span class="tag-badge">${tg}</span>`).join("");
+
+// Refresh the tag filter dropdown options (preserves current selection)
+const refreshTagFilter = () => {
+    if (!tagFilterElement) return;
+    const cur = tagFilterElement.value;
+    const tags = allItemTags();
+    tagFilterElement.innerHTML = `<option value="">${t("inv.tagFilter")} ${t("inv.tagAll")}</option>` +
+        tags.map(tg => `<option value="${tg}">${tg}</option>`).join("");
+    if (tags.includes(cur)) tagFilterElement.value = cur;
+};
+
 // Show inventory
 const showInventory = () => {
     // Skip the costly re-render while the modal is closed — playerLoadStats()
@@ -496,21 +664,26 @@ const showInventory = () => {
     let playerInventoryList = document.getElementById("playerInventory");
     playerInventoryList.innerHTML = "";
 
-    if (player.inventory.equipment.length == 0) {
+    refreshTagFilter();
+    const tagFilter = tagFilterElement ? tagFilterElement.value : "";
+
+    const visible = player.inventory.equipment
+        .map((s, idx) => { try { return { s, idx, item: JSON.parse(s) }; } catch (e) { return null; } })
+        .filter(x => x && (!tagFilter || (x.item.tags || []).includes(tagFilter)));
+
+    if (visible.length == 0) {
         playerInventoryList.innerHTML = t("eq.empty");
     }
 
-    for (let i = 0; i < player.inventory.equipment.length; i++) {
-        const item = JSON.parse(player.inventory.equipment[i]);
-
+    for (const { idx, item } of visible) {
         // Create an element to display the item's name
         let itemDiv = document.createElement('div');
         let icon = equipmentIcon(item.category);
         itemDiv.className = "items";
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}</p>`;
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${tagBadgesHtml(item)}</p>`;
         itemDiv.addEventListener('click', function () {
             let type = "Equip";
-            showItemInfo(item, icon, type, i);
+            showItemInfo(item, icon, type, idx);
         });
 
         // Add the itemDiv to the inventory container
@@ -734,10 +907,92 @@ const sellAll = (rarity) => {
     }
 }
 
+// ===== Auto-salvage settings modal (inventory ⚙ button) =====
+const showSalvageModal = () => {
+    if (!player.salvage || typeof player.salvage !== "object") {
+        player.salvage = { rarityMax: 0, keepAffixes: [], keepLvl: 0, sellAffixes: [] };
+    }
+    const cfg = player.salvage;
+    cfg.keepAffixes = Array.isArray(cfg.keepAffixes) ? cfg.keepAffixes : [];
+    cfg.sellAffixes = Array.isArray(cfg.sellAffixes) ? cfg.sellAffixes : [];
+    const invDim = document.querySelector('#inventory');
+    invDim.style.filter = "brightness(50%)";
+    defaultModalElement.style.display = "flex";
+
+    const affixChips = (key) => AFFIXES.filter(a => a.label).map(a =>
+        `<button class="salvage-chip ${cfg[key].includes(a.key) ? "on" : ""}" data-key="${a.key}">${a.label}</button>`).join("");
+
+    const render = () => {
+        defaultModalElement.innerHTML = `
+        <div class="content" id="salvage-modal">
+            <div class="content-head">
+                <h3>${t("salvage.title")}</h3>
+                <p id="salvage-close"><i class="fa fa-xmark"></i></p>
+            </div>
+            <p class="legacy-hint">${t("salvage.hint")}</p>
+            <div class="row">
+                <p>${t("salvage.rarity")}</p>
+                <select id="salv-rarity">
+                    <option value="0" ${!cfg.rarityMax ? "selected" : ""}>${t("run.replayOff")}</option>
+                    ${RARITY_ORDER.map((r, i) => `<option value="${i + 1}" class="${r}" ${cfg.rarityMax === i + 1 ? "selected" : ""}>${rarityLabel(r)}</option>`).join("")}
+                </select>
+            </div>
+            <div class="row">
+                <p>${t("salvage.keepLvl")}</p>
+                <input type="number" id="salv-lvl" min="0" max="9999" value="${cfg.keepLvl || 0}">
+            </div>
+            <p class="legacy-hint">${t("salvage.keepAff")}</p>
+            <div class="salvage-chips" data-list="keepAffixes">${affixChips("keepAffixes")}</div>
+            <p class="legacy-hint">${t("salvage.sellAff")}</p>
+            <div class="salvage-chips" data-list="sellAffixes">${affixChips("sellAffixes")}</div>
+            <div class="button-container">
+                <button id="salvage-back">${t("common.back")}</button>
+            </div>
+        </div>`;
+
+        document.querySelector("#salvage-close").onclick = () => { sfxDecline.play(); close(); };
+        document.querySelector("#salvage-back").onclick = () => { sfxDecline.play(); close(); };
+        document.querySelector("#salv-rarity").onchange = (e) => {
+            cfg.rarityMax = Number(e.target.value) || 0;
+            saveData();
+        };
+        document.querySelector("#salv-lvl").onchange = (e) => {
+            cfg.keepLvl = Math.max(0, parseInt(e.target.value, 10) || 0);
+            saveData();
+        };
+        defaultModalElement.querySelectorAll(".salvage-chip").forEach(btn => {
+            btn.onclick = () => {
+                const key = btn.dataset.key;
+                const arr = cfg[btn.closest(".salvage-chips").dataset.list];
+                const ix = arr.indexOf(key);
+                if (ix >= 0) arr.splice(ix, 1); else arr.push(key);
+                btn.classList.toggle("on");
+                saveData();
+            };
+        });
+    };
+    const close = () => {
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        invDim.style.filter = "brightness(100%)";
+    };
+    render();
+};
+
 const createEquipmentPrint = (condition) => {
     let rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
     let item = createEquipment();
     if (typeof achvTrack === "function" && item.rarity) achvTrack("item_" + item.rarity.toLowerCase());
+    if (item.autoSold) {
+        // Auto-salvage: compact log line instead of the full item panel
+        const msg = tParams("eq.autoSold", { r: item.rarity, item: `${item.icon}${itemName(item)}`, g: nFormatter(item.value) });
+        if (condition == "combat") {
+            addCombatLog(msg);
+        } else {
+            addDungeonLog(msg);
+        }
+        return;
+    }
     let panel = `
         <div class="primary-panel" style="padding: 0.5rem; margin-top: 0.5rem;">
                 <h4 class="${item.rarity}"><b>${item.icon}${itemName(item)}</b></h4>

@@ -1,4 +1,5 @@
 const dungeonActivity = document.querySelector("#dungeonActivity");
+const dungeonReplayBtn = document.querySelector("#dungeonReplay");
 const dungeonAction = document.querySelector("#dungeonAction");
 const dungeonTime = document.querySelector("#dungeonTime");
 const floorCount = document.querySelector("#floorCount");
@@ -40,6 +41,94 @@ let dungeon = {
 // Enables start and pause on button click
 dungeonActivity.addEventListener('click', function () {
     dungeonStartPause();
+});
+
+// ========== Floor Replay (mid-run toggle) ==========
+// Button next to pause: opens a picker for the floor to loop (or Off).
+// Replay state lives on dungeon.replayFloor; preReplayFloor remembers the
+// floor you were on when replay was enabled so turning it off can return.
+const updateReplayButton = () => {
+    if (!dungeonReplayBtn) return;
+    const rf = dungeon.replayFloor || 0;
+    dungeonReplayBtn.textContent = rf > 0 ? `${t("dgn.replayBtn")} ${rf}` : t("dgn.replayBtn");
+};
+
+const showReplayModal = () => {
+    // Can't switch floors mid-fight or while a decision panel is open
+    if (player.inCombat || dungeon.status.event) {
+        sfxDeny.play();
+        return;
+    }
+    sfxOpen.play();
+    dungeon.status.exploring = false;
+    const dimDungeon = document.querySelector('#dungeon-main');
+    dimDungeon.style.filter = "brightness(50%)";
+    defaultModalElement.style.display = "flex";
+
+    const curFloor = dungeon.progress.floor;
+    const floors = Object.keys(dungeon.clearedFloors || {}).map(Number).filter(f => f !== curFloor).sort((a, b) => a - b);
+    defaultModalElement.innerHTML = `
+    <div class="content">
+        <div class="content-head">
+            <h3>${t("dgn.replayTitle")}</h3>
+            <p id="replay-close"><i class="fa fa-xmark"></i></p>
+        </div>
+        <div class="row">
+            <p>${t("run.replay")}</p>
+            <select id="replay-select">
+                <option value="0">${t("run.replayOff")}</option>
+                <option value="${curFloor}" ${curFloor === dungeon.replayFloor ? "selected" : ""}>${tParams("dgn.replayCurrent", { floor: curFloor })}</option>
+                ${floors.map(f => `<option value="${f}" ${f === dungeon.replayFloor ? "selected" : ""}>${t("dgn.floor")} ${f}</option>`).join("")}
+            </select>
+        </div>
+        <div class="button-container">
+            <button id="replay-confirm">${t("common.confirm")}</button>
+        </div>
+    </div>`;
+
+    const close = () => {
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        dimDungeon.style.filter = "brightness(100%)";
+        continueExploring();
+    };
+    document.querySelector("#replay-close").onclick = () => { sfxDecline.play(); close(); };
+    document.querySelector("#replay-confirm").onclick = () => {
+        const v = Number(document.querySelector("#replay-select").value) || 0;
+        applyReplayFloor(v);
+        close();
+    };
+};
+
+const applyReplayFloor = (v) => {
+    const wasReplay = (dungeon.replayFloor || 0) > 0;
+    if (v > 0) {
+        // Remember where normal progression was before the first replay jump
+        if (!wasReplay && dungeon.preReplayFloor == null) {
+            dungeon.preReplayFloor = dungeon.progress.floor;
+        }
+        dungeon.replayFloor = v;
+        dungeon.progress.floor = v;
+        dungeon.progress.room = 1;
+        addDungeonLog(tParams("dgn.log.replayOn", { floor: v }));
+    } else {
+        dungeon.replayFloor = 0;
+        if (dungeon.preReplayFloor != null) {
+            dungeon.progress.floor = dungeon.preReplayFloor;
+            dungeon.progress.room = 1;
+            delete dungeon.preReplayFloor;
+            addDungeonLog(tParams("dgn.log.replayOffResume", { floor: dungeon.progress.floor }));
+        } else {
+            addDungeonLog(t("dgn.log.replayOff"));
+        }
+    }
+    loadDungeonProgress();
+    updateReplayButton();
+    saveData();
+};
+
+dungeonReplayBtn.addEventListener('click', function () {
+    showReplayModal();
 });
 
 // Sets up the initial dungeon
@@ -161,12 +250,13 @@ const loadDungeonProgress = () => {
     dungeon.curseBand = band;
     floorCount.innerHTML = `${t("dgn.floor")} ${dungeon.progress.floor}`;
     roomCount.innerHTML = `${t("dgn.room")} ${dungeon.progress.room}`;
+    updateReplayButton();
 }
 
 // ========== Events in the Dungeon ==========
 const dungeonEvent = () => {
     if (dungeon.status.exploring && !dungeon.status.event) {
-        // Blacksmith: 15% per action on any floor
+        // Blacksmith: 3% per action on any floor
         if (blacksmithReady()) { blacksmithEvent(); return; }
         dungeon.action++;
         let choices;
@@ -368,8 +458,8 @@ const dungeonEvent = () => {
     }
 }
 
-// ========== Blacksmith (15% per action, any floor) ==========
-const blacksmithReady = () => Math.random() < 0.15;
+// ========== Blacksmith (3% per action, any floor) ==========
+const blacksmithReady = () => Math.random() < 0.03;
 const blacksmithEvent = () => {
     dungeon.status.event = true;
     const choices = `

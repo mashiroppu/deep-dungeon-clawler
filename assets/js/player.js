@@ -22,10 +22,12 @@ if (player) {
         player.difficulty = ["normal","hard","terror","abyss","inferno","eclipse","oblivion","genesis","apocalypse","omega"][player.difficulty] || "normal";
     }
     player.levelCapUpgrades = Number(player.levelCapUpgrades) || 0;
+    if (!player.salvage || typeof player.salvage !== "object") {
+        player.salvage = { rarityMax: 0, keepAffixes: [], keepLvl: 0, sellAffixes: [] };
+    }
 }
-// Level cap: base 500, +10 per crystal upgrade purchase (100 crystals each), max 1000
-const levelCap = () => Math.min(1000, 500 + (player.levelCapUpgrades || 0) * 10);
-const LEVEL_CAP_UPGRADE_COST = 100;
+// Level cap is fixed at 500 (levelCapUpgrades is kept for save compatibility)
+const levelCap = () => 500;
 let inventoryOpen = false;
 let leveled = false;
 const lvlupSelect = document.querySelector("#lvlupSelect");
@@ -228,6 +230,13 @@ const openInventory = () => {
     sellRarityElement.onchange = function () {
         let rarity = sellRarityElement.value;
         sellRarityElement.className = rarity;
+    };
+    if (salvageCfgElement) salvageCfgElement.onclick = function () {
+        sfxOpen.play();
+        showSalvageModal();
+    };
+    if (tagFilterElement) tagFilterElement.onchange = function () {
+        showInventory();
     };
     // The modal was hidden during prior playerLoadStats() calls, so its
     // lists are stale — render them now that it is open.

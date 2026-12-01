@@ -1,4 +1,30 @@
 const combatPanel = document.querySelector("#combatPanel")
+
+// Battle speed multiplier (0 = combat time frozen: auto-attacks, cooldowns,
+// dots and CC timers all pause; abilities can still be cast)
+let _speedCache = 1, _speedCacheAt = 0;
+let _freezeStart = 0, _frozenTotal = 0;
+const combatSpeed = () => {
+    const n = Date.now();
+    if (n - _speedCacheAt > 250 || _speedCacheAt === 0) {
+        const v = parseFloat(localStorage.getItem("battleSpeed"));
+        _speedCache = Number.isFinite(v) ? Math.min(1.5, Math.max(0, v)) : 1;
+        _speedCacheAt = n;
+        if (_speedCache <= 0) { if (!_freezeStart) _freezeStart = n; }
+        else if (_freezeStart) { _frozenTotal += n - _freezeStart; _freezeStart = 0; }
+    }
+    return _speedCache;
+};
+// Combat-time clock: like Date.now() but stops advancing while battle speed
+// is 0, so cooldowns/buffs/dots/CC all freeze together on pause.
+const combatNow = () => {
+    combatSpeed();
+    return _freezeStart ? _freezeStart - _frozenTotal : Date.now() - _frozenTotal;
+};
+const nextAtkDelay = (ms) => {
+    const s = combatSpeed();
+    return s > 0 ? ms / s : 250;
+};
 let enemyDead = false;
 let playerDead = false;
 let endCombatAction = null;
@@ -18,7 +44,7 @@ const applyPlayerHeal = (amount) => {
     // SURGE: healing empowers the next attack for 5s
     const surgePct = (player.equippedStats && player.equippedStats.healSurge) || 0;
     if (amount > 0 && surgePct > 0) {
-        player.surgeNext = { pct: surgePct, expire: Date.now() + 5000 };
+        player.surgeNext = { pct: surgePct, expire: combatNow() + 5000 };
     }
 };
 
@@ -31,7 +57,7 @@ const hpValidation = () => {
         if (player.skills.includes("Second Wind") && !player.secondWindUsed) {
             player.secondWindUsed = true;
             player.stats.hp = 1;
-            player.invulnTrueUntil = Date.now() + 8000;
+            player.invulnTrueUntil = combatNow() + 8000;
             addCombatLog(tParams("cb.secondWind", { name: player.name }));
             addCombatLog(tParams("cb.trueInvuln", { name: player.name, s: 8 }));
             playerLoadStats();
@@ -127,7 +153,7 @@ const hpValidation = () => {
         if (enemy.stageBoss) {
             const tier = diffTierOfFloor(dungeon.progress.floor);
             dungeon.clearedTiers = dungeon.clearedTiers || {};
-            if (tier >= DIFFICULTY_TIERS.length - 1 && dungeon.progress.floor === dungeon.progress.floorLimit) {
+            if (tier >= DIFFICULTY_TIERS.length - 1 && dungeon.progress.floor === dungeon.progress.floorLimit && !(dungeon.replayFloor > 0)) {
                 // Cap boss down: NG+ cycle — the floor limit extends by 20 floors
                 // every cycle, endlessly. Enemies/rewards scale with ngPlus.
                 dungeon.clearedTiers[tier] = true;
@@ -167,6 +193,11 @@ const hpValidation = () => {
 // ========== Attack Functions ==========
 const playerAttack = () => {
     if (!player.inCombat || enemyDead) {
+        return;
+    }
+    // Speed 0: auto-attack frozen — keep polling so combat resumes when speed rises
+    if (combatSpeed() <= 0) {
+        setTimeout(playerAttack, 250);
         return;
     }
     if (player.inCombat) {
@@ -266,7 +297,7 @@ const playerAttack = () => {
     const markPct = Math.min(player.hunterStacks || 0, 20) * ((player.equippedStats && player.equippedStats.hunterMark) || 0);
     if (markPct > 0) damage = Math.round(damage * (1 + markPct / 100));
     // SURGE: the next attack after a heal deals bonus damage (5s window)
-    if (player.surgeNext && player.surgeNext.expire > Date.now() && player.surgeNext.pct > 0) {
+    if (player.surgeNext && player.surgeNext.expire > combatNow() && player.surgeNext.pct > 0) {
         damage = Math.round(damage * (1 + player.surgeNext.pct / 100));
         if (!dodged) player.surgeNext = null;
     }
@@ -291,7 +322,7 @@ const playerAttack = () => {
         player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * 0.02));
     }
     // Boss thorns: reflect a % of damage taken
-    if (!dodged && !(player.invulnTrueUntil > Date.now()) && enemy.thornsPct && damage > 0) {
+    if (!dodged && !(player.invulnTrueUntil > combatNow()) && enemy.thornsPct && damage > 0) {
         const refDmg = Math.round(damage * enemy.thornsPct / 100);
         if (refDmg > 0) {
             player.stats.hp -= refDmg;
@@ -326,12 +357,12 @@ const playerAttack = () => {
     // Phase: attacking grants brief invulnerability
     const invulnSec = Math.min((player.equippedStats && player.equippedStats.attackInvuln) || 0, 3);
     if (!dodged && invulnSec > 0) {
-        player.invulnUntil = Date.now() + invulnSec * 1000;
+        player.invulnUntil = combatNow() + invulnSec * 1000;
     }
 
     // Afterimage: chance per attack to strike again at bonus damage, can chain (max 10)
     // Chance/damage scale with the ability's upgrade rank (buff.pow = fraction of original)
-    const afterimageBuff = (player.combatBuffs || []).find(b => b.type === "afterimage" && b.expire > Date.now());
+    const afterimageBuff = (player.combatBuffs || []).find(b => b.type === "afterimage" && b.expire > combatNow());
     if (!enemyDead && !dodged && afterimageBuff) {
         const pw = afterimageBuff.pow ?? 0.35;
         let chains = 0;
@@ -388,7 +419,7 @@ const playerAttack = () => {
             if (player.inCombat) {
                 playerAttack();
             }
-        }, (1000 / ((player.stats.atkSpd + (player.bladeDanceStacks || 0) * 0.05) * playerBuffMult("atkSpdMult") * (player.skills.includes("Adrenaline") && player.stats.hp < player.stats.hpMax * 0.3 ? 1.4 : 1))));
+        }, nextAtkDelay(1000 / ((player.stats.atkSpd + (player.bladeDanceStacks || 0) * 0.05) * playerBuffMult("atkSpdMult") * (player.skills.includes("Adrenaline") && player.stats.hp < player.stats.hpMax * 0.3 ? 1.4 : 1))));
     }
 }
 
@@ -396,9 +427,14 @@ const enemyAttack = () => {
     if (!player.inCombat || playerDead) {
         return;
     }
+    // Speed 0: enemy auto-attack frozen too — keep polling so combat resumes
+    if (combatSpeed() <= 0) {
+        setTimeout(enemyAttack, 250);
+        return;
+    }
     // Boss phase transition stagger: the enemy cannot attack while staggered
-    if (enemy.staggerUntil && enemy.staggerUntil > Date.now()) {
-        setTimeout(enemyAttack, Math.max(50, enemy.staggerUntil - Date.now()));
+    if (enemy.staggerUntil && enemy.staggerUntil > combatNow()) {
+        setTimeout(enemyAttack, Math.max(50, enemy.staggerUntil - combatNow()));
         return;
     }
     if (player.inCombat) {
@@ -457,7 +493,7 @@ const enemyAttack = () => {
     }
 
     // Phase: invulnerable for a short window after attacking — but hits dealing 10%+ max HP pierce it
-    if (damage > 0 && player.invulnUntil && Date.now() < player.invulnUntil) {
+    if (damage > 0 && player.invulnUntil && combatNow() < player.invulnUntil) {
         if (damage >= player.stats.hpMax * 0.10) {
             addCombatLog(tParams("cb.piercesGuard", { name: enemy.name, target: player.name }));
         } else {
@@ -468,7 +504,7 @@ const enemyAttack = () => {
     }
 
     // True invulnerability (Adrenaline / Second Wind): negates all damage, no pierce
-    if (damage > 0 && player.invulnTrueUntil && Date.now() < player.invulnTrueUntil) {
+    if (damage > 0 && player.invulnTrueUntil && combatNow() < player.invulnTrueUntil) {
         damage = 0;
         lifesteal = 0;
     }
@@ -534,7 +570,7 @@ const enemyAttack = () => {
         if (thornViperPct > 0) applyPlayerHeal(Math.round(player.stats.hpMax * thornViperPct / 100));
         if (vampThornsPct > 0) applyPlayerHeal(Math.round(refDmg * vampThornsPct / 100));
         // Thorns Nova: reflected damage bursts for a bonus (scales with ability rank)
-        const novaBuff = (player.combatBuffs || []).find(b => b.type === "thornsNova" && b.expire > Date.now());
+        const novaBuff = (player.combatBuffs || []).find(b => b.type === "thornsNova" && b.expire > combatNow());
         if (novaBuff) {
             const novaDmg = Math.round(refDmg * 0.5 * (novaBuff.pow ?? 0.35));
             enemy.stats.hp -= novaDmg;
@@ -588,7 +624,7 @@ const enemyAttack = () => {
             if (player.inCombat) {
                 enemyAttack();
             }
-        }, (1000 / (enemy.stats.atkSpd * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0)))));
+        }, nextAtkDelay(1000 / (enemy.stats.atkSpd * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0)))));
     }
 }
 
@@ -665,6 +701,9 @@ const startCombat = (battleMusic) => {
     player.burstStacks = 0;
     player.invulnUntil = 0;
     player.abilityRecs = {};
+    _freezeStart = 0;
+    _frozenTotal = 0;
+    _speedCacheAt = 0;
     player.momentumStacks = 0;
     player.secondWindUsed = false;
     player.adrenalineUsed = false;
@@ -679,7 +718,7 @@ const startCombat = (battleMusic) => {
     // Trial regen: while below 50% HP, recover REGEN% of max HP every 0.5s
     if (playerRegenTimer) clearInterval(playerRegenTimer);
     playerRegenTimer = setInterval(() => {
-        if (!player.inCombat || playerDead || enemyDead) return;
+        if (!player.inCombat || playerDead || enemyDead || combatSpeed() <= 0) return;
         const regen = (player.equippedStats && player.equippedStats.hpRegen) || 0;
         if (regen <= 0 || player.stats.hp <= 0 || player.stats.hp >= player.stats.hpMax * 0.5) return;
         applyPlayerHeal(Math.round(player.stats.hpMax * regen / 100));
@@ -694,8 +733,8 @@ const startCombat = (battleMusic) => {
     }
 
     // Starts the timer for player and enemy attacks along with combat timer
-    setTimeout(playerAttack, (1000 / player.stats.atkSpd));
-    setTimeout(enemyAttack, (1000 / enemy.stats.atkSpd));
+    setTimeout(playerAttack, nextAtkDelay(1000 / player.stats.atkSpd));
+    setTimeout(enemyAttack, nextAtkDelay(1000 / enemy.stats.atkSpd));
     let dimDungeon = document.querySelector('#dungeon-main');
     dimDungeon.style.filter = "brightness(50%)";
 
@@ -710,7 +749,7 @@ const startCombat = (battleMusic) => {
     // RAPID: fast regen — heal a % of max HP every 0.1s
     if (playerRapidTimer) clearInterval(playerRapidTimer);
     playerRapidTimer = setInterval(() => {
-        if (!player.inCombat || playerDead || enemyDead) return;
+        if (!player.inCombat || playerDead || enemyDead || combatSpeed() <= 0) return;
         const rapid = (player.equippedStats && player.equippedStats.rapidRegen) || 0;
         if (rapid <= 0 || player.stats.hp <= 0 || player.stats.hp >= player.stats.hpMax) return;
         applyPlayerHeal(Math.round(player.stats.hpMax * rapid / 100));
@@ -747,6 +786,7 @@ const endCombat = () => {
 }
 
 const combatCounter = () => {
+    if (combatSpeed() <= 0) return; // combat time frozen: dots/regen/flee timer pause too
     combatSeconds++;
     combatSecondTick();
     if (combatSeconds === 60 && player.inCombat && !enemyDead && !playerDead) {
@@ -872,6 +912,7 @@ const showCombatInfo = () => {
                 <div class="battle-bar current bb-xb" id="player-exp-bar"></div>
             </div>
         </div>
+        <div id="speed-row"><span id="speed-label">×${combatSpeed().toFixed(1)}</span><input type="range" id="battle-speed" min="0" max="1.5" step="0.1" value="${combatSpeed()}"></div>
         <div id="ability-bar"></div>
         <div class="logBox primary-panel">
             <div id="combatLogBox"></div>
@@ -879,6 +920,14 @@ const showCombatInfo = () => {
     </div>
     `;
     renderAbilityBar();
+    const speedSlider = document.querySelector("#battle-speed");
+    if (speedSlider) {
+        speedSlider.oninput = () => {
+            const v = Math.min(1.5, Math.max(0, parseFloat(speedSlider.value) || 0));
+            localStorage.setItem("battleSpeed", String(v));
+            document.querySelector("#speed-label").textContent = "×" + v.toFixed(1);
+        };
+    }
     const logBox = document.getElementById("combatLogBox");
     logBox.addEventListener("click", (e) => {
         if (e.target.closest("#battleButton") && endCombatAction) endCombatAction();

@@ -665,7 +665,7 @@ const achvOnKill = (enemy, battle) => {
     if (b.lastSource === "reflect") achvTrack("reflect_kill");
     if (b.lastSource === "thorns") achvTrack("thorns_kill");
     if (b.lastSource === "dot") achvTrack("dot_kill");
-    if (enemy.petrifiedUntil && enemy.petrifiedUntil > Date.now()) achvTrack("petrified_kill");
+    if (enemy.petrifiedUntil && enemy.petrifiedUntil > combatNow()) achvTrack("petrified_kill");
     if (player.secondWindUsed) achvTrack("secondwind_kill");
     if (b.revived) achvTrack("revived_kill");
     if (isBoss && minHp <= 30) achvTrack("boss_lowhp");

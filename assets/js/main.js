@@ -300,7 +300,7 @@ window.addEventListener("load", function () {
                 </div>
                 <p>${player.name} Lv.${player.lvl} [${(CLASSES[player.cls] || CLASSES.warrior).name}]</p>
                 <p>${t("run.replay")} ${dungeon.replayFloor > 0 ? `${t("dgn.floor")} ${dungeon.replayFloor}` : t("run.replayOff")}</p>
-                <p>${t("run.levelCap")} <span id="cap-level">${levelCap()}</span>/1000 <button id="cap-up" ${(player.crystals || 0) < LEVEL_CAP_UPGRADE_COST || levelCap() >= 1000 ? "disabled" : ""}>+10 (${LEVEL_CAP_UPGRADE_COST}◆)</button></p>
+                <p>${t("run.levelCap")} ${levelCap()}</p>
                 <p>${t("run.blessing")}${player.blessing}</p>
                 <p>${t("run.curse")} ${Math.round((dungeon.settings.enemyScaling - 1) * 10)}</p>
                 <p>${t("run.kills")} ${nFormatter(dungeon.statistics.kills)}</p>
@@ -315,21 +315,6 @@ window.addEventListener("load", function () {
                 defaultModalElement.innerHTML = "";
                 menuModalElement.style.display = "flex";
             };
-            // Floor replay is locked at run setup — the menu only displays it
-            const capUp = document.querySelector("#cap-up");
-            if (capUp) {
-                capUp.onclick = function () {
-                    if ((player.crystals || 0) < LEVEL_CAP_UPGRADE_COST || levelCap() >= 1000) return;
-                    sfxConfirm.play();
-                    player.crystals -= LEVEL_CAP_UPGRADE_COST;
-                    player.levelCapUpgrades = (player.levelCapUpgrades || 0) + 1;
-                    const lv = document.querySelector("#cap-level");
-                    if (lv) lv.innerText = levelCap();
-                    if (levelCap() >= 1000 || (player.crystals || 0) < LEVEL_CAP_UPGRADE_COST) capUp.disabled = true;
-                    playerLoadStats();
-                    saveData();
-                };
-            }
         };
 
         // Quit the current run
@@ -1137,6 +1122,9 @@ const objectValidation = () => {
         player.ngPlus = 0;
     }
     player.levelCapUpgrades = Number(player.levelCapUpgrades) || 0;
+    if (!player.salvage || typeof player.salvage !== "object") {
+        player.salvage = { rarityMax: 0, keepAffixes: [], keepLvl: 0, sellAffixes: [] };
+    }
     if (player.tempStats == undefined || typeof player.tempStats !== "object") {
         player.tempStats = {};
     }

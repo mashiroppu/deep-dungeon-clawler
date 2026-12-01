@@ -25,6 +25,9 @@ const STRINGS = {
     "dgn.exploring":        { en: "Exploring...", ja: "探索中..." },
     "dgn.floor":            { en: "Floor", ja: "フロア" },
     "dgn.room":             { en: "Room", ja: "ルーム" },
+    "dgn.replayBtn":        { en: "Replay", ja: "周回" },
+    "dgn.replayTitle":      { en: "Floor Replay", ja: "階層周回" },
+    "dgn.replayCurrent":    { en: "This floor ({floor})", ja: "現在のフロア（{floor}）" },
 
     // ---- Stats panel ----
     "stats.title":          { en: "Stats", ja: "ステータス" },
@@ -162,6 +165,9 @@ const STRINGS = {
     "dgn.curse.confirm":    { en: "Accept the curse? Monsters will grow stronger. (Cost: {cost})", ja: "呪いを受け入れますか？モンスターが強化されます。（費用: {cost}）" },
     "dgn.log.ignore":       { en: "You ignored it and decided to move on.", ja: "無視して先へ進んだ。" },
     "dgn.log.gold":         { en: 'You found <i class="fas fa-coins" style="color: #FFD700;"></i>{g}.', ja: '<i class="fas fa-coins" style="color: #FFD700;"></i>{g}を見つけた。' },
+    "dgn.log.replayOn":     { en: "Floor Replay started: floor {floor}.", ja: "階層周回を開始した：{floor}階。" },
+    "dgn.log.replayOff":    { en: "Floor Replay ended.", ja: "階層周回を終了した。" },
+    "dgn.log.replayOffResume": { en: "Floor Replay ended. Returned to floor {floor}.", ja: "階層周回を終了した。{floor}階へ戻った。" },
     "dgn.log.fleeFrom":     { en: "You fled from {name}.", ja: "{name}から逃げた。" },
     "dgn.log.abilityNew":   { en: "New ability learned: <b>{name}</b> — {desc}", ja: "新しいアビリティを習得：<b>{name}</b> — {desc}" },
     "combat.fleeReady":     { en: "You can flee from battle now!", ja: "今なら戦闘から逃げられる！" },
@@ -184,6 +190,22 @@ const STRINGS = {
     "eq.empty":             { en: "There are no items available.", ja: "アイテムがありません。" },
     "eq.tier":              { en: "Tier", ja: "ティア" },
     "eq.gotItem":           { en: "You got <span class=\"{r}\">{item}</span>.<br>{panel}", ja: "<span class=\"{r}\">{item}</span>を手に入れた。<br>{panel}" },
+    "eq.rename":            { en: "Rename", ja: "命名" },
+    "eq.renamePh":          { en: "Item name (blank = default)", ja: "アイテム名（空欄=デフォルト）" },
+    "eq.nameStyle":         { en: "Name style", ja: "名前装飾" },
+    "eq.tag":               { en: "Tag", ja: "タグ" },
+    "eq.tagPh":             { en: "Add tag (Enter)", ja: "タグを追加（Enter）" },
+    "eq.tagMax":            { en: "Max 3 tags per item", ja: "タグは1アイテム3個まで" },
+    "eq.autoSold":          { en: "Auto-salvaged <span class=\"{r}\">{item}</span> for {g}G", ja: "<span class=\"{r}\">{item}</span>を自動分解して{g}G獲得" },
+    "inv.tagFilter":        { en: "Tag:", ja: "タグ:" },
+    "inv.tagAll":           { en: "All", ja: "すべて" },
+    "salvage.title":        { en: "Auto-salvage", ja: "自動分解" },
+    "salvage.hint":         { en: "Items matching the rules are sold automatically on drop.", ja: "条件に合うアイテムは入手時に自動で売却されます。" },
+    "salvage.rarity":       { en: "Sell up to rarity:", ja: "このレアリティ以下を売却：" },
+    "salvage.keepLvl":      { en: "Keep if Lv ≥", ja: "Lv以上は残す" },
+    "salvage.keepAff":      { en: "Keep if has affix:", ja: "以下のaffix持ちは残す：" },
+    "salvage.sellAff":      { en: "Always sell if has affix:", ja: "以下のaffix持ちは必ず売却：" },
+    "cb.speed":             { en: "Speed", ja: "速度" },
     "legacy.title":         { en: "Legacy", ja: "レガシー" },
     "legacy.hint":          { en: "Choose ONE item to carry into the next run. (Storage {n}/{max})", ja: "次のランに持ち越すアイテムを1つ選んでください。（保管庫 {n}/{max}）" },
     "legacy.send":          { en: "Send to Storage", ja: "保管庫へ送る" },
@@ -406,7 +428,15 @@ const CAT_JA = {
 };
 const rarityLabel = (r) => (LANG === "ja" && RARITY_JA[r]) ? RARITY_JA[r] : r;
 const catLabel = (c) => (LANG === "ja" && CAT_JA[c]) ? CAT_JA[c] : c;
-const itemName = (item) => `${rarityLabel(item.rarity)} ${catLabel(item.category)}`;
+const NAME_MARKS = ["", "★ ", "◆ ", "● ", "■ "];
+const itemName = (item) => {
+    if (item.customName) {
+        const mark = NAME_MARKS[item.nameMark] || "";
+        if (item.nameColor != null) return `<span class="itm-nc${item.nameColor}">${mark}${item.customName}</span>`;
+        return mark + item.customName;
+    }
+    return `${rarityLabel(item.rarity)} ${catLabel(item.category)}`;
+};
 const tierLabel = () => (LANG === "ja") ? "ティア" : "Tier";
 
 // Update static DOM labels (elements tagged with data-i18n or known ids)
@@ -430,6 +460,7 @@ const applyStaticI18n = () => {
     // Dungeon header controls reflect current pause state
     if (typeof dungeon !== "undefined" && dungeonActivity) {
         dungeonActivity.textContent = dungeon.status.paused ? t("dgn.explore") : t("dgn.pause");
+        if (typeof updateReplayButton === "function") updateReplayButton();
         if (typeof loadDungeonProgress === "function") loadDungeonProgress();
         if (typeof dungeonAction !== "undefined" && dungeonAction) {
             dungeonAction.textContent = dungeon.status.paused ? t("dgn.resting") : t("dgn.exploring");

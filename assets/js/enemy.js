@@ -210,7 +210,7 @@ const checkEnemyPhase = () => {
     const newPhase = 1 + crossed;
     if (newPhase <= enemy.phase) return;
     enemy.phase = newPhase;
-    enemy.staggerUntil = Date.now() + BOSS_PHASE_STAGGER[enemy.bossKind];
+    enemy.staggerUntil = combatNow() + BOSS_PHASE_STAGGER[enemy.bossKind];
     const table = BOSS_PHASE_TABLE[enemy.name] || BOSS_PHASE_DEFAULTS[enemy.bossKind] || BOSS_PHASE_DEFAULTS.guardian;
     const effects = table[newPhase - 2] || [];
     addCombatLog(tParams("cb.bossPhase", { name: enemy.name, p: newPhase }));

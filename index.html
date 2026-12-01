@@ -53,9 +53,10 @@
             <header>
                 <p id="player-name"></p>
                 <div class="header-btns">
-                    <button onclick="openInventory()"><i class="fas fa-bars" style="font-size: 1.3rem; position: relative; top: 1.3px; left: 0.2px;"></i></button>
-                    <button onclick="showLoadoutModal()" data-i18n-title="loadout.title" title="Ability Loadout"><i class="fas fa-sliders" style="font-size: 1.15rem;"></i></button>
-                    <button onclick="showTips()" title="Tips"><i class="fas fa-lightbulb" style="font-size: 1.3rem; position: relative; top: 1.0px;"></i></button>
+                    <button onclick="openInventory()"><i class="fas fa-bars"></i></button>
+                    <button id="salvage-cfg" data-i18n-title="salvage.title" title="Auto-salvage"><i class="fas fa-trash"></i></button>
+                    <button onclick="showLoadoutModal()" data-i18n-title="loadout.title" title="Ability Loadout"><i class="fas fa-sliders"></i></button>
+                    <button onclick="showTips()" title="Tips"><i class="fas fa-lightbulb"></i></button>
                 </div>
             </header>
             <div class="stat-panel">
@@ -78,7 +79,10 @@
                 <p id="dungeonTime"></p>
                 <p id="floorCount"></p>
                 <p id="roomCount"></p>
-                <button id="dungeonActivity"></button>
+                <div class="dungeon-btns">
+                    <button id="dungeonReplay"></button>
+                    <button id="dungeonActivity"></button>
+                </div>
             </div>
             <div class="logBox primary-panel">
                 <p id="dungeonAction"></p>
@@ -109,6 +113,7 @@
                         <option class="Heirloom" value="Heirloom">Heirloom</option>
                         <option class="Common" value="All">All</option>
                     </select>
+                    <select id="tag-filter"></select>
                 </div>
                 <div class="inventorySlots" id="playerInventory"></div>
                 <div class="stat-panel">

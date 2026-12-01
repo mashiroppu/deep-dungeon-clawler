@@ -60,12 +60,12 @@ and heals. Up to 3 abilities can be slotted in the loadout.
   Enemy stats dynamically counter your build — if your attack could
   one-shot a foe its DEF rises (max 5 stages), and if your DEF makes
   enemies harmless their ATK rises instead
-- Level cap 500, expandable to 1000 — each +10 of cap costs 100 crystals
-  (buy from Menu → Current Run). Level up by choosing 1 of 3 stat boosts
+- Level cap 500. Level up by choosing 1 of 3 stat boosts
   (with rerolls); rare picks include **N.ATK** (+6% normal attack damage,
   ~20% drop rate, cap 300%) and **THORN** (damage reflect, cap 10%)
-- **Floor replay**: floors you've cleared can be farmed forever — pick one
-  from Menu → Current Run → Floor Replay and the dungeon loops that floor
+- **Floor replay**: floors you've cleared can be farmed forever — use the
+  Replay button next to pause mid-run (or Menu → Current Run → Floor Replay
+  at run start) to loop the current or any cleared floor
 - **Revive**: once per 100-floor band, spend your entire gold purse
   (minimum 500,000) to revive mid-battle — the enemy is finished
 - **Warehouse**: wayside caches every 5 floors let you take stored

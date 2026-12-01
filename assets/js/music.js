@@ -2,15 +2,17 @@
 let volume;
 let savedVolume = null;
 try { savedVolume = JSON.parse(localStorage.getItem("volumeData")); } catch (e) {}
-if (savedVolume == undefined) {
-    volume = {
-        master: 100 / 100,
-        bgm: (80 / 100) / 2,
-        sfx: 100 / 100
-    }
-} else {
-    volume = savedVolume;
-}
+// Saved volume may be missing keys or hold out-of-range values — normalize
+const VOL_DEFAULTS = { master: 1, bgm: 0.4, sfx: 1 };
+const volNum = (v, dflt) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : dflt;
+};
+volume = {
+    master: volNum(savedVolume && savedVolume.master, VOL_DEFAULTS.master),
+    bgm: volNum(savedVolume && savedVolume.bgm, VOL_DEFAULTS.bgm),
+    sfx: volNum(savedVolume && savedVolume.sfx, VOL_DEFAULTS.sfx),
+};
 
 
 // BGM
@@ -21,6 +23,7 @@ let bgmBattleGuardian;
 
 // SFX
 let sfxEncounter;
+let sfxCombatEnd;
 let sfxEnemyDeath;
 let sfxAttack;
 let sfxLvlUp;
@@ -42,6 +45,16 @@ let sfxAegisOath;
 let sfxJudgmentCounter;
 
 const setVolume = () => {
+    // Recreating Howls on volume-apply / title re-entry: unload the previous
+    // set first — a playing Howl is never garbage-collected, so the old BGM
+    // would keep looping on top of the new one.
+    for (const h of [bgmDungeon, bgmBattleMain, bgmBattleBoss, bgmBattleGuardian,
+        sfxEncounter, sfxCombatEnd, sfxAttack, sfxLvlUp, sfxConfirm, sfxDecline,
+        sfxDeny, sfxEquip, sfxUnequip, sfxOpen, sfxPause, sfxUnpause, sfxSell,
+        sfxItem, sfxBuff, sfxAbility, sfxHolyStrike, sfxThornsNova, sfxAegisOath,
+        sfxJudgmentCounter]) {
+        try { if (h) h.unload(); } catch (e) {}
+    }
     // ===== BGM =====
     bgmDungeon = new Howl({
         html5: true,

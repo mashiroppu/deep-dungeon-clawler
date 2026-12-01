@@ -84,9 +84,6 @@ const playerLvlUp = () => {
     player.exp.lvlGained++;
     player.exp.expMax += expMaxIncrease;
 
-    // Meta-progression: cumulative level counter for achievements
-    if (typeof achvTrack === "function") achvTrack("levels");
-
     // Increase player bonus stats per level
     player.bonusStats.hp += 4;
     player.bonusStats.atk += 2;
@@ -103,10 +100,11 @@ const playerLoadStats = () => {
     applyEquipmentStats();
 
     let rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
-    if (player.stats.hp > player.stats.hpMax) {
-        player.stats.hp = player.stats.hpMax;
+    const hpMaxSafe = player.stats.hpMax > 0 ? player.stats.hpMax : 1;
+    if (player.stats.hp > hpMaxSafe) {
+        player.stats.hp = hpMaxSafe;
     }
-    player.stats.hpPercent = Number((player.stats.hp / player.stats.hpMax) * 100).toFixed(2).replace(rx, "$1");
+    player.stats.hpPercent = Number((player.stats.hp / hpMaxSafe) * 100).toFixed(2).replace(rx, "$1");
     if ((player.bonusStats.thorns || 0) > 10) player.bonusStats.thorns = 10;
     player.exp.expPercent = Math.min(100, Math.max(0, Number((player.exp.expCurrLvl / player.exp.expMaxLvl) * 100))).toFixed(2).replace(rx, "$1");
 
@@ -117,12 +115,16 @@ const playerLoadStats = () => {
         const playerExpElement = document.querySelector('#player-exp-bar');
         const playerInfoElement = document.querySelector('#player-combat-info');
         const playerCombatHpTextElement = document.querySelector('#player-hp-text');
-        playerCombatHpTextElement.innerHTML = `&nbsp${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)`;
-        playerCombatHpElement.style.width = `${player.stats.hpPercent}%`;
-        playerCombatHpElement.classList.toggle("low-hp", player.stats.hpPercent < 30);
-        playerHpDamageElement.style.width = `${player.stats.hpPercent}%`;
-        playerExpElement.style.width = `${player.exp.expPercent}%`;
-        playerInfoElement.innerHTML = `${player.name} Lv.${player.lvl} (${player.exp.expPercent}%)`;
+        // Combat DOM only exists after showCombatInfo renders the panel —
+        // playerLoadStats can run before that (e.g. stale inCombat flag)
+        if (playerCombatHpTextElement && playerCombatHpElement && playerHpDamageElement && playerExpElement && playerInfoElement) {
+            playerCombatHpTextElement.innerHTML = `&nbsp${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)`;
+            playerCombatHpElement.style.width = `${player.stats.hpPercent}%`;
+            playerCombatHpElement.classList.toggle("low-hp", player.stats.hpPercent < 30);
+            playerHpDamageElement.style.width = `${player.stats.hpPercent}%`;
+            playerExpElement.style.width = `${player.exp.expPercent}%`;
+            playerInfoElement.innerHTML = `${player.name} Lv.${player.lvl} (${player.exp.expPercent}%)`;
+        }
     }
 
     // Header
@@ -159,8 +161,9 @@ const playerLoadStats = () => {
 const refreshCombatHp = () => {
     if (!(player.inCombat || playerDead)) return;
     const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
-    if (player.stats.hp > player.stats.hpMax) player.stats.hp = player.stats.hpMax;
-    player.stats.hpPercent = Number((player.stats.hp / player.stats.hpMax) * 100).toFixed(2).replace(rx, "$1");
+    const hpMaxSafe = player.stats.hpMax > 0 ? player.stats.hpMax : 1;
+    if (player.stats.hp > hpMaxSafe) player.stats.hp = hpMaxSafe;
+    player.stats.hpPercent = Number((player.stats.hp / hpMaxSafe) * 100).toFixed(2).replace(rx, "$1");
     const hpText = document.querySelector('#player-hp-text');
     const hpBar = document.querySelector('#player-hp-battle');
     const hpDmg = document.querySelector('#player-hp-dmg');
@@ -330,9 +333,7 @@ const generateLvlStats = (percentages) => {
         const cost = lvlRerollCost();
         if (player.gold < cost) { sfxDeny.play(); return; }
         player.gold -= cost;
-        if (typeof achvTrack === "function") achvTrack("goldSpent", cost);
         lvlRerollCount++;
-        if (typeof achvTrack === "function") achvTrack("rerolls");
         sfxSell.play();
         playerLoadStats();
         saveData();
@@ -358,7 +359,6 @@ const generateLvlStats = (percentages) => {
                 if (!lvlupClickOk()) return;
                 sfxItem.play();
                 player.bonusStats[selectedStats[i]] = (player.bonusStats[selectedStats[i]] || 0) + percentages[selectedStats[i]];
-                if (typeof achvTrack === "function") achvTrack("statups");
                 if (selectedStats[i] === "thorns") {
                     player.bonusStats.thorns = Math.min(10, player.bonusStats.thorns);
                 }

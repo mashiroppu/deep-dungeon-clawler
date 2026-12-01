@@ -50,13 +50,6 @@ const STRINGS = {
     "menu.ei":              { en: "Export/Import Data", ja: "データのエクスポート/インポート" },
     "menu.quit":            { en: "Abandon", ja: "ランを放棄" },
     "menu.lang":            { en: "Language", ja: "言語" },
-    "menu.achv":            { en: "Achievements", ja: "実績" },
-
-    // ---- Achievements tab ----
-    "achv.title":           { en: "Achievements", ja: "実績" },
-    "achv.count":           { en: "Unlocked {u} / {t}", ja: "解除済み {u} / {t}" },
-    "achv.unlocked":        { en: "Achievement unlocked: {name}", ja: "実績解除: {name}" },
-    "achv.reward":          { en: "Reward: +{n} crystals", ja: "報酬: クリスタル+{n}" },
 
     // ---- Loadout / ability upgrades ----
     "loadout.upgrade":      { en: "Ability Growth", ja: "アビリティ強化" },

@@ -161,14 +161,18 @@
     linear-gradient(180deg, rgba(4, 4, 10, 0.78) 0%, rgba(4, 4, 10, 0.58) 45%, rgba(4, 4, 10, 0.88) 100%),
     var(--bg);
 }
+/* 背景画像は常に 4:3 の枠に収め、余白はグリッドルームの暗色で埋める */
 .grid-room .battle-bg {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: -16px;
-  width: 100%;
-  height: calc(100% + 32px);
-  object-fit: fill;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 150cqh);
+  aspect-ratio: 3 / 2;
+  height: auto;
+  object-fit: cover;
+  object-position: center;
+  /* サブピクセル丸めで生じる細い隙間を bleed で消す */
+  transform: scale(1.01);
   image-rendering: auto;
 }
 .grid-room .stage {

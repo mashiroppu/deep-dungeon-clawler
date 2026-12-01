@@ -116,3 +116,5 @@ for (const kind of ["guardian", "sboss"]) {
 console.log("sampled bosses OK; table size:", Object.keys(T.BOSS_PHASE_TABLE).length);
 
 console.log("\nALL TESTS PASSED");
+
+process.exit(0);

@@ -98,3 +98,5 @@ function report(list, label) {
 
 report(seen, "MONARCHS");
 report(guardians, "GUARDIANS");
+
+process.exit(0);

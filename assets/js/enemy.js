@@ -81,12 +81,12 @@ let enemy = {
 };
 
 const ENEMY_MODS = {
-    burning:      { label: "Burning",      desc: "Deals +3% of your max HP as bonus damage per hit." },
-    frenzy:       { label: "Frenzy",       atkSpd: 1.35 },
-    vampiric:     { label: "Vampiric",     vamp: 8 },
-    regenerating: { label: "Regenerating", regen: 0.01 },
-    armored:      { label: "Armored",      def: 1.6 },
-    volatile:     { label: "Volatile",     desc: "Explodes on death, dealing 8% of your max HP." },
+    burning:      { label: "Burn",       desc: "Deals +3% of your max HP as bonus damage per hit." },
+    frenzy:       { label: "Frenzy",      atkSpd: 1.35 },
+    vampiric:     { label: "Vamp",       vamp: 8 },
+    regenerating: { label: "Regen",      regen: 0.01 },
+    armored:      { label: "Armor",      def: 1.6 },
+    volatile:     { label: "Volt",       desc: "Explodes on death, dealing 8% of your max HP." },
 };
 
 const applyElite = () => {
@@ -162,31 +162,31 @@ const ENEMY_PHASE_EFFECTS = {
 // Guardians get 2 entries, monarchs get 3.
 const BOSS_PHASE_TABLE = {
     // ===== Guardians =====
-    'Zaart, the Dominator Goblin': [["atk_surge"], ["enrage"]],
+    'Zaart, Dominator Goblin': [["atk_surge"], ["enrage"]],
     'Banshee, Skeleton Lord':      [["keen"], ["double"]],
     'Molten Spider':               [["leech"], ["heavy_five"]],
     'Cerberus Ptolemaios':         [["atk_surge"], ["double"]],
     'Hellhound Inferni':           [["swift"], ["enrage"]],
-    'Berthelot, the Undead King':  [["iron_hide"], ["reflect"]],
+    'Berthelot, Undead King':  [["iron_hide"], ["reflect"]],
     'Slime King':                  [["bulwark"], ["regen"]],
     'Zodiac Cancer':               [["stone_skin"], ["ward"]],
-    'Alfadriel, the Light Titan':  [["keen"], ["empowered"]],
-    'Tiamat, the Dragon Knight':   [["atk_surge"], ["desperado"]],
-    'Nameless Fallen King':        [["iron_hide"], ["second_wind"]],
+    'Alfadriel, Light Titan':  [["keen"], ["empowered"]],
+    'Tiamat, Dragon Knight':   [["atk_surge"], ["desperado"]],
+    'Nameless King':        [["iron_hide"], ["second_wind"]],
     'Zodiac Aries':                [["swift"], ["dodge"]],
-    'Llyrrad, the Ant Queen':       [["momentum"], ["double"]],
+    'Llyrrad, Ant Queen':       [["momentum"], ["double"]],
     'Clockwork Spider':            [["dodge"], ["heavy_five"]],
-    'Aragorn, the Lethal Wolf':    [["leech"], ["enrage"]],
+    'Aragorn, Lethal Wolf':    [["leech"], ["enrage"]],
     // ===== Monarchs =====
-    'Naizicher, the Spider Dragon': [["swift"], ["momentum"], ["double"]],
-    'Ulliot, the Deathlord':        [["iron_hide"], ["regen"], ["reflect", "stone_skin"]],
+    'Naizicher, Spider Dragon': [["swift"], ["momentum"], ["double"]],
+    'Ulliot, Deathlord':        [["iron_hide"], ["regen"], ["reflect", "stone_skin"]],
     'Ifrit':                        [["atk_surge"], ["enrage"], ["heavy_five"]],
     'Shiva':                        [["keen"], ["dodge"], ["stone_skin"]],
     'Behemoth':                     [["bulwark"], ["iron_hide"], ["second_wind"]],
-    'Blood Manipulation Feral':     [["leech"], ["desperado"], ["enrage"]],
+    'Blood Magic Feral':     [["leech"], ["desperado"], ["enrage"]],
     'Thanatos':                     [["no_crit"], ["reflect"], ["empowered"]],
-    'Darkness Angel Reaper':        [["swift"], ["dodge"], ["double"]],
-    'Zalaras, the Dragon Emperor':  [["atk_surge"], ["heavy_crit"], ["enrage", "heavy_five"]],
+    'Dark Angel Reaper':        [["swift"], ["dodge"], ["double"]],
+    'Zalaras, Dragon Emperor':  [["atk_surge"], ["heavy_crit"], ["enrage", "heavy_five"]],
 };
 const BOSS_PHASE_DEFAULTS = {
     guardian: [["atk_surge"], ["enrage"]],
@@ -270,9 +270,9 @@ const generateRandomEnemy = (condition) => {
         // Skeleton
         'Skeleton Archer', 'Skeleton Swordsmaster', 'Skeleton Knight', 'Skeleton Mage', 'Skeleton Pirate', 'Skeleton Samurai', 'Skeleton Warrior',
         // Bosses
-        'Zaart, the Dominator Goblin', 'Banshee, Skeleton Lord', 'Molten Spider', 'Cerberus Ptolemaios', 'Hellhound Inferni', 'Berthelot, the Undead King', 'Slime King', 'Zodiac Cancer', 'Alfadriel, the Light Titan', 'Tiamat, the Dragon Knight', 'Nameless Fallen King', 'Zodiac Aries', 'Llyrrad, the Ant Queen', 'Clockwork Spider', 'Aragorn, the Lethal Wolf',
+        'Zaart, Dominator Goblin', 'Banshee, Skeleton Lord', 'Molten Spider', 'Cerberus Ptolemaios', 'Hellhound Inferni', 'Berthelot, Undead King', 'Slime King', 'Zodiac Cancer', 'Alfadriel, Light Titan', 'Tiamat, Dragon Knight', 'Nameless King', 'Zodiac Aries', 'Llyrrad, Ant Queen', 'Clockwork Spider', 'Aragorn, Lethal Wolf',
         // Monarch
-        'Naizicher, the Spider Dragon', 'Ulliot, the Deathlord', 'Ifrit', 'Shiva', 'Behemoth', 'Blood Manipulation Feral', 'Thanatos', 'Darkness Angel Reaper', 'Zalaras, the Dragon Emperor'
+        'Naizicher, Spider Dragon', 'Ulliot, Deathlord', 'Ifrit', 'Shiva', 'Behemoth', 'Blood Magic Feral', 'Thanatos', 'Dark Angel Reaper', 'Zalaras, Dragon Emperor'
     ];
     const enemyTypes = ['Offensive', 'Defensive', 'Balanced', 'Quick', 'Lethal'];
     let selectedEnemies = null;
@@ -297,11 +297,11 @@ const generateRandomEnemy = (condition) => {
             // Select name and apply stats for Offensive enemies
             if (condition == "guardian") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Zaart, the Dominator Goblin', 'Banshee, Skeleton Lord', 'Molten Spider', 'Berthelot, the Undead King'
+                    'Zaart, Dominator Goblin', 'Banshee, Skeleton Lord', 'Molten Spider', 'Berthelot, Undead King'
                 ].includes(name));
             } else if (condition == "sboss") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Behemoth', 'Zalaras, the Dragon Emperor'
+                    'Behemoth', 'Zalaras, Dragon Emperor'
                 ].includes(name));
             } else {
                 selectedEnemies = enemyNames.filter(name => [
@@ -320,11 +320,11 @@ const generateRandomEnemy = (condition) => {
             // Select name and apply stats for Defensive enemies
             if (condition == "guardian") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Slime King', 'Zodiac Cancer', 'Alfadriel, the Light Titan'
+                    'Slime King', 'Zodiac Cancer', 'Alfadriel, Light Titan'
                 ].includes(name));
             } else if (condition == "sboss") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Ulliot, the Deathlord',
+                    'Ulliot, Deathlord',
                 ].includes(name));
             } else {
                 selectedEnemies = enemyNames.filter(name => [
@@ -340,7 +340,7 @@ const generateRandomEnemy = (condition) => {
             // Select name and apply stats for Balanced enemies
             if (condition == "guardian") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Tiamat, the Dragon Knight', 'Nameless Fallen King', 'Zodiac Aries'
+                    'Tiamat, Dragon Knight', 'Nameless King', 'Zodiac Aries'
                 ].includes(name));
             } else if (condition == "sboss") {
                 selectedEnemies = enemyNames.filter(name => [
@@ -362,11 +362,11 @@ const generateRandomEnemy = (condition) => {
             // Select name and apply stats for Quick enemies
             if (condition == "guardian") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Llyrrad, the Ant Queen', 'Clockwork Spider'
+                    'Llyrrad, Ant Queen', 'Clockwork Spider'
                 ].includes(name));
             } else if (condition == "sboss") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Darkness Angel Reaper', 'Naizicher, the Spider Dragon'
+                    'Dark Angel Reaper', 'Naizicher, Spider Dragon'
                 ].includes(name));
             } else {
                 selectedEnemies = enemyNames.filter(name => [
@@ -384,11 +384,11 @@ const generateRandomEnemy = (condition) => {
             // Select name and apply stats for Lethal enemies
             if (condition == "guardian") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Aragorn, the Lethal Wolf', 'Cerberus Ptolemaios', 'Hellhound Inferni'
+                    'Aragorn, Lethal Wolf', 'Cerberus Ptolemaios', 'Hellhound Inferni'
                 ].includes(name));
             } else if (condition == "sboss") {
                 selectedEnemies = enemyNames.filter(name => [
-                    'Blood Manipulation Feral'
+                    'Blood Magic Feral'
                 ].includes(name));
             } else {
                 selectedEnemies = enemyNames.filter(name => [
@@ -807,7 +807,7 @@ const setEnemyImg = () => {
             break;
 
         // Bosses
-        case 'Zaart, the Dominator Goblin':
+        case 'Zaart, Dominator Goblin':
             enemy.image.name = 'goblin_boss';
             enemy.image.size = '87.5%';
             break;
@@ -827,7 +827,7 @@ const setEnemyImg = () => {
             enemy.image.name = 'hellhound';
             enemy.image.size = '50%';
             break;
-        case 'Berthelot, the Undead King':
+        case 'Berthelot, Undead King':
             enemy.image.name = 'berthelot';
             enemy.image.size = '50%';
             break;
@@ -839,15 +839,15 @@ const setEnemyImg = () => {
             enemy.image.name = 'zodiac_cancer';
             enemy.image.size = '50%';
             break;
-        case 'Alfadriel, the Light Titan':
+        case 'Alfadriel, Light Titan':
             enemy.image.name = 'alfadriel';
             enemy.image.size = '50%';
             break;
-        case 'Tiamat, the Dragon Knight':
+        case 'Tiamat, Dragon Knight':
             enemy.image.name = 'tiamat';
             enemy.image.size = '50%';
             break;
-        case 'Nameless Fallen King':
+        case 'Nameless King':
             enemy.image.name = 'fallen_king';
             enemy.image.size = '50%';
             break;
@@ -859,21 +859,21 @@ const setEnemyImg = () => {
             enemy.image.name = 'spider_boss';
             enemy.image.size = '50%';
             break;
-        case 'Llyrrad, the Ant Queen':
+        case 'Llyrrad, Ant Queen':
             enemy.image.name = 'ant_queen';
             enemy.image.size = '50%';
             break;
-        case 'Aragorn, the Lethal Wolf':
+        case 'Aragorn, Lethal Wolf':
             enemy.image.name = 'wolf_boss';
             enemy.image.size = '50%';
             break;
 
         // Special Boss
-        case 'Naizicher, the Spider Dragon':
+        case 'Naizicher, Spider Dragon':
             enemy.image.name = 'spider_dragon';
             enemy.image.size = '87.5%';
             break;
-        case 'Ulliot, the Deathlord':
+        case 'Ulliot, Deathlord':
             enemy.image.name = 'skeleton_dragon';
             enemy.image.size = '87.5%';
             break;
@@ -889,7 +889,7 @@ const setEnemyImg = () => {
             enemy.image.name = 'behemoth';
             enemy.image.size = '87.5%';
             break;
-        case 'Blood Manipulation Feral':
+        case 'Blood Magic Feral':
             enemy.image.name = 'bm-feral';
             enemy.image.size = '87.5%';
             break;
@@ -897,11 +897,11 @@ const setEnemyImg = () => {
             enemy.image.name = 'thanatos';
             enemy.image.size = '93%';
             break;
-        case 'Darkness Angel Reaper':
+        case 'Dark Angel Reaper':
             enemy.image.name = 'da-reaper';
             enemy.image.size = '87.5%';
             break;
-        case 'Zalaras, the Dragon Emperor':
+        case 'Zalaras, Dragon Emperor':
             enemy.image.name = 'zalaras';
             enemy.image.size = '87.5%';
             break;

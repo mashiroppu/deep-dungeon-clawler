@@ -8,8 +8,6 @@ let dungeonTimer = null;
 let playTimer = null;
 
 let dungeon = {
-    rating: 500,
-    grade: "E",
     progress: {
         floor: 1,
         room: 1,
@@ -144,16 +142,16 @@ const initialDungeonLoad = () => {
         if (!dungeon.progress || typeof dungeon.progress !== "object") {
             dungeon.progress = {};
         }
-        if (dungeon.progress.floor == undefined) dungeon.progress.floor = 1;
-        if (dungeon.progress.floorLimit == undefined) dungeon.progress.floorLimit = 200;
-        if (dungeon.progress.room == undefined) dungeon.progress.room = 1;
-        if (dungeon.progress.roomLimit == undefined) dungeon.progress.roomLimit = 5;
+        // Coerce to finite numbers — imported/corrupt saves could carry strings
+        const numOr = (v, dflt) => (typeof v === "number" && isFinite(v)) ? v : dflt;
+        dungeon.progress.floor = numOr(dungeon.progress.floor, 1);
+        dungeon.progress.floorLimit = numOr(dungeon.progress.floorLimit, 200);
+        dungeon.progress.room = numOr(dungeon.progress.room, 1);
+        dungeon.progress.roomLimit = numOr(dungeon.progress.roomLimit, 5);
         if (!dungeon.settings || typeof dungeon.settings !== "object") {
             dungeon.settings = {};
         }
-        if (dungeon.settings.enemyScaling == undefined) {
-            dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
-        }
+        dungeon.settings.enemyScaling = numOr(dungeon.settings.enemyScaling, bandCurseScaling(diffTierOfFloor(dungeon.progress.floor)));
         if (dungeon.clearedFloors == undefined) dungeon.clearedFloors = {};
         if (dungeon.replayFloor == undefined) dungeon.replayFloor = 0;
         // Trim legacy saves whose backlog grew unbounded (see addDungeonLog)
@@ -165,6 +163,10 @@ const initialDungeonLoad = () => {
         if (!dungeon.statistics || typeof dungeon.statistics !== "object") {
             dungeon.statistics = { kills: 0, runtime: 0 };
         }
+        // action drives the room/event roulette — NaN here soft-locks progression
+        dungeon.action = numOr(dungeon.action, 0);
+        dungeon.statistics.runtime = numOr(dungeon.statistics.runtime, 0);
+        dungeon.statistics.kills = numOr(dungeon.statistics.kills, 0);
         if (dungeon.status == undefined) dungeon.status = {};
         dungeon.status = {
             exploring: false,
@@ -209,7 +211,6 @@ const dungeonCounter = () => {
     // Throttle the full-state save: localStorage writes are synchronous and
     // costly on mobile. Everything else calls saveData() on change anyway.
     if (dungeon.statistics.runtime % 5 === 0) saveData();
-    if (dungeon.statistics.runtime % 30 === 0 && typeof achvCheck === "function") achvCheck();
 }
 
 // Loads the floor and room count
@@ -232,7 +233,6 @@ const loadDungeonProgress = () => {
             dungeon.loopCycle = (dungeon.loopCycle || 0) + 1;
         }
     }
-    if (typeof achvOnFloor === "function") achvOnFloor(dungeon.progress.floor);
     // Curse resets to the band's starting stage on difficulty change
     const band = diffTierOfFloor(dungeon.progress.floor);
     const bandBase = bandCurseScaling(band);
@@ -371,7 +371,6 @@ const dungeonEvent = () => {
                             addDungeonLog(t("dgn.log.noGold"));
                         } else {
                             player.gold -= cost;
-                            if (typeof achvTrack === "function") achvTrack("goldSpent", cost);
                             sfxConfirm.play();
                             statBlessing();
                         }
@@ -417,7 +416,6 @@ const dungeonEvent = () => {
                             confirmationModalElement.style.display = "none";
                             confirmationModalElement.innerHTML = "";
                             player.gold -= cost;
-                            if (typeof achvTrack === "function") achvTrack("goldSpent", cost);
                             sfxConfirm.play();
                             cursedTotem(curseLvl);
                             dungeon.status.event = false;
@@ -535,7 +533,6 @@ const fleeBattle = () => {
 // Chest event randomizer
 const chestEvent = () => {
     sfxConfirm.play();
-    if (typeof achvTrack === "function") achvTrack("chests");
     let eventRoll = randomizeNum(1, 4);
     if (eventRoll == 1) {
         mimicBattle("chest");
@@ -561,7 +558,6 @@ const goldDrop = () => {
     let goldValue = randomizeNum(50, 500) * dungeon.progress.floor;
     addDungeonLog(tParams("dgn.log.gold", { g: `<i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(goldValue)}` }));
     player.gold += goldValue;
-    if (typeof achvTrack === "function") achvTrack("goldEarned", goldValue);
     playerLoadStats();
 }
 
@@ -626,6 +622,9 @@ const statBlessing = () => {
 // Cursed totem offering
 const cursedTotem = (curseLvl) => {
     sfxBuff.play();
+    if (!Number.isFinite(dungeon.settings.enemyScaling)) {
+        dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
+    }
     dungeon.settings.enemyScaling += 0.1;
     addDungeonLog(tParams("dgn.log.curseGain", { a: curseLvl, b: curseLvl + 1 }));
     saveData();
@@ -653,7 +652,7 @@ const blessingUp = () => {
 
 // Validates whether blessing exists or not
 const blessingValidation = () => {
-    if (player.blessing == undefined) {
+    if (!Number.isFinite(player.blessing) || player.blessing < 1) {
         player.blessing = 1;
     }
 }
@@ -662,6 +661,7 @@ const blessingValidation = () => {
 // Displays every dungeon activity
 const updateDungeonLog = (choices) => {
     let dungeonLog = document.querySelector("#dungeonLog");
+    if (!dungeonLog) return;
     dungeonLog.innerHTML = "";
 
     // Display the recent 50 dungeon logs
@@ -695,8 +695,3 @@ const addDungeonLog = (message, choices) => {
     updateDungeonLog(choices);
 }
 
-// Evaluate a dungeon difficulty
-const evaluateDungeon = () => {
-    let base = 500;
-    // Work in Progress
-}

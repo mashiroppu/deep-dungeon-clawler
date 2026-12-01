@@ -40,7 +40,6 @@ const applyPlayerHeal = (amount) => {
         hp = Math.min(hp, player.stats.hpMax * 0.51);
     }
     player.stats.hp = Math.min(player.stats.hpMax, hp);
-    if (amount > 0 && typeof achvBattleHeal === "function") achvBattleHeal(amount);
     // SURGE: healing empowers the next attack for 5s
     const surgePct = (player.equippedStats && player.equippedStats.healSurge) || 0;
     if (amount > 0 && surgePct > 0) {
@@ -50,7 +49,6 @@ const applyPlayerHeal = (amount) => {
 
 // ========== Validation ==========
 const hpValidation = () => {
-    if (typeof achvSyncHp === "function") achvSyncHp();
     // Prioritizes player death before the enemy
     if (!playerDead && player.stats.hp < 1) {
         // Second Wind: survive lethal damage once per battle at 1 HP
@@ -78,7 +76,6 @@ const hpValidation = () => {
             combatPanel.style.display = "none";
 
             const finishDeath = () => {
-                if (typeof achvOnDeath === "function") achvOnDeath(enemy);
                 clearInterval(dungeonTimer);
                 clearInterval(playTimer);
                 progressReset();
@@ -104,7 +101,6 @@ const hpValidation = () => {
         if (enemy.mods && enemy.mods.includes("volatile")) {
             const boom = Math.round(player.stats.hpMax * 0.08);
             player.stats.hp -= boom;
-            if (typeof achvBattleHurt === "function") achvBattleHurt(boom);
             addCombatLog(tParams("cb.explode", { name: enemy.name, dmg: nFormatter(boom) }));
             if (player.stats.hp < 1) {
                 player.stats.hp = 0;
@@ -114,15 +110,12 @@ const hpValidation = () => {
         }
         player.kills++;
         dungeon.statistics.kills++;
-        if (typeof achvOnKill === "function") achvOnKill(enemy, achvBattle);
         addCombatLog(tParams("cb.enemyDied", { name: enemy.name, time: new Date(combatSeconds * 1000).toISOString().substring(14, 19) }));
         addCombatLog(tParams("cb.earnedExp", { exp: nFormatter(enemy.rewards.exp) }))
         playerExpGain();
         const goldGain = Math.round(enemy.rewards.gold * (1 + ((player.equippedStats && player.equippedStats.goldFind) || 0) / 100));
         addCombatLog(tParams("cb.droppedGold", { name: enemy.name, icon: '<i class="fas fa-coins" style="color: #FFD700;"></i>', g: nFormatter(goldGain) }))
         player.gold += goldGain;
-        if (typeof achvTrack === "function") achvTrack("goldEarned", goldGain);
-        if (typeof achvGoldKill === "function") achvGoldKill(goldGain);
         playerLoadStats();
         if (enemy.rewards.drop) {
             createEquipmentPrint("combat");
@@ -130,7 +123,6 @@ const hpValidation = () => {
         if (enemy.crystalDrop || (enemy.named && Math.random() < 1 / 3)) {
             const gems = (enemy.crystalDrop ? 2 : 1) + diffTierOfFloor(dungeon.progress.floor);
             player.crystals = (player.crystals || 0) + gems;
-            if (typeof achvTrack === "function") achvTrack("crystalsEarned", gems);
             addCombatLog(tParams("cb.crystalDrop", { name: enemy.name, n: gems }));
             saveData();
         }
@@ -158,7 +150,6 @@ const hpValidation = () => {
                 // every cycle, endlessly. Enemies/rewards scale with ngPlus.
                 dungeon.clearedTiers[tier] = true;
                 player.ngPlus = (player.ngPlus || 0) + 1;
-                if (typeof achvTrack === "function") achvTrack("ngp");
                 dungeon.progress.floorLimit += 20;
                 addCombatLog(tParams("cb.ngPlus", { n: player.ngPlus, floor: dungeon.progress.floorLimit }));
                 saveData();
@@ -203,215 +194,9 @@ const playerAttack = () => {
     if (player.inCombat) {
         sfxAttack.play();
     }
-
-    // Calculates the damage and attacks the enemy
-    let crit;
-    let penFactor = 1 - Math.min(90, (player.equippedStats && player.equippedStats.penPct) || 0) / 100;
-    let damage = player.stats.atk * (player.stats.atk / (player.stats.atk + enemy.stats.def * penFactor));
-    // Randomizes the damage by 90% - 110%
-    let dmgRange = 0.9 + Math.random() * 0.2;
-    damage = damage * dmgRange;
-    // ATK%: equipment-only damage multiplier now (level-up ATK+ is baked into stats.atk)
-    const atkPctTotal = ((player.equippedStats && player.equippedStats.atkPct) || 0);
-    if (atkPctTotal > 0) damage = damage * (1 + atkPctTotal / 100);
-    // Normal-attack-only damage: level-up N.ATK + equipment N.ATK + hidden secretAtk (total cap 200%)
-    const normAtkPct = Math.min(200,
-        Math.min(200, (player.bonusStats && player.bonusStats.nAtk) || 0)
-        + ((player.equippedStats && player.equippedStats.normAtkPct) || 0)
-        + ((player.equippedStats && player.equippedStats.secretAtk) || 0));
-    if (normAtkPct > 0) damage = damage * (1 + normAtkPct / 100);
-    // Check if the attack is a critical hit (bosses with Nullify cannot be crit)
-    if (!enemy.noCrit && Math.floor(Math.random() * 100) < Math.min(75, player.stats.critRate + buffAdd(player.combatBuffs, "critRateAdd"))) {
-        crit = true;
-        dmgtype = "crit damage";
-        damage = Math.round(damage * (1 + (player.stats.critDmg / 100)));
-    } else {
-        crit = false;
-        dmgtype = "damage";
-        damage = Math.round(damage);
-    }
-
-    // Skill effects
-    objectValidation();
-    if (player.skills.includes("Remnant Razor")) {
-        // +20% damage and attacks deal extra 2% of enemies' current health on hit
-        damage = Math.round(damage * 1.2);
-        damage += Math.round((2 * enemy.stats.hp) / 100);
-    }
-    if (player.skills.includes("Titan's Will")) {
-        // Attacks deal extra 6% of your maximum health on hit
-        damage += Math.round((6 * player.stats.hpMax) / 100);
-    }
-    if (player.skills.includes("Devastator")) {
-        // Deal 40% more damage but you lose 30% base attack speed
-        damage = Math.round(damage + ((40 * damage) / 100));
-    }
-    // Glass Cannon: +35% damage dealt, -25% max HP (HP penalty applied in calculateStats)
-    if (player.skills.includes("Glass Cannon")) {
-        damage = Math.round(damage * 1.35);
-    }
-    if (player.skills.includes("Rampager")) {
-        // Increase base attack by 5 after each hit. Stack resets after battle.
-        player.baseStats.atk += 5;
-        objectValidation();
-        player.tempStats.atk += 5;
-        saveData();
-    }
-    if (player.skills.includes("Blade Dance")) {
-        // +5% ATK.SPD per hit — uncapped (added after the stats cap) and also
-        // shortens ability recovery. Resets after battle.
-        player.bladeDanceStacks = (player.bladeDanceStacks || 0) + 1;
-    }
-
-// Ability buffs
-    damage = Math.round(damage * playerBuffMult("atkMult"));
-
-    // HP-conditional damage affixes
-    const hpPctNow = (player.stats.hp / player.stats.hpMax) * 100;
-    if (hpPctNow >= 95 && ((player.equippedStats && player.equippedStats.fullHpDmg) || 0) > 0) {
-        damage = Math.round(damage * (1 + player.equippedStats.fullHpDmg / 100));
-    }
-    if (hpPctNow <= 50 && ((player.equippedStats && player.equippedStats.lowHpDmg) || 0) > 0) {
-        damage = Math.round(damage * (1 + player.equippedStats.lowHpDmg / 100));
-    }
-    // Dodge is rolled up-front so miss-gated effects (burst/surge/momentum) can check it
-    const dodged = (enemy.dodge || 0) > 0 && Math.random() * 100 < enemy.dodge;
-    // Burst: each attack stacks (max = affix value, capped at 5); stacks burst into bonus fragment hits below
-    if (!dodged) player.burstStacks = Math.min((player.burstStacks || 0) + 1, Math.min((player.equippedStats && player.equippedStats.burst) || 0, 5));
-
-    // Passives: Adrenaline / Executioner / Leech Lord / Bloodlust / petrified / Momentum
-    if (player.skills.includes("Adrenaline") && hpPctNow < 30) damage = Math.round(damage * 1.2);
-    if (player.skills.includes("Executioner") && enemy.stats.hp < enemy.stats.hpMax * 0.66) damage = Math.round(damage * 1.33);
-    if (player.skills.includes("Leech Lord")) damage = Math.round(damage * 1.05);
-    damage = Math.round(damage * petrifyDamageMult());
-    if (player.skills.includes("Momentum") && !dodged) {
-        damage = Math.round(damage * (1 + Math.min(player.momentumStacks || 0, 20) * 0.03));
-        player.momentumStacks = Math.min((player.momentumStacks || 0) + 1, 20);
-    }
-    // OPENER: first connecting hit of the battle deals bonus damage
-    const openerPct = (player.equippedStats && player.equippedStats.opener) || 0;
-    if (player.openerReady && openerPct > 0) {
-        damage = Math.round(damage * (1 + openerPct / 100));
-    }
-    // HUNTER'S MARK: consecutive hits on the same enemy stack bonus damage
-    const markPct = Math.min(player.hunterStacks || 0, 20) * ((player.equippedStats && player.equippedStats.hunterMark) || 0);
-    if (markPct > 0) damage = Math.round(damage * (1 + markPct / 100));
-    // SURGE: the next attack after a heal deals bonus damage (5s window)
-    if (player.surgeNext && player.surgeNext.expire > combatNow() && player.surgeNext.pct > 0) {
-        damage = Math.round(damage * (1 + player.surgeNext.pct / 100));
-        if (!dodged) player.surgeNext = null;
-    }
-    // FURY: battles start at 75% HP — deal bonus damage as compensation
-    const fury75Pct = (player.equippedStats && player.equippedStats.fury75) || 0;
-    if (fury75Pct > 0) damage = Math.round(damage * (1 + fury75Pct / 100));
-
-    // Boss phase effects: Phantom Step dodge / Stone Skin damage reduction
-    if (dodged) damage = 0;
-    else if (enemy.dr) damage = Math.max(1, Math.round(damage * (1 - enemy.dr / 100)));
-
-    // Apply the calculations to combat
-    enemy.stats.hp -= damage;
-    if (damage > 0 && typeof achvBattleAttack === "function") achvBattleAttack(damage, crit);
-    if (!dodged) {
-        player.openerReady = false;
-        player.hunterStacks = Math.min((player.hunterStacks || 0) + 1, 20);
-    }
-    if (!dodged) petrifyOnHit();
-    // Blood Tithe: each attack costs 2% of your max HP (cannot drop below 1 HP)
-    if (player.skills.includes("Blood Tithe") && damage > 0) {
-        player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * 0.02));
-    }
-    // Boss thorns: reflect a % of damage taken
-    if (!dodged && !(player.invulnTrueUntil > combatNow()) && enemy.thornsPct && damage > 0) {
-        const refDmg = Math.round(damage * enemy.thornsPct / 100);
-        if (refDmg > 0) {
-            player.stats.hp -= refDmg;
-            if (typeof achvBattleHurt === "function") achvBattleHurt(refDmg);
-            addCombatLog(tParams("cb.reflects", { name: enemy.name, dmg: nFormatter(refDmg) }));
-        }
-    }
-    // Leech Lord: each connecting attack restores 5% of max HP
-    if (!dodged && damage > 0 && player.skills.includes("Leech Lord")) {
-        applyPlayerHeal(Math.round(player.stats.hpMax * 0.05));
-    }
-    // SIPHON: heal for a % of the damage dealt
-    const siphonPct = (player.equippedStats && player.equippedStats.siphon) || 0;
-    if (!dodged && damage > 0 && siphonPct > 0) {
-        applyPlayerHeal(Math.round(damage * siphonPct / 100));
-    }
-    // VAMP: lifesteal — heal for a % of all damage dealt (in addition to the on-kill heal)
-    const vampLsPct = vampLifestealPct();
-    if (!dodged && damage > 0 && vampLsPct > 0) {
-        applyPlayerHeal(Math.round(damage * vampLsPct / 100));
-    }
-    // C.HEAL: critical hits restore a % of max HP
-    const critHealPct = (player.equippedStats && player.equippedStats.critHeal) || 0;
-    if (!dodged && crit && damage > 0 && critHealPct > 0) {
-        applyPlayerHeal(Math.round(player.stats.hpMax * critHealPct / 100));
-    }
-    if (dodged) {
-        addCombatLog(tParams("cb.attackMisses", { name: player.name, target: enemy.name }));
-    } else {
-        addCombatLog(tParams("cb.dealt", { name: player.name, dmg: tParams("cb.dmgTypeLabel", { dmg: nFormatter(damage), type: dmgtype === "crit damage" ? t("cb.dmgCrit") : t("cb.dmgNormal") }), target: enemy.name }));
-    }
-    // Phase: attacking grants brief invulnerability
-    const invulnSec = Math.min((player.equippedStats && player.equippedStats.attackInvuln) || 0, 3);
-    if (!dodged && invulnSec > 0) {
-        player.invulnUntil = combatNow() + invulnSec * 1000;
-    }
-
-    // Afterimage: chance per attack to strike again at bonus damage, can chain (max 10)
-    // Chance/damage scale with the ability's upgrade rank (buff.pow = fraction of original)
-    const afterimageBuff = (player.combatBuffs || []).find(b => b.type === "afterimage" && b.expire > combatNow());
-    if (!enemyDead && !dodged && afterimageBuff) {
-        const pw = afterimageBuff.pow ?? 0.35;
-        let chains = 0;
-        while (chains < 10 && !enemyDead && Math.random() < 0.3 * pw) {
-            chains++;
-            const bonus = Math.max(1, Math.round(damage * 0.5 * pw));
-            enemy.stats.hp -= bonus;
-            if (typeof achvBattleDmg === "function") achvBattleDmg("attack", bonus);
-            spawnDamageNumber(bonus, false);
-        }
-        if (chains) addCombatLog(tParams("cb.afterimages", { name: player.name, n: chains, s: chains > 1 ? "s" : "" }));
-    }
-    // Burst: each stack explodes into a separate fragment hit (10% of damage each)
-    const burstStacks = player.burstStacks || 0;
-    if (!dodged && burstStacks > 0 && enemy.stats.hp > 0) {
-        let frags = 0;
-        for (let i = 0; i < burstStacks && enemy.stats.hp > 0; i++) {
-            const frag = Math.max(1, Math.round(damage * 0.10));
-            enemy.stats.hp -= frag;
-            if (typeof achvBattleDmg === "function") achvBattleDmg("attack", frag);
-            spawnDamageNumber(frag, false);
-            frags++;
-        }
-        if (frags) addCombatLog(tParams("cb.fragments", { name: player.name, n: frags, s: frags > 1 ? "s" : "" }));
-    }
-    // Flourish: chance for the attack to strike twice for full damage
-    const flourishPct = (player.equippedStats && player.equippedStats.flourish) || 0;
-    if (!dodged && flourishPct > 0 && enemy.stats.hp > 0 && Math.random() * 100 < flourishPct) {
-        const bonus = Math.max(1, damage);
-        enemy.stats.hp -= bonus;
-        if (typeof achvBattleDmg === "function") achvBattleDmg("attack", bonus);
-        spawnDamageNumber(bonus, crit);
-        addCombatLog(tParams("cb.flourish", { name: player.name, target: enemy.name }));
-    }
-    hpValidation();
-    playerLoadStats();
-    enemyLoadStats();
-
-    // Damage effect
-    let enemySprite = document.querySelector("#enemy-sprite");
-    enemySprite.classList.add("animation-shake");
-    enemySprite.classList.add("hit-flash");
-    setTimeout(() => {
-        enemySprite.classList.remove("animation-shake");
-        enemySprite.classList.remove("hit-flash");
-    }, 200);
-
-    // Damage numbers
-    if (!dodged) spawnDamageNumber(damage, crit);
+    // All damage calculation, on-hit procs and combat logging live in the
+    // shared engine (classes.js). This wrapper only owns the attack cadence.
+    dealPlayerDamage({ normal: true, hitFx: "attack" });
 
     // Attack Timer
     if (player.inCombat) {
@@ -542,12 +327,10 @@ const enemyAttack = () => {
 
     // Apply the calculations
     player.stats.hp -= damage;
-    if (damage > 0 && typeof achvBattleHurt === "function") achvBattleHurt(damage);
     // Boss phase effect: Twin Strikes — chance of a follow-up hit
     if (enemy.doubleStrike > 0 && damage > 0 && Math.random() < enemy.doubleStrike) {
         const bonus = Math.max(1, Math.round(damage * 0.6));
         player.stats.hp -= bonus;
-        if (typeof achvBattleHurt === "function") achvBattleHurt(bonus);
         spawnDamageNumber(bonus, false);
         addCombatLog(tParams("cb.doubleStrike", { name: enemy.name }));
     }
@@ -563,7 +346,6 @@ const enemyAttack = () => {
         const thornAtkPct = ((player.equippedStats && player.equippedStats.atkPct) || 0);
         const refDmg = Math.round(damage * (thornsPct / 100) * (player.stats.atk / 10) * (1 + thornAtkPct / 100));
         enemy.stats.hp -= refDmg;
-        if (refDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("thorns", refDmg);
         // THORN VIPER: thorns heal a % of max HP; VAMPTHORN: heal a % of reflected damage
         const thornViperPct = (player.equippedStats && player.equippedStats.thornViper) || 0;
         const vampThornsPct = (player.equippedStats && player.equippedStats.vampThorns) || 0;
@@ -574,7 +356,6 @@ const enemyAttack = () => {
         if (novaBuff) {
             const novaDmg = Math.round(refDmg * 0.5 * (novaBuff.pow ?? 0.35));
             enemy.stats.hp -= novaDmg;
-            if (novaDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("thorns", novaDmg);
         }
     }
     // Aegis Thorns skill
@@ -583,7 +364,6 @@ const enemyAttack = () => {
         // Enemies receive 20% of the damage they dealt
         const aegisDmg = Math.round((20 * damage) / 100);
         enemy.stats.hp -= aegisDmg;
-        if (aegisDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("reflect", aegisDmg);
     }
     // Blood Tithe: taking damage heals 6% of max HP
     if (player.skills.includes("Blood Tithe") && damage > 0) {
@@ -594,11 +374,11 @@ const enemyAttack = () => {
     if (reflectPct > 0 && damage > 0) {
         const refDmg = Math.round(damage * reflectPct / 100);
         enemy.stats.hp -= refDmg;
-        if (refDmg > 0 && typeof achvBattleDmg === "function") achvBattleDmg("reflect", refDmg);
         addCombatLog(tParams("cb.reflects", { name: player.name, dmg: nFormatter(refDmg) }));
         spawnDamageNumber(refDmg, false);
     }
-    if (damage > 0) enemy.stats.hp += lifesteal;
+    // Lifesteal capped at max HP — uncapped overheal gave enemies free extra HP
+    if (damage > 0) enemy.stats.hp = Math.min(enemy.stats.hpMax, enemy.stats.hp + lifesteal);
     addCombatLog(tParams("cb.dealtShield", {
         name: enemy.name,
         dmg: tParams("cb.dmgTypeLabel", { dmg: nFormatter(damage), type: dmgtype === "crit damage" ? t("cb.dmgCrit") : t("cb.dmgNormal") }),
@@ -712,7 +492,6 @@ const startCombat = (battleMusic) => {
     player.openerReady = true;
     player.hunterStacks = 0;
     player.surgeNext = null;
-    if (typeof achvBattleReset === "function") achvBattleReset();
     delete player.hot;
     if (enemy) { delete enemy.petrifyStacks; enemy.petrifiedUntil = 0; }
     // Trial regen: while below 50% HP, recover REGEN% of max HP every 0.5s
@@ -768,7 +547,6 @@ const endCombat = () => {
     bgmBattleBoss.stop();
     sfxCombatEnd.play();
     player.inCombat = false;
-    if (typeof achvBattleCommit === "function") achvBattleCommit();
     // Skill validation
     if (player.skills.includes("Rampager")) {
         // Remove Rampager attack buff
@@ -806,12 +584,10 @@ const reviveCombat = () => {
     if (!reviveAvailable()) { sfxDeny.play(); return; }
     sfxConfirm.play();
     player.reviveUsedBands[reviveBand()] = true;
-    if (typeof achvTrack === "function") achvTrack("revives");
     player.crystals -= REVIVE_CRYSTAL_COST;
     player.stats.hp = Math.max(1, Math.round(player.stats.hpMax * 0.5));
     player.stats.hpPercent = Math.round((player.stats.hp / player.stats.hpMax) * 100);
     playerDead = false;
-    if (typeof achvBattle !== "undefined") achvBattle.revived = true;
     // The battle ends as a victory: enemy is defeated and rewards are granted
     enemy.stats.hp = 0;
     hpValidation();
@@ -822,7 +598,6 @@ const reviveCombat = () => {
 // Flee mid-combat: no rewards, return to dungeon exploration
 const fleeCombat = () => {
     sfxConfirm.play();
-    if (typeof achvOnFlee === "function") achvOnFlee(enemy);
     endCombat();
     addDungeonLog(tParams("dgn.log.fleeFrom", { name: enemy.name }));
 
@@ -893,12 +668,19 @@ const showCombatInfo = () => {
                 <div class="battle-bar dmg bb-hp" id="enemy-hp-dmg"></div>
                 <div class="battle-bar current bb-hp" id="enemy-hp-battle"></div>
                 <div class="bar-text" id="enemy-hp-text">&nbsp;${nFormatter(enemy.stats.hp)}/${nFormatter(enemy.stats.hpMax)} (${enemy.stats.hpPercent}%)</div>
-                ${enemy.isBoss ? enemy.phaseThresholds.map(t => `<div class="phase-tick" style="left:${t * 100}%"></div>`).join("") : ""}
+                ${enemy.isBoss ? (enemy.phaseThresholds || []).map(t => `<div class="phase-tick" style="left:${t * 100}%"></div>`).join("") : ""}
             </div>
             <div id="dmg-container" class="dmg-container"></div>
-            <div id="enemy-sprite-wrap">
-                <img src="./assets/sprites/${enemy.image.name}${enemy.image.type}" alt="${enemy.name}" id="enemy-sprite"
-                    style="${{ slime_crusader: 'height:6.16rem', slime: 'height:8.8rem', slime_boss: 'height:8.8rem', slime_angel: 'height:6.6rem', slime_knight: 'height:6.6rem', mimic: 'height:9.35rem', mimic_door: 'height:9.35rem' }[enemy.image.name] || (enemy.image.name.startsWith('spider') ? 'height:9.35rem' : '')}">
+            <div id="enemy-sprite-wrap"${enemy.image.name.startsWith('slime') ? ' class="is-slime"' : ''}>
+                <img src="./assets/sprites/${enemy.image.name}${enemy.image.type}" alt="${enemy.name}" id="enemy-sprite">
+            </div>
+            <div id="speed-ctl">
+                <span id="speed-label">×${combatSpeed().toFixed(1)}</span>
+                <div class="speed-gauge">
+                    <div class="sg-track"><div class="sg-fill" id="speed-fill"></div></div>
+                    <div class="sg-notch" id="speed-notch"></div>
+                    <input type="range" id="battle-speed" min="0" max="1.5" step="0.1" value="${combatSpeed()}">
+                </div>
             </div>
         </div>
         <div class="battle-info-panel primary-panel" id="playerPanel">
@@ -912,7 +694,6 @@ const showCombatInfo = () => {
                 <div class="battle-bar current bb-xb" id="player-exp-bar"></div>
             </div>
         </div>
-        <div id="speed-row"><span id="speed-label">×${combatSpeed().toFixed(1)}</span><input type="range" id="battle-speed" min="0" max="1.5" step="0.1" value="${combatSpeed()}"></div>
         <div id="ability-bar"></div>
         <div class="logBox primary-panel">
             <div id="combatLogBox"></div>
@@ -922,11 +703,20 @@ const showCombatInfo = () => {
     renderAbilityBar();
     const speedSlider = document.querySelector("#battle-speed");
     if (speedSlider) {
+        const speedFill = document.querySelector("#speed-fill");
+        const speedNotch = document.querySelector("#speed-notch");
+        const syncSpeedGauge = () => {
+            const pct = Math.min(100, Math.max(0, (parseFloat(speedSlider.value) || 0) / 1.5 * 100));
+            speedFill.style.height = pct + "%";
+            speedNotch.style.bottom = "calc(" + pct + "% - 0.3rem)";
+        };
         speedSlider.oninput = () => {
             const v = Math.min(1.5, Math.max(0, parseFloat(speedSlider.value) || 0));
             localStorage.setItem("battleSpeed", String(v));
             document.querySelector("#speed-label").textContent = "×" + v.toFixed(1);
+            syncSpeedGauge();
         };
+        syncSpeedGauge();
     }
     const logBox = document.getElementById("combatLogBox");
     logBox.addEventListener("click", (e) => {

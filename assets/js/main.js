@@ -116,8 +116,7 @@ window.addEventListener("load", function () {
                     skills: [],
                     ngPlus: 0,
                     inCombat: false,
-                    abilityRanks: {},
-                    achv: { unlocked: {}, stats: {} }
+                    abilityRanks: {}
                 };
                 calculateStats();
                 player.stats.hp = player.stats.hpMax;
@@ -180,7 +179,6 @@ window.addEventListener("load", function () {
                 <p id="close-menu"><i class="fa fa-xmark"></i></p>
             </div>
             <button id="player-menu"><i class="fas fa-user"></i>${player.name}</button>
-            <button id="achv-btn"><i class="fas fa-trophy"></i>${t("menu.achv")}</button>
             <button id="stats">${t("menu.run")}</button>
             <button id="volume-btn">${t("menu.settings")}</button>
             <button id="export-import">${t("menu.ei")}</button>
@@ -190,7 +188,6 @@ window.addEventListener("load", function () {
 
         let close = document.querySelector('#close-menu');
         let playerMenu = document.querySelector('#player-menu');
-        let achvBtn = document.querySelector('#achv-btn');
         let runMenu = document.querySelector('#stats');
         let quitRun = document.querySelector('#quit-run');
         let exportImport = document.querySelector('#export-import');
@@ -207,18 +204,6 @@ window.addEventListener("load", function () {
             menuModalElement.innerHTML = "";
             openMenuModal();
         };
-
-        // Talents / Achievements meta screens: hide menu, open modal, return to menu on close
-        const openMetaModal = (showFn, closeSel) => {
-            menuModalElement.style.display = "none";
-            showFn();
-            const btn = defaultModalElement.querySelector(closeSel);
-            if (btn && btn.onclick) {
-                const orig = btn.onclick;
-                btn.onclick = () => { orig(); menuModalElement.style.display = "flex"; };
-            }
-        };
-        achvBtn.onclick = () => openMetaModal(showAchievementsModal, "#achv-close");
 
         // Player profile click function
         playerMenu.onclick = function () {
@@ -503,7 +488,17 @@ const enterDungeon = () => {
     document.querySelector("#title-screen").style.display = "none";
     runLoad("dungeon-main", "flex");
     if (player.inCombat) {
-        try { enemy = JSON.parse(localStorage.getItem("enemyData")); } catch (e) {}
+        // Restore the in-progress enemy, but only if the save actually contains
+        // a combat-ready enemy — JSON.parse("null") or a partial object would
+        // otherwise null out `enemy` and crash every combat code path.
+        try {
+            const savedEnemy = JSON.parse(localStorage.getItem("enemyData"));
+            const es = savedEnemy && savedEnemy.stats;
+            if (es && typeof es === "object" && savedEnemy.image && typeof savedEnemy.image === "object"
+                && es.hpMax > 0 && es.atkSpd > 0 && es.atk >= 0 && es.def >= 0) {
+                enemy = savedEnemy;
+            }
+        } catch (e) {}
         showCombatInfo();
         startCombat(bgmBattleMain);
     } else {
@@ -516,9 +511,6 @@ const enterDungeon = () => {
         progressReset();
     }
     initialDungeonLoad();
-    // Retroactive achievement check — dungeon is loaded now, so saveData()
-    // inside achvCheck writes real progress, not the defaults
-    if (typeof achvCheck === "function") { try { achvCheck(); } catch (e) {} }
     // Apply the start floor / floor-replay chosen at run setup (saved dungeon
     // was just loaded, so these writes persist via saveData below)
     if (player.pendingStartFloor != null) {
@@ -574,16 +566,24 @@ const calculateStats = () => {
     player.stats.atk = Math.round(playerAtkBase * (1 + (player.bonusStats.atk || 0) / 100) + player.equippedStats.atk);
     player.stats.def = Math.round(playerDefBase * (1 + (player.bonusStats.def + eqDefPct) / 100) + player.equippedStats.def);
     player.stats.atkSpd = (playerAtkSpdBase + playerAtkSpdBase * (player.bonusStats.atkSpd / 100)) + equipmentAtkSpd + (equipmentAtkSpd * (player.equippedStats.atkSpd / 100));
-    player.stats.vamp = playerVampBase + player.bonusStats.vamp + player.equippedStats.vamp;
-    player.stats.critRate = Math.min(75, playerCRateBase + player.bonusStats.critRate + player.equippedStats.critRate);
-    player.stats.critDmg = playerCDmgBase + player.bonusStats.critDmg + player.equippedStats.critDmg;
+    player.stats.vamp = Math.max(0, playerVampBase + player.bonusStats.vamp + player.equippedStats.vamp);
+    player.stats.critRate = Math.min(75, Math.max(0, playerCRateBase + player.bonusStats.critRate + player.equippedStats.critRate));
+    player.stats.critDmg = Math.max(0, playerCDmgBase + player.bonusStats.critDmg + player.equippedStats.critDmg);
     // Devastator: -30% attack speed
     if ((player.skills || []).includes("Devastator")) player.stats.atkSpd = player.stats.atkSpd * 0.7;
 
-    // Caps attack speed to 3
+    // Caps attack speed to 3; floors keep corrupted saves from producing
+    // non-positive attack intervals (1000/atkSpd -> negative/Infinity timeout)
     if (player.stats.atkSpd > 3) {
         player.stats.atkSpd = 3;
     }
+    player.stats.atkSpd = Math.max(0.1, player.stats.atkSpd);
+    // Non-negative floors for stats feeding damage/heal formulas
+    player.stats.hpMax = Math.max(1, player.stats.hpMax || 0);
+    player.stats.atk = Math.max(0, player.stats.atk || 0);
+    player.stats.def = Math.max(0, player.stats.def || 0);
+    // hp isn't derived here — but a missing/corrupt value must not stay NaN
+    if (!Number.isFinite(player.stats.hp)) player.stats.hp = player.stats.hpMax;
 }
 
 // Resets the progress back to start
@@ -1134,9 +1134,18 @@ const objectValidation = () => {
     if (!player.bonusStats || typeof player.bonusStats !== "object") {
         player.bonusStats = { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0 };
     }
+    // Partial bonusStats (old saves) would NaN-poison stats on the next level-up
+    for (const k of ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns", "nAtk"]) {
+        if (!Number.isFinite(player.bonusStats[k])) player.bonusStats[k] = 0;
+    }
     if (!player.exp || typeof player.exp !== "object") {
         player.exp = { expCurr: 0, expMax: 100, expCurrLvl: 0, expMaxLvl: 100, lvlGained: 0 };
     }
+    for (const k of ["expCurr", "expMax", "expCurrLvl", "expMaxLvl", "lvlGained"]) {
+        if (!Number.isFinite(player.exp[k])) player.exp[k] = (k === "expMax" || k === "expMaxLvl") ? 100 : 0;
+    }
+    if (player.exp.expMax <= 0) player.exp.expMax = 100;
+    if (player.exp.expMaxLvl <= 0) player.exp.expMaxLvl = 100;
     if (!player.baseStats || typeof player.baseStats !== "object") {
         player.baseStats = { hp: 100, atk: 10, def: 5, atkSpd: 1, critRate: 5, critDmg: 150, vamp: 0 };
     }
@@ -1161,5 +1170,10 @@ const objectValidation = () => {
     if (player.cls == undefined) {
         player.cls = "warrior";
     }
+    // Numeric fields that NaN-poison on old/imported saves
+    player.playtime = Number(player.playtime) || 0;
+    player.gold = Math.max(0, Number(player.gold) || 0);
+    player.crystals = Math.max(0, Number(player.crystals) || 0);
+    player.lvl = Math.max(1, Math.floor(Number(player.lvl) || 1));
     saveData();
 }

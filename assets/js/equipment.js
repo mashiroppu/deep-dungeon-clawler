@@ -25,7 +25,7 @@ const EQUIPMENT_SETS = {
     colossus:{ name: "Colossus",   req2: { Tower: 1, "Great Helm": 1, Plate: 1 }, req4: { Tower: 1, "Great Helm": 1, Plate: 2 }, bonus2: { hpPct: 10, defPct: 8 },    bonus4: { hpPct: 18, defPct: 14, thorns: 0.08 } },
 };
 // Count equipped items matching a type or category key
-const countEquipped = (key) => player.equipped.filter(it => it.type === key || it.category === key).length;
+const countEquipped = (key) => player.equipped.filter(it => it && typeof it === "object" && (it.type === key || it.category === key)).length;
 const setReqMet = (req) => Object.keys(req).every(k => countEquipped(k) >= req[k]);
 const AFFIXES = [
     { key: "atkPct",    label: "ATK",    min: 4,  max: 10, w: 3 },
@@ -104,12 +104,7 @@ const shouldAutoSell = (item) => {
     return idx >= 0 && idx < (cfg.rarityMax || 0);
 };
 const autoSellItem = (item) => {
-    player.gold += item.value;
-    if (typeof achvTrack === "function") {
-        achvTrack("itemsSold");
-        if (item.rarity) achvTrack("sold_" + item.rarity.toLowerCase());
-        achvTrack("goldEarned", item.value);
-    }
+    player.gold += itemGold(item);
 };
 
 const rollAffixes = (equipment) => {
@@ -483,17 +478,12 @@ const showItemInfo = (item, icon, type, i) => {
 
             // Sell the equipment
             if (type == "Equip") {
-                player.gold += item.value;
+                player.gold += itemGold(item);
                 player.inventory.equipment.splice(i, 1);
             } else if (type == "Unequip") {
-                player.gold += item.value;
+                player.gold += itemGold(item);
                 player.equipped.splice(i, 1);
             }
-            if (typeof achvTrack === "function") {
-                achvTrack("itemsSold"); achvTrack("goldEarned", item.value);
-                if (item.rarity) achvTrack("sold_" + item.rarity.toLowerCase());
-            }
-
             defaultModalElement.style.display = "none";
             defaultModalElement.innerHTML = "";
             dimContainer.style.filter = "brightness(100%)";
@@ -811,11 +801,14 @@ const applyEquipmentStats = () => {
     const seenSpecial = new Set();
     for (let i = 0; i < player.equipped.length; i++) {
         const item = player.equipped[i];
+        // Imported/corrupt saves can leave non-item entries in the slot
+        if (!item || typeof item !== "object" || !Array.isArray(item.stats)) continue;
         const affixStatCount = (item.affixes || []).length;
         const baseStatCount = item.stats.length - affixStatCount;
 
         // Iterate through the stats array and update the player stats
         item.stats.forEach((stat, idx) => {
+            if (!stat || typeof stat !== "object") return;
             const keys = Object.keys(stat);
             const isAffixStat = idx >= baseStatCount;
             if (isAffixStat) {
@@ -825,7 +818,9 @@ const applyEquipmentStats = () => {
             const goldMult = 1 + goldEnhancePct(item);
             const goldStats = new Set(item.goldStats || []);
             for (const key in stat) {
-                player.equippedStats[key] = (player.equippedStats[key] || 0) + stat[key] * (goldStats.has(key) ? goldMult : 1);
+                const v = Number(stat[key]);
+                if (!Number.isFinite(v)) continue; // NaN stats would poison every derived stat
+                player.equippedStats[key] = (player.equippedStats[key] || 0) + v * (goldStats.has(key) ? goldMult : 1);
             }
         });
     }
@@ -858,20 +853,16 @@ const unequipAll = () => {
 }
 
 const sellAll = (rarity) => {
-    let soldCount = 0, soldGold = 0;
-    const tally = () => { if (typeof achvTrack === "function" && soldCount) { achvTrack("itemsSold", soldCount); achvTrack("goldEarned", soldGold); } };
     if (rarity == "All") {
         if (player.inventory.equipment.length !== 0) {
             sfxSell.play();
             for (let i = 0; i < player.inventory.equipment.length; i++) {
-                const equipment = JSON.parse(player.inventory.equipment[i]);
-                player.gold += equipment.value;
-                soldCount++; soldGold += equipment.value;
-                if (typeof achvTrack === "function" && equipment.rarity) achvTrack("sold_" + equipment.rarity.toLowerCase());
+                const equipment = parseItemSafe(player.inventory.equipment[i]);
+                // Corrupt entries are unsellable junk — purge them without gold
+                player.gold += equipment ? itemGold(equipment) : 0;
                 player.inventory.equipment.splice(i, 1);
                 i--;
             }
-            tally();
             playerLoadStats();
             saveData();
         } else {
@@ -880,8 +871,8 @@ const sellAll = (rarity) => {
     } else {
         let rarityCheck = false;
         for (let i = 0; i < player.inventory.equipment.length; i++) {
-            const equipment = JSON.parse(player.inventory.equipment[i]);
-            if (equipment.rarity === rarity) {
+            const equipment = parseItemSafe(player.inventory.equipment[i]);
+            if (equipment && equipment.rarity === rarity) {
                 rarityCheck = true;
                 break;
             }
@@ -889,16 +880,13 @@ const sellAll = (rarity) => {
         if (rarityCheck) {
             sfxSell.play();
             for (let i = 0; i < player.inventory.equipment.length; i++) {
-                const equipment = JSON.parse(player.inventory.equipment[i]);
-                if (equipment.rarity === rarity) {
-                    player.gold += equipment.value;
-                    soldCount++; soldGold += equipment.value;
-                    if (typeof achvTrack === "function") achvTrack("sold_" + equipment.rarity.toLowerCase());
+                const equipment = parseItemSafe(player.inventory.equipment[i]);
+                if (equipment && equipment.rarity === rarity) {
+                    player.gold += itemGold(equipment);
                     player.inventory.equipment.splice(i, 1);
                     i--;
                 }
             }
-            tally();
             playerLoadStats();
             saveData();
         } else {
@@ -982,7 +970,6 @@ const showSalvageModal = () => {
 const createEquipmentPrint = (condition) => {
     let rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
     let item = createEquipment();
-    if (typeof achvTrack === "function" && item.rarity) achvTrack("item_" + item.rarity.toLowerCase());
     if (item.autoSold) {
         // Auto-salvage: compact log line instead of the full item panel
         const msg = tParams("eq.autoSold", { r: item.rarity, item: `${item.icon}${itemName(item)}`, g: nFormatter(item.value) });
@@ -1008,10 +995,11 @@ const createEquipmentPrint = (condition) => {
 // ===== Crystal Ward stash (warded gear survives death) =====
 // Items that can be stashed on death: inventory (JSON strings) + equipped (objects)
 const carryCandidates = () => {
+    const isItemObj = (it) => it && typeof it === "object";
     const inv = (player.inventory.equipment || [])
-        .map((s, idx) => { try { return { src: "inv", idx, item: JSON.parse(s) }; } catch (e) { return null; } })
+        .map((s, idx) => { try { const it = JSON.parse(s); return isItemObj(it) ? { src: "inv", idx, item: it } : null; } catch (e) { return null; } })
         .filter(Boolean);
-    const eq = (player.equipped || []).map((item, idx) => ({ src: "eq", idx, item }));
+    const eq = (player.equipped || []).map((item, idx) => ({ src: "eq", idx, item })).filter(c => isItemObj(c.item));
     return [...inv, ...eq];
 };
 
@@ -1064,7 +1052,18 @@ const ITEM_WARD_COST = 50; // per-item ward price at the blacksmith
 const RANK_UP_COST = 10;
 const LEVEL_UP_MAX = 10; // crystal level-ups per item, permanent across the save
 
-const itemAt = (src, idx) => src === "eq" ? player.equipped[idx] : JSON.parse(player.inventory.equipment[idx]);
+// Inventory entries are JSON strings; a corrupt/imported entry must not crash callers
+const parseItemSafe = (s) => {
+    try {
+        const it = JSON.parse(s);
+        return (it && typeof it === "object") ? it : null;
+    } catch (e) { return null; }
+};
+const itemGold = (item) => {
+    const v = Number(item && item.value);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+};
+const itemAt = (src, idx) => src === "eq" ? player.equipped[idx] : parseItemSafe(player.inventory.equipment[idx]);
 const writeItemAt = (src, idx, item) => { if (src === "inv") player.inventory.equipment[idx] = JSON.stringify(item); };
 
 // Choose which of the item's own stats gold enhancement applies to (max 2)
@@ -1088,11 +1087,6 @@ const goldEnhanceItem = (src, idx) => {
     if (player.gold < cost) { sfxDeny.play(); return false; }
     player.gold -= cost;
     item.goldTier = tier + 1;
-    if (typeof achvTrack === "function") {
-        achvTrack("enhance");
-        achvTrack("goldSpent", cost);
-        if (item.goldTier >= GOLD_ENHANCE_MAX) achvTrack("finalized");
-    }
     writeItemAt(src, idx, item);
     playerLoadStats();
     saveData();
@@ -1106,7 +1100,6 @@ const levelUpItem = (src, idx) => {
     const item = itemAt(src, idx);
     if (!item || (player.crystals || 0) < RANK_UP_COST || (item.lvUps || 0) >= LEVEL_UP_MAX) { sfxDeny.play(); return false; }
     player.crystals -= RANK_UP_COST;
-    if (typeof achvTrack === "function") achvTrack("rankup");
     const oldLvl = item.lvl || 1;
     if (item.lvBase == null) item.lvBase = item.lvl - itemLvBonus(item);
     item.lvUps = (item.lvUps || 0) + 1;
@@ -1125,7 +1118,6 @@ const buyCrystalWard = () => {
     if (player.crystalWard || (player.crystals || 0) < CRYSTAL_WARD_COST) { sfxDeny.play(); return false; }
     player.crystals -= CRYSTAL_WARD_COST;
     player.crystalWard = true;
-    if (typeof achvCheck === "function") achvCheck();
     saveData();
     sfxConfirm.play();
     return true;
@@ -1138,8 +1130,6 @@ const buyItemWard = (src, idx) => {
     player.crystals -= ITEM_WARD_COST;
     item.warded = true;
     writeItemAt(src, idx, item);
-    if (typeof achvTrack === "function") achvTrack("warded");
-    if (typeof achvCheck === "function") achvCheck();
     saveData();
     sfxConfirm.play();
     return true;

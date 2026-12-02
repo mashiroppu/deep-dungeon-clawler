@@ -42,8 +42,8 @@ const AFFIXES = [
     { key: "expFind",   label: "E.FIND", min: 8,  max: 20, w: 1 },
     { key: "cdr",       label: "CDR",    min: 4,  max: 12, w: 1 },
     // Ability-focused stats (normal affixes, stack across gear; totals capped at use sites)
-    { key: "abRegen",   label: "A.REC",  min: 4,  max: 12, w: 1 },
-    { key: "abDmg",     label: "A.DMG",  min: 6,  max: 15, w: 1 },
+    { key: "abRegen",   label: "A.REC",  min: 2,  max: 6,  w: 1 },
+    { key: "abDmg",     label: "A.DMG",  min: 3,  max: 9,  w: 1 },
     // (abUse affix removed — legacy AB.USE stats now count as +5% CDR each in abilityEffectiveCd)
     // ===== Special proc affixes (nerfed: lower weight + smaller values) =====
     { key: "burst",       label: "BURST",     min: 1,  max: 3,  w: 0.35 },

@@ -520,8 +520,11 @@ const ABILITY_SFX = {
 };
 const playAbilityFx = (id) => {
     const fxDef = ABILITY_FX[id];
+    if (!fxDef) return;
+    // Effekseer realtime effect — rendered on the WebGL overlay canvas
+    if (fxDef.efk) { playEfkFx(fxDef); return; }
     const wrap = document.querySelector("#enemy-sprite-wrap") || document.querySelector("#enemyPanel");
-    if (!fxDef || !wrap) return;
+    if (!wrap) return;
     const fx = document.createElement("div");
     fx.className = "ability-fx";
     if (fxDef.dx || fxDef.dy) fx.style.transform = `translate(${fxDef.dx || 0}%, ${fxDef.dy || 0}%)`;

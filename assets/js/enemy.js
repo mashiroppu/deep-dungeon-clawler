@@ -53,6 +53,26 @@ const bandCurseStage = (tier) => tier >= 9 ? 3 : tier >= 6 ? 2 : tier >= 3 ? 1 :
 // enemyScaling baseline for a band: stage 0 = 1.0 (no curse), each stage +0.1
 const bandCurseScaling = (tier) => 1 + 0.1 * bandCurseStage(tier);
 
+// ===== Warhorn (敵強化): player-chosen enemy buffs traded for better loot =====
+// Each pick advances one stat one stage (max 5 picks per stat). Every pick also
+// adds +5% to all rewards (exp/gold/drop chance/gear quality).
+const WARHORN_MAX_PICKS = 5;
+const WARHORN_HP = [45, 60, 75, 90, 105];
+const WARHORN_SD = [30, 40, 50, 60, 70]; // ATK and DEF share this table
+const warhorn = () => (dungeon && dungeon.warhorn) || { hp: 0, atk: 0, def: 0 };
+const warhornPicks = (stat) => Math.min(Math.max(warhorn()[stat] || 0, 0), WARHORN_MAX_PICKS);
+const warhornPct = (stat) => {
+    const p = warhornPicks(stat);
+    return p > 0 ? (stat === "hp" ? WARHORN_HP : WARHORN_SD)[p - 1] : 0;
+};
+// Next stage's buff % for a stat (0 when already maxed)
+const warhornNext = (stat) => {
+    const p = warhornPicks(stat);
+    return p >= WARHORN_MAX_PICKS ? 0 : (stat === "hp" ? WARHORN_HP : WARHORN_SD)[p];
+};
+const warhornTotal = () => warhornPicks("hp") + warhornPicks("atk") + warhornPicks("def");
+const warhornRewardMult = () => 1 + warhornTotal() * 0.05;
+
 // Enemy
 let enemy = {
     name: null,
@@ -656,17 +676,21 @@ const setEnemyStats = (type, condition) => {
     }
 
     let expCalculation = (expYield.reduce((acc, cur) => acc + cur, 0)) / 20;
-    enemy.rewards.exp = Math.round((expCalculation + expCalculation * (enemy.lvl * 0.1)) * diff.reward * ngReward);
+    const whMult = warhornRewardMult();
+    enemy.rewards.exp = Math.round((expCalculation + expCalculation * (enemy.lvl * 0.1)) * diff.reward * ngReward * whMult);
     if (enemy.rewards.exp > 1000000) {
         enemy.rewards.exp = 1000000 * randomizeDecimal(0.9, 1.1);
     }
-    enemy.rewards.gold = Math.round((enemy.rewards.exp * randomizeDecimal(0.9, 1.1)) * 1.5 * diff.reward * ngReward);
-    enemy.rewards.drop = randomizeNum(1, diff.dropRoll);
-    if (enemy.rewards.drop == 1) {
-        enemy.rewards.drop = true;
-    } else {
-        enemy.rewards.drop = false;
-    }
+    enemy.rewards.gold = Math.round((enemy.rewards.exp * randomizeDecimal(0.9, 1.1)) * 1.5 * diff.reward * ngReward * whMult);
+    // Drop chance: base 1/dropRoll plus +5% per warhorn pick (capped at 100%)
+    enemy.rewards.drop = Math.random() * 100 < Math.min(100, 100 / diff.dropRoll + warhornTotal() * 5);
+
+    // Warhorn: chosen enemy stat buffs — applied AFTER rewards so they don't
+    // inflate the exp yield computed from enemy.stats above
+    const whHp = warhornPct("hp"), whAtk = warhornPct("atk"), whDef = warhornPct("def");
+    if (whHp) enemy.stats.hpMax = Math.round(enemy.stats.hpMax * (1 + whHp / 100));
+    if (whAtk) enemy.stats.atk = Math.round(enemy.stats.atk * (1 + whAtk / 100));
+    if (whDef) enemy.stats.def = Math.round(enemy.stats.def * (1 + whDef / 100));
 
     enemy.stats.hp = enemy.stats.hpMax;
     enemy.stats.hpPercent = 100;

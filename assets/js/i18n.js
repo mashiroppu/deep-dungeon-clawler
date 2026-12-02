@@ -167,6 +167,8 @@ const STRINGS = {
     "dgn.log.blessGain":    { en: "You gained {v}% bonus {s} from the blessing. (Blessing Lv.{a} > Blessing Lv.{b})", ja: "祝福によりボーナス{s}が{v}%上昇した。（祝福Lv.{a} > 祝福Lv.{b}）" },
     "dgn.log.curseGain":    { en: "The monsters in the dungeon became stronger and the loot quality improved. (Curse Lv.{a} > Curse Lv.{b})", ja: "ダンジョンのモンスターが強化され、戦利品の質が上がった。（呪いLv.{a} > 呪いLv.{b}）" },
     "dgn.log.curseReset":   { en: "You feel the curse lift... (Curse stage reset)", ja: "呪いが解けていく気がする…（呪い段階リセット）" },
+    "dgn.log.warhorn":      { en: '<span class="Heirloom">A war drum echoes through the halls. Empower your enemies for greater rewards!</span><br><span class="Common">Current — HP +{hp}% / ATK +{atk}% / DEF +{def}% · Rewards +{r}%</span>', ja: '<span class="Heirloom">ホールに戦太鼓の音が響く。敵を強化して報酬を増やそう！</span><br><span class="Common">現在 — HP +{hp}% / ATK +{atk}% / DEF +{def}% · 報酬 +{r}%</span>' },
+    "dgn.log.warhornGain":  { en: "{s} empowered to +{n}% — rewards now +{r}%.", ja: "{s}を+{n}%に強化——報酬は現在+{r}%。" },
     "dgn.curse.confirm":    { en: "Accept the curse? Monsters will grow stronger. (Cost: {cost})", ja: "呪いを受け入れますか？モンスターが強化されます。（費用: {cost}）" },
     "dgn.log.ignore":       { en: "You ignored it and decided to move on.", ja: "無視して先へ進んだ。" },
     "dgn.log.gold":         { en: 'You found <i class="fas fa-coins" style="color: #FFD700;"></i>{g}.', ja: '<i class="fas fa-coins" style="color: #FFD700;"></i>{g}を見つけた。' },

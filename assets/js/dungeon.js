@@ -16,6 +16,7 @@ let dungeon = {
     },
     clearedFloors: {},
     replayFloor: 0,
+    warhorn: { hp: 0, atk: 0, def: 0 },
     settings: {
         enemyBaseLvl: 1,
         enemyLvlGap: 5,
@@ -245,6 +246,7 @@ const loadDungeonProgress = () => {
         }
     } else if (dungeon.curseBand !== band) {
         dungeon.settings.enemyScaling = bandBase;
+        dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
         addDungeonLog(t("dgn.log.curseReset"));
     }
     dungeon.curseBand = band;
@@ -263,7 +265,7 @@ const dungeonEvent = () => {
         dungeon.action++;
         let choices;
         let eventRoll;
-        let eventTypes = ["blessing", "curse", "treasure", "enemy", "enemy", "nothing", "nothing", "nothing", "nothing", "monarch"];
+        let eventTypes = ["blessing", "warhorn", "treasure", "enemy", "enemy", "nothing", "nothing", "nothing", "nothing", "monarch"];
         if (dungeon.action > 2 && dungeon.action < 6) {
             eventTypes.push("nextroom");
         } else if (dungeon.action > 5) {
@@ -385,55 +387,9 @@ const dungeonEvent = () => {
                     nothingEvent();
                 }
                 break;
-            case "curse":
-                eventRoll = randomizeNum(1, 3);
-                if (eventRoll == 1) {
-                    dungeon.status.event = true;
-                    let curseLvl = Math.round((dungeon.settings.enemyScaling - 1) * 10);
-                    let cost = curseLvl * (10000 * (curseLvl * 0.5)) + 5000;
-                    choices = `
-                            <div class="decision-panel">
-                                <button id="choice1">${t("dgn.c.offer")}</button>
-                                <button id="choice2">${t("dgn.c.ignore")}</button>
-                            </div>`;
-                    addDungeonLog(tParams("dgn.log.curse", { cost: nFormatter(cost), curse: curseLvl }), choices);
-                    document.querySelector("#choice1").onclick = function () {
-                        if (player.gold < cost) {
-                            sfxDeny.play();
-                            addDungeonLog(t("dgn.log.noGold"));
-                            dungeon.status.event = false;
-                            return;
-                        }
-                        // Warning dialog so a stray click can't accept the curse by accident
-                        confirmationModalElement.style.display = "flex";
-                        confirmationModalElement.innerHTML = `
-                        <div class="content">
-                            <p>${tParams("dgn.curse.confirm", { cost: nFormatter(cost) })}</p>
-                            <div class="button-container">
-                                <button id="curse-confirm">${t("common.confirm")}</button>
-                                <button id="curse-cancel">${t("common.cancel")}</button>
-                            </div>
-                        </div>`;
-                        document.querySelector("#curse-confirm").onclick = function () {
-                            confirmationModalElement.style.display = "none";
-                            confirmationModalElement.innerHTML = "";
-                            player.gold -= cost;
-                            sfxConfirm.play();
-                            cursedTotem(curseLvl);
-                            dungeon.status.event = false;
-                        };
-                        document.querySelector("#curse-cancel").onclick = function () {
-                            sfxDecline.play();
-                            confirmationModalElement.style.display = "none";
-                            confirmationModalElement.innerHTML = "";
-                        };
-                    }
-                    document.querySelector("#choice2").onclick = function () {
-                        ignoreEvent();
-                    };
-                } else {
-                    nothingEvent();
-                }
+            case "warhorn":
+                if (["hp", "atk", "def"].some(s => warhornNext(s) > 0)) warhornEvent();
+                else nothingEvent();
                 break;
             case "monarch":
                 eventRoll = randomizeNum(1, 7);
@@ -652,16 +608,40 @@ const statBlessing = () => {
     saveData();
 }
 
-// Cursed totem offering
-const cursedTotem = (curseLvl) => {
+// Warhorn event: empower one enemy stat — harder foes, better loot.
+// Picks are permanent until the difficulty band changes.
+const warhornEvent = () => {
+    dungeon.status.event = true;
+    dungeon.warhorn = dungeon.warhorn || { hp: 0, atk: 0, def: 0 };
+    const labels = { hp: "HP", atk: "ATK", def: "DEF" };
+    const rewardPct = Math.round((warhornRewardMult() - 1) * 100);
+    const buttons = ["hp", "atk", "def"].map(s => {
+        const next = warhornNext(s);
+        return next
+            ? `<button id="wh-${s}">${labels[s]} +${next}%</button>`
+            : `<button id="wh-${s}" disabled>${labels[s]} MAX</button>`;
+    }).join("");
+    addDungeonLog(tParams("dgn.log.warhorn", {
+        hp: warhornPct("hp"), atk: warhornPct("atk"), def: warhornPct("def"), r: rewardPct
+    }), `<div class="decision-panel">${buttons}<button id="wh-ignore">${t("dgn.c.ignore")}</button></div>`);
+    ["hp", "atk", "def"].forEach(s => {
+        if (!warhornNext(s)) return;
+        document.querySelector(`#wh-${s}`).onclick = () => warhornGain(s);
+    });
+    document.querySelector("#wh-ignore").onclick = () => ignoreEvent();
+};
+
+const warhornGain = (stat) => {
     sfxBuff.play();
-    if (!Number.isFinite(dungeon.settings.enemyScaling)) {
-        dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
-    }
-    dungeon.settings.enemyScaling += 0.1;
-    addDungeonLog(tParams("dgn.log.curseGain", { a: curseLvl, b: curseLvl + 1 }));
+    const w = dungeon.warhorn || (dungeon.warhorn = { hp: 0, atk: 0, def: 0 });
+    w[stat] = Math.min(warhornPicks(stat) + 1, WARHORN_MAX_PICKS);
+    const labels = { hp: "HP", atk: "ATK", def: "DEF" };
+    addDungeonLog(tParams("dgn.log.warhornGain", {
+        s: labels[stat], n: warhornPct(stat), r: Math.round((warhornRewardMult() - 1) * 100)
+    }));
+    dungeon.status.event = false;
     saveData();
-}
+};
 
 // Ignore event and proceed exploring
 const ignoreEvent = () => {

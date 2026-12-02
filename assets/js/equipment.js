@@ -75,7 +75,7 @@ const AFFIXES = [
 const HIDDEN_STAT_KEYS = new Set(["secretAtk"]);
 // Effective scaling for gear stats: floored at 1.1 so item stats always grow
 // with item level even when the curse baseline is 1.0 (NORMAL band, no totem).
-const gearScaling = () => Math.max(1.1, Math.min(2, dungeon.settings.enemyScaling || 1));
+const gearScaling = () => Math.max(1.1, Math.min(2, (dungeon.settings.enemyScaling || 1) * warhornRewardMult()));
 // Proc-style affixes: mutually exclusive per item, and unique across all equipped gear
 const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder"]);
 const AFFIX_COUNT = { Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 };

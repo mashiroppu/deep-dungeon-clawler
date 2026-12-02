@@ -229,6 +229,7 @@ const generateRandomEnemy = (condition) => {
     enemy.named = false;
     enemy.stageBoss = false;
     enemy.crystalDrop = false;
+    enemy.challengeSkip = 0;
     enemy.mods = [];
     enemy.combatDebuffs = [];
     // Boss phase state

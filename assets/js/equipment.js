@@ -41,6 +41,9 @@ const AFFIXES = [
     { key: "goldFind",  label: "G.FIND", min: 8,  max: 20, w: 1 },
     { key: "expFind",   label: "E.FIND", min: 8,  max: 20, w: 1 },
     { key: "cdr",       label: "CDR",    min: 4,  max: 12, w: 1 },
+    // Ability-focused stats (normal affixes, stack across gear; totals capped at use sites)
+    { key: "abRegen",   label: "A.REC",  min: 4,  max: 12, w: 1 },
+    { key: "abDmg",     label: "A.DMG",  min: 6,  max: 15, w: 1 },
     // (abUse affix removed — legacy AB.USE stats now count as +5% CDR each in abilityEffectiveCd)
     // ===== Special proc affixes (nerfed: lower weight + smaller values) =====
     { key: "burst",       label: "BURST",     min: 1,  max: 3,  w: 0.35 },
@@ -63,6 +66,8 @@ const AFFIXES = [
     { key: "warded75",    label: "WARD",      min: 4,  max: 10, w: 0.35 },
     { key: "fury75",      label: "FURY",      min: 7,  max: 17, w: 0.35 },
     { key: "rapidRegen",  label: "RAPID",     min: 0.05,max: 0.2,w: 0.35 },
+    { key: "vengeance",   label: "VENGE",     min: 10, max: 40, w: 0.35 },
+    { key: "bleeder",     label: "BLEED",     min: 8,  max: 20, w: 0.35 },
     // Hidden: +2% normal attack, never displayed anywhere
     { key: "secretAtk",   label: "",          min: 2,  max: 2,  w: 1, hidden: true },
 ];
@@ -72,10 +77,10 @@ const HIDDEN_STAT_KEYS = new Set(["secretAtk"]);
 // with item level even when the curse baseline is 1.0 (NORMAL band, no totem).
 const gearScaling = () => Math.max(1.1, Math.min(2, dungeon.settings.enemyScaling || 1));
 // Proc-style affixes: mutually exclusive per item, and unique across all equipped gear
-const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen"]);
+const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder"]);
 const AFFIX_COUNT = { Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 };
-const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID" };
-const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "goldFind", "expFind", "cdr", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen"]);
+const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED" };
+const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder"]);
 const formatStatLine = (stat) => {
     const keys = Object.keys(stat).filter(k => !HIDDEN_STAT_KEYS.has(k));
     if (!keys.length) return "";
@@ -392,6 +397,12 @@ const equipmentIcon = (equipment) => {
     }
 }
 
+// Item icon wrapped in a color span when the item has a custom iconColor
+const itemIcon = (item) => {
+    const ic = equipmentIcon(item.category);
+    return item.iconColor != null ? `<span class="itm-nc${item.iconColor}">${ic}</span>` : ic;
+};
+
 // Show full detail of the item
 const showItemInfo = (item, icon, type, i) => {
     sfxOpen.play();
@@ -417,6 +428,7 @@ const showItemInfo = (item, icon, type, i) => {
                     <button id="sell-equip"><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
                     <button id="rename-equip"><i class="fas fa-pen"></i>${t("eq.rename")}</button>
                     <button id="tag-equip"><i class="fas fa-tag"></i>${t("eq.tag")}</button>
+                    <button id="share-equip"><i class="fas fa-share-nodes"></i>${t("eq.share")}</button>
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
             </div>`;
@@ -505,21 +517,22 @@ const showItemInfo = (item, icon, type, i) => {
     rename.onclick = function () {
         sfxOpen.play();
         let curColor = item.nameColor ?? -1;
-        let curMark = item.nameMark || 0;
-        const previewItem = () => ({ ...item, customName: document.querySelector("#rename-input").value.trim().replace(/[<>]/g, "").slice(0, 20) || null, nameColor: curColor >= 0 ? curColor : null, nameMark: curMark });
+        let curIcon = item.iconColor ?? -1;
+        const previewItem = () => ({ ...item, customName: document.querySelector("#rename-input").value.trim().replace(/[<>]/g, "").slice(0, 20) || null, nameColor: curColor >= 0 ? curColor : null, iconColor: curIcon >= 0 ? curIcon : null });
+        const swatchRow = (cur, gid) => `
+                <div class="nc-swatches" id="${gid}">
+                    <button class="nc-swatch nc-none ${cur < 0 ? "on" : ""}" data-c="-1">A</button>
+                    ${[...Array(ITEM_COLOR_COUNT).keys()].map(c => `<button class="nc-swatch itm-nc${c} ${cur === c ? "on" : ""}" data-c="${c}">${gid === "nc-icon" ? equipmentIcon(item.category) : "A"}</button>`).join("")}
+                </div>`;
         itemInfo.innerHTML = `
             <div class="content">
-                <h3 class="${item.rarity}">${icon}<span id="rename-preview">${itemName(item)}</span></h3>
+                <h3 class="${item.rarity}"><span id="rename-icon">${itemIcon(previewItem())}</span><span id="rename-preview">${itemName(previewItem())}</span></h3>
                 <input type="text" id="rename-input" value="${(item.customName || "").replace(/"/g, "&quot;")}" maxlength="20" autocomplete="off">
                 <p class="legacy-hint">${t("eq.renamePh")}</p>
                 <p class="legacy-hint">${t("eq.nameStyle")}</p>
-                <div class="nc-swatches">
-                    <button class="nc-swatch nc-none ${curColor < 0 ? "on" : ""}" data-c="-1">A</button>
-                    ${[0, 1, 2, 3, 4, 5].map(c => `<button class="nc-swatch itm-nc${c} ${curColor === c ? "on" : ""}" data-c="${c}">A</button>`).join("")}
-                </div>
-                <select id="rename-mark">
-                    ${NAME_MARKS.map((m, mi) => `<option value="${mi}" ${curMark === mi ? "selected" : ""}>${m.trim() || "—"}</option>`).join("")}
-                </select>
+                ${swatchRow(curColor, "nc-name")}
+                <p class="legacy-hint">${t("eq.iconColor")}</p>
+                ${swatchRow(curIcon, "nc-icon")}
                 <div class="button-container">
                     <button id="rename-confirm">${t("common.confirm")}</button>
                     <button id="rename-cancel">${t("common.cancel")}</button>
@@ -528,15 +541,22 @@ const showItemInfo = (item, icon, type, i) => {
         let input = document.querySelector("#rename-input");
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
-        const refreshPreview = () => { document.querySelector("#rename-preview").innerHTML = itemName(previewItem()); };
-        itemInfo.querySelectorAll(".nc-swatch").forEach(btn => {
-            btn.onclick = () => {
-                curColor = Number(btn.dataset.c);
-                itemInfo.querySelectorAll(".nc-swatch").forEach(b => b.classList.toggle("on", b === btn));
-                refreshPreview();
-            };
-        });
-        document.querySelector("#rename-mark").onchange = (e) => { curMark = Number(e.target.value) || 0; refreshPreview(); };
+        const refreshPreview = () => {
+            const pv = previewItem();
+            document.querySelector("#rename-preview").innerHTML = itemName(pv);
+            document.querySelector("#rename-icon").innerHTML = itemIcon(pv);
+        };
+        const bindSwatches = (rowId, apply) => {
+            document.querySelectorAll(`#${rowId} .nc-swatch`).forEach(btn => {
+                btn.onclick = () => {
+                    apply(Number(btn.dataset.c));
+                    document.querySelectorAll(`#${rowId} .nc-swatch`).forEach(b => b.classList.toggle("on", b === btn));
+                    refreshPreview();
+                };
+            });
+        };
+        bindSwatches("nc-name", v => curColor = v);
+        bindSwatches("nc-icon", v => curIcon = v);
         input.oninput = refreshPreview;
         const back = () => showItemInfo(item, icon, type, i);
         document.querySelector("#rename-cancel").onclick = function () {
@@ -548,7 +568,8 @@ const showItemInfo = (item, icon, type, i) => {
             const name = input.value.trim().slice(0, 20).replace(/[<>]/g, "");
             if (name) item.customName = name; else delete item.customName;
             if (curColor >= 0) item.nameColor = curColor; else delete item.nameColor;
-            if (curMark > 0) item.nameMark = curMark; else delete item.nameMark;
+            if (curIcon >= 0) item.iconColor = curIcon; else delete item.iconColor;
+            delete item.nameMark;
             persistItem();
             sfxConfirm.play();
             playerLoadStats();
@@ -612,6 +633,35 @@ const showItemInfo = (item, icon, type, i) => {
         renderTags();
     };
 
+    // Share: export this item's data as copyable JSON for trading with other players
+    let share = document.querySelector("#share-equip");
+    share.onclick = function () {
+        sfxOpen.play();
+        itemInfo.innerHTML = `
+            <div class="content">
+                <h3 class="${item.rarity}">${icon}${itemName(item)}</h3>
+                <input type="text" id="share-output" readonly autocomplete="off">
+                <p class="legacy-hint">${t("eq.shareHint")}</p>
+                <div class="button-container">
+                    <button id="share-copy">${t("common.copy")}</button>
+                    <button id="share-back">${t("common.back")}</button>
+                </div>
+            </div>`;
+        const output = document.querySelector("#share-output");
+        output.value = JSON.stringify(item);
+        output.focus();
+        output.setSelectionRange(0, output.value.length);
+        document.querySelector("#share-copy").onclick = function () {
+            sfxConfirm.play();
+            navigator.clipboard.writeText(output.value).catch(() => {});
+            this.innerHTML = t("common.copied");
+        };
+        document.querySelector("#share-back").onclick = function () {
+            sfxDecline.play();
+            showItemInfo(item, icon, type, i);
+        };
+    };
+
     // Close item info
     let close = document.querySelector("#close-item-info");
     close.onclick = function () {
@@ -668,7 +718,7 @@ const showInventory = () => {
     for (const { idx, item } of visible) {
         // Create an element to display the item's name
         let itemDiv = document.createElement('div');
-        let icon = equipmentIcon(item.category);
+        let icon = itemIcon(item);
         itemDiv.className = "items";
         itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${tagBadgesHtml(item)}</p>`;
         itemDiv.addEventListener('click', function () {
@@ -699,7 +749,7 @@ const showEquipment = () => {
 
         // Create an element to display the item's name
         let equipDiv = document.createElement('div');
-        let icon = equipmentIcon(item.category);
+        let icon = itemIcon(item);
         equipDiv.className = "items";
         equipDiv.innerHTML = `<button class="${item.rarity}">${icon}</button>`;
         equipDiv.addEventListener('click', function () {
@@ -775,6 +825,8 @@ const applyEquipmentStats = () => {
         expFind: 0,
         cdr: 0,
         abUse: 0,
+        abRegen: 0,
+        abDmg: 0,
         burst: 0,
         fullHpDmg: 0,
         lowHpDmg: 0,
@@ -794,7 +846,9 @@ const applyEquipmentStats = () => {
         healSurge: 0,
         warded75: 0,
         fury75: 0,
-        rapidRegen: 0
+        rapidRegen: 0,
+        vengeance: 0,
+        bleeder: 0
     };
 
     // Deduplicate proc affixes across equipped items (first equipped wins)
@@ -965,6 +1019,65 @@ const showSalvageModal = () => {
         invDim.style.filter = "brightness(100%)";
     };
     render();
+};
+
+// ===== Item import: receive gear data shared by other players =====
+const IMPORT_DANGER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const normalizeImportedItem = (raw) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (typeof raw.type !== "string" || typeof raw.rarity !== "string" || !Array.isArray(raw.stats)) return null;
+    const item = { stats: [], affixes: [], uid: genItemUid() };
+    for (const k of ["category", "attribute", "type", "rarity", "customName"]) {
+        if (raw[k] != null) item[k] = String(raw[k]).slice(0, 60).replace(/[<>]/g, "");
+    }
+    for (const k of ["lvl", "tier", "value", "nameColor", "iconColor", "goldTier", "lvUps", "lvBase"]) {
+        const v = Number(raw[k]);
+        if (Number.isFinite(v)) item[k] = v;
+    }
+    if (typeof raw.warded === "boolean") item.warded = raw.warded;
+    // stats: keep only {key: finiteNumber} entries, skip dangerous keys
+    for (const s of raw.stats) {
+        if (!s || typeof s !== "object") continue;
+        const o = {};
+        for (const k in s) {
+            if (IMPORT_DANGER_KEYS.has(k)) continue;
+            const v = Number(s[k]);
+            if (Number.isFinite(v)) o[k] = v;
+        }
+        if (Object.keys(o).length) item.stats.push(o);
+    }
+    if (!item.stats.length) return null;
+    if (Array.isArray(raw.affixes)) {
+        item.affixes = raw.affixes.filter(a => a && typeof a.key === "string").map(a => {
+            const o = { key: String(a.key).slice(0, 40) };
+            for (const k of ["value", "pairValue"]) { const v = Number(a[k]); if (Number.isFinite(v)) o[k] = v; }
+            if (typeof a.pairKey === "string") o.pairKey = a.pairKey.slice(0, 40);
+            return o;
+        });
+    }
+    if (Array.isArray(raw.tags)) {
+        const tags = raw.tags.filter(tg => typeof tg === "string").map(tg => tg.slice(0, 12).replace(/[<>]/g, "")).filter(Boolean).slice(0, 3);
+        if (tags.length) item.tags = tags;
+    }
+    if (Array.isArray(raw.goldStats)) {
+        const gs = raw.goldStats.filter(k => typeof k === "string").slice(0, 2);
+        if (gs.length) item.goldStats = gs;
+    }
+    if (item.lvl == null) item.lvl = 1;
+    if (item.tier == null) item.tier = 1;
+    if (item.value == null) item.value = 0;
+    return item;
+};
+// Returns the imported item on success, null on invalid data
+const importItemData = (text) => {
+    let raw;
+    try { raw = JSON.parse(text); } catch (e) { return null; }
+    const item = normalizeImportedItem(raw);
+    if (!item) return null;
+    player.inventory.equipment = player.inventory.equipment || [];
+    player.inventory.equipment.push(JSON.stringify(item));
+    saveData();
+    return item;
 };
 
 const createEquipmentPrint = (condition) => {
@@ -1170,7 +1283,7 @@ const showBlacksmithModal = (onDone) => {
             <p class="legacy-hint">${t("smith.hint")}</p>
             <div class="smith-item-list">
                 ${items.length ? items.map(c => {
-                    const icon = equipmentIcon(c.item.category);
+                    const icon = itemIcon(c.item);
                     const lvUp = itemLvBonus(c.item);
                     const lvUps = c.item.lvUps || 0;
                     const lvMaxed = lvUps >= LEVEL_UP_MAX;
@@ -1253,7 +1366,7 @@ const showItemEnhanceModal = (src, idx, onBack) => {
         const selected = item.goldStats || [];
         const tier = item.goldTier || 0;
         const nextG = GOLD_ENHANCE_TIERS[tier];
-        const icon = equipmentIcon(item.category);
+        const icon = itemIcon(item);
         defaultModalElement.innerHTML = `
         <div class="content" id="enhance-modal">
             <div class="content-head"><h3 class="${item.rarity}">${icon}${itemName(item)}${tier > 0 ? ` <span class="gold-badge">G${tier}</span>` : ""}</h3></div>

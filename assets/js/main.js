@@ -435,6 +435,10 @@ window.addEventListener("load", function () {
                 <h4>${t("ei.import")}</h4>
                 <input type="text" id="import-input" autocomplete="off">
                 <button id="data-import">${t("ei.doImport")}</button>
+                <h4>${t("ei.itemTitle")}</h4>
+                <input type="text" id="item-import-input" autocomplete="off">
+                <button id="item-import">${t("ei.doItemImport")}</button>
+                <p id="item-import-msg"></p>
             </div>`;
             let eiTab = document.querySelector('#ei-tab');
             eiTab.style.width = "15rem";
@@ -452,6 +456,21 @@ window.addEventListener("load", function () {
             }
             dataImport.onclick = function () {
                 importData(importInput.value);
+            };
+            let itemImport = document.querySelector('#item-import');
+            let itemImportInput = document.querySelector('#item-import-input');
+            let itemImportMsg = document.querySelector('#item-import-msg');
+            itemImport.onclick = function () {
+                const ok = importItemData(itemImportInput.value);
+                if (ok) {
+                    sfxConfirm.play();
+                    itemImportMsg.textContent = t("ei.itemOk");
+                    itemImportInput.value = "";
+                    showInventory();
+                } else {
+                    sfxDeny.play();
+                    itemImportMsg.textContent = t("ei.itemFail");
+                }
             };
             eiClose.onclick = function () {
                 sfxDecline.play();

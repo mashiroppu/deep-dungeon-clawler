@@ -2082,6 +2082,12 @@ button:not(.ability-btn):hover::after {
 .itm-nc3 { color: #ff6b6b; }
 .itm-nc4 { color: #6bb8ff; }
 .itm-nc5 { color: #b98fff; }
+.itm-nc6 { color: #6bff8f; }
+.itm-nc7 { color: #ffab4a; }
+.itm-nc8 { color: #4adfd0; }
+.itm-nc9 { color: #ff6bb8; }
+.itm-nc10 { color: #d4ff4a; }
+.itm-nc11 { color: #f0f0f0; }
 .nc-swatches { display: flex; gap: 0.35rem; margin: 0.3rem 0; }
 .nc-swatch {
     width: 1.6rem; height: 1.6rem; cursor: pointer; font-weight: bold;
@@ -2091,6 +2097,9 @@ button:not(.ability-btn):hover::after {
 .nc-swatch.itm-nc0 { color: #ffd700; } .nc-swatch.itm-nc1 { color: #c0c0c0; }
 .nc-swatch.itm-nc2 { color: #cd7f32; } .nc-swatch.itm-nc3 { color: #ff6b6b; }
 .nc-swatch.itm-nc4 { color: #6bb8ff; } .nc-swatch.itm-nc5 { color: #b98fff; }
+.nc-swatch.itm-nc6 { color: #6bff8f; } .nc-swatch.itm-nc7 { color: #ffab4a; }
+.nc-swatch.itm-nc8 { color: #4adfd0; } .nc-swatch.itm-nc9 { color: #ff6bb8; }
+.nc-swatch.itm-nc10 { color: #d4ff4a; } .nc-swatch.itm-nc11 { color: #f0f0f0; }
 .nc-swatch.nc-none { color: #666; }
 
 /* Auto-salvage settings */

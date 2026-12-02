@@ -127,6 +127,23 @@ const hpValidation = () => {
             saveData();
         }
 
+        // Challenge Room: victory advances the run by the skipped floors
+        if (enemy.challengeSkip > 0) {
+            const startFloor = dungeon.progress.floor;
+            const target = Math.min(startFloor + enemy.challengeSkip, dungeon.progress.floorLimit);
+            dungeon.clearedFloors = dungeon.clearedFloors || {};
+            for (let f = startFloor; f < target; f++) dungeon.clearedFloors[f] = true;
+            if (target > startFloor) {
+                dungeon.progress.floor = target;
+                dungeon.progress.room = 1;
+                const advanced = target - startFloor;
+                addCombatLog(tParams("dgn.log.challengeClear", { n: advanced }));
+                addDungeonLog(tParams("dgn.log.challengeClear", { n: advanced }));
+                loadDungeonProgress();
+            }
+            enemy.challengeSkip = 0;
+        }
+
         // Recover 20% of players health
         applyPlayerHeal(Math.round((player.stats.hpMax * 20) / 100));
         playerLoadStats();

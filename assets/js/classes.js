@@ -92,12 +92,12 @@ const abilityRecLeft = (id) => {
     const recs = (player && player.abilityRecs) || {};
     return Math.max(0, ((recs[id] || 0) - combatNow()) / 1000);
 };
-// Effective cooldown after CDR affix (cap 50% reduction)
+// Effective cooldown after CDR affix (cap 50% reduction; A.REC adds up to +25%)
 const abilityEffectiveCd = (id) => {
     const a = ABILITIES[id];
     if (!a) return 0;
     const es = player.equippedStats || {};
-    const cdr = Math.min(50, (es.cdr || 0) + (es.abUse || 0) * 5); // legacy AB.USE counts as +5% CDR each
+    const cdr = Math.min(50, (es.cdr || 0) + (es.abUse || 0) * 5 + Math.min(25, es.abRegen || 0)); // legacy AB.USE counts as +5% CDR each
     return Math.max(0.5, (a.cd || 1) * (1 - cdr / 100));
 };
 const abilityReady = (id) => abilityCharges(id) >= 1 && abilityRecLeft(id) <= 0;
@@ -284,6 +284,10 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
             + ((player.equippedStats && player.equippedStats.normAtkPct) || 0)
             + ((player.equippedStats && player.equippedStats.secretAtk) || 0));
         if (normAtkPct > 0) damage = damage * (1 + normAtkPct / 100);
+    } else {
+        // A.DMG: equipment bonus to ability damage only (total cap 40%)
+        const abDmg = Math.min(40, (player.equippedStats && player.equippedStats.abDmg) || 0);
+        if (abDmg > 0) damage = damage * (1 + abDmg / 100);
     }
     // Critical hit (bosses with Nullify cannot be crit)
     if (!enemy.noCrit && Math.floor(Math.random() * 100) < playerCritRate()) {
@@ -326,6 +330,9 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         if (hpPctNow <= 50 && ((player.equippedStats && player.equippedStats.lowHpDmg) || 0) > 0) {
             damage = Math.round(damage * (1 + player.equippedStats.lowHpDmg / 100));
         }
+        // BLEEDER: bonus damage on normal attacks (HP cost applied after the hit lands)
+        const bleederPct = (player.equippedStats && player.equippedStats.bleeder) || 0;
+        if (bleederPct > 0) damage = Math.round(damage * (1 + bleederPct / 100));
     }
     // Dodge is rolled up-front so miss-gated effects (burst/surge/momentum) can check it
     out.dodged = (enemy.dodge || 0) > 0 && Math.random() * 100 < enemy.dodge;
@@ -362,6 +369,11 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     // FURY: battles start at 75% HP — deal bonus damage as compensation
     const fury75Pct = (player.equippedStats && player.equippedStats.fury75) || 0;
     if (fury75Pct > 0) damage = Math.round(damage * (1 + fury75Pct / 100));
+    // VENGEANCE: bonus damage scales with missing HP (affix value = % bonus at 0 HP, cap 40%)
+    const vengeancePct = Math.min(40, (player.equippedStats && player.equippedStats.vengeance) || 0);
+    if (vengeancePct > 0 && player.stats.hpMax > 0) {
+        damage = Math.round(damage * (1 + vengeancePct * (1 - player.stats.hp / player.stats.hpMax) / 100));
+    }
     // Boss phase effects: Phantom Step dodge / Stone Skin damage reduction
     if (out.dodged) damage = 0;
     else if (enemy.dr) damage = Math.max(1, Math.round(damage * (1 - enemy.dr / 100)));
@@ -377,6 +389,10 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     // Blood Tithe: each attack costs 2% of your max HP (cannot drop below 1 HP)
     if (normal && damage > 0 && player.skills.includes("Blood Tithe")) {
         player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * 0.02));
+    }
+    // BLEEDER: each connecting attack costs 1% of max HP (cannot drop below 1 HP)
+    if (normal && damage > 0 && ((player.equippedStats && player.equippedStats.bleeder) || 0) > 0) {
+        player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * 0.01));
     }
     // Boss thorns: reflect a % of damage taken
     if (!out.dodged && !(player.invulnTrueUntil > combatNow()) && enemy.thornsPct && damage > 0) {

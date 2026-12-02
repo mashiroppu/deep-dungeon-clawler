@@ -258,6 +258,8 @@ const dungeonEvent = () => {
     if (dungeon.status.exploring && !dungeon.status.event) {
         // Blacksmith: 3% per action on any floor
         if (blacksmithReady()) { blacksmithEvent(); return; }
+        // Challenge Room: 1% per action, never while floor-replaying
+        if (challengeReady()) { challengeEvent(); return; }
         dungeon.action++;
         let choices;
         let eventRoll;
@@ -512,6 +514,37 @@ const specialBossBattle = () => {
     addCombatLog(tParams("dgn.log.monarch", { name: enemy.name }));
     addDungeonLog(tParams("dgn.log.monarch", { name: enemy.name }));
 }
+
+// ========= Challenge Room (1% per action, skipped during floor replay) ==========
+const challengeReady = () => !(dungeon.replayFloor > 0) && Math.random() < 0.01;
+const challengeEvent = () => {
+    dungeon.status.event = true;
+    const choices = `
+        <div class="decision-panel">
+            <button id="choice1">${t("dgn.c.enter")}</button>
+            <button id="choice2">${t("dgn.c.ignore")}</button>
+        </div>`;
+    addDungeonLog(t("dgn.log.challenge"), choices);
+    document.querySelector("#choice1").onclick = function () {
+        challengeBossBattle();
+    };
+    document.querySelector("#choice2").onclick = function () {
+        ignoreEvent();
+    };
+};
+const challengeBossBattle = () => {
+    generateRandomEnemy("sboss");
+    // 33% stat boost over a normal monarch (HP/ATK/DEF)
+    enemy.stats.hpMax = Math.round(enemy.stats.hpMax * 1.33);
+    enemy.stats.hp = enemy.stats.hpMax;
+    enemy.stats.atk = Math.round(enemy.stats.atk * 1.33);
+    enemy.stats.def = Math.round(enemy.stats.def * 1.33);
+    enemy.challengeSkip = 5;
+    showCombatInfo();
+    startCombat(bgmBattleBoss);
+    addCombatLog(tParams("dgn.log.monarch", { name: enemy.name }));
+    addDungeonLog(tParams("dgn.log.monarch", { name: enemy.name }));
+};
 
 // Flee from the monster
 const fleeBattle = () => {

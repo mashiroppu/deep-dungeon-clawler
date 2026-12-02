@@ -98,6 +98,10 @@ const STRINGS = {
     "common.copied":        { en: "Copied!", ja: "コピーしました！" },
     "ei.import":            { en: "Import Data", ja: "データをインポート" },
     "ei.doImport":          { en: "Import", ja: "インポート" },
+    "ei.itemTitle":         { en: "Item Data", ja: "アイテムデータ" },
+    "ei.doItemImport":      { en: "Import Item", ja: "アイテムをインポート" },
+    "ei.itemOk":            { en: "Item imported!", ja: "アイテムをインポートした！" },
+    "ei.itemFail":          { en: "Invalid item data.", ja: "アイテムデータが不正です。" },
     "import.warn":          { en: "Are you sure you want to import this data? This will erase the current data and reset your dungeon progress.", ja: "本当にこのデータをインポートしますか？現在のデータは消去され、ダンジョンの進行がリセットされます。" },
 
     // ---- Level up ----
@@ -144,6 +148,8 @@ const STRINGS = {
     "dgn.log.mysterious":   { en: '<span class="Heirloom">You found a mysterious chamber. It seems like there is something sleeping inside.</span>', ja: '<span class="Heirloom">謎の部屋を見つけた。中で何かが眠っているようだ。</span>' },
     "dgn.log.guardian":     { en: "Floor Guardian {name} is blocking your way.", ja: "フロアガーディアン {name} が行く手を阻んでいる。" },
     "dgn.log.monarch":      { en: "Dungeon Monarch {name} has awoken.", ja: "ダンジョンモナーク {name} が目覚めた。" },
+    "dgn.log.challenge":    { en: '<span class="Heirloom">A silent door stands where no door should be. Beyond it, something far stronger than a monarch stirs.</span>', ja: '<span class="Heirloom">扉のはずのない場所に、静かな扉が立っている。その先で、モナークより遥かに強い何かが蠢いている。</span>' },
+    "dgn.log.challengeClear": { en: "The challenge is conquered! You advance {n} floors.", ja: "挑戦を制覇した！{n}フロア進んだ。" },
     "dgn.log.fleeOk":       { en: "You managed to flee.", ja: "うまく逃げ切れた。" },
     "dgn.log.fleeFail":     { en: "You failed to escape!", ja: "逃走に失敗した！" },
     "dgn.log.chestEmpty":   { en: "The chest is empty.", ja: "宝箱は空だった。" },
@@ -186,10 +192,13 @@ const STRINGS = {
     "eq.rename":            { en: "Rename", ja: "命名" },
     "eq.renamePh":          { en: "Item name (blank = default)", ja: "アイテム名（空欄=デフォルト）" },
     "eq.nameStyle":         { en: "Name style", ja: "名前装飾" },
+    "eq.iconColor":         { en: "Icon color", ja: "アイコン色" },
     "eq.tag":               { en: "Tag", ja: "タグ" },
     "eq.tagPh":             { en: "Add tag (Enter)", ja: "タグを追加（Enter）" },
     "eq.tagMax":            { en: "Max 3 tags per item", ja: "タグは1アイテム3個まで" },
     "eq.autoSold":          { en: "Auto-salvaged <span class=\"{r}\">{item}</span> for {g}G", ja: "<span class=\"{r}\">{item}</span>を自動分解して{g}G獲得" },
+    "eq.share":             { en: "Share", ja: "共有" },
+    "eq.shareHint":         { en: "Copies this item's data — paste it into Export/Import on another save to receive a copy.", ja: "このアイテムのデータをコピーする。別のセーブのエクスポート/インポートに貼り付けると複製を受け取れる。" },
     "inv.tagFilter":        { en: "Tag:", ja: "タグ:" },
     "inv.tagAll":           { en: "All", ja: "すべて" },
     "salvage.title":        { en: "Auto-salvage", ja: "自動分解" },
@@ -421,12 +430,11 @@ const CAT_JA = {
 };
 const rarityLabel = (r) => (LANG === "ja" && RARITY_JA[r]) ? RARITY_JA[r] : r;
 const catLabel = (c) => (LANG === "ja" && CAT_JA[c]) ? CAT_JA[c] : c;
-const NAME_MARKS = ["", "★ ", "◆ ", "● ", "■ "];
+const ITEM_COLOR_COUNT = 12;
 const itemName = (item) => {
     if (item.customName) {
-        const mark = NAME_MARKS[item.nameMark] || "";
-        if (item.nameColor != null) return `<span class="itm-nc${item.nameColor}">${mark}${item.customName}</span>`;
-        return mark + item.customName;
+        if (item.nameColor != null) return `<span class="itm-nc${item.nameColor}">${item.customName}</span>`;
+        return item.customName;
     }
     return `${rarityLabel(item.rarity)} ${catLabel(item.category)}`;
 };

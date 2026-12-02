@@ -129,10 +129,10 @@ const playerLoadStats = () => {
 
     // Header
     document.querySelector("#player-name").innerHTML = `<i class="fas fa-user"></i>${player.name} Lv.${player.lvl} <i class="fas fa-coins"></i>${nFormatter(player.gold)} <i class="fas fa-gem"></i>${nFormatter(player.crystals || 0)}`;
-    document.querySelector("#player-exp-info").innerHTML = `<i class="fas fa-star"></i>EXP ${nFormatter(player.exp.expCurr)}/${nFormatter(player.exp.expMax)} (${player.exp.expPercent}%)`;
+    document.querySelector("#player-exp-info").innerHTML = `<i class="fas fa-star"></i>EXP ${nFormatter(player.exp.expCurr)}/${nFormatter(player.exp.expMax)}`;
 
     // Player Stats
-    playerHpElement.innerHTML = `${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)`;
+    playerHpElement.innerHTML = `${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)}`;
     playerAtkElement.innerHTML = nFormatter(player.stats.atk);
     playerNatkElement.innerHTML = Math.min(200, (player.bonusStats.nAtk || 0) + ((player.equippedStats && player.equippedStats.normAtkPct) || 0) + ((player.equippedStats && player.equippedStats.secretAtk) || 0)).toFixed(2).replace(rx, "$1") + "%";
     playerDefElement.innerHTML = nFormatter(player.stats.def);

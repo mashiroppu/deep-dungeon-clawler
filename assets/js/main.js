@@ -706,6 +706,9 @@ const progressReset = () => {
     delete dungeon.preReplayFloor;
     dungeon.loopCycle = 0;
     dungeon.statistics.kills = 0;
+    dungeon.statistics.items = 0;
+    dungeon.statistics.goldEarned = 0;
+    dungeon.statistics.damageTaken = 0;
     dungeon.status = {
         exploring: false,
         paused: true,
@@ -727,6 +730,50 @@ const progressReset = () => {
     combatBacklog.length = 0;
     saveData();
 }
+
+// Snapshot the current run's stats before progressReset wipes them (death only)
+const captureRunResult = () => {
+    const floor = dungeon.progress.floor;
+    player.lastRunResult = {
+        floor: floor,
+        tier: (typeof diffTierOfFloor === "function") ? diffTierOfFloor(floor) : 0,
+        kills: dungeon.statistics.kills || 0,
+        items: dungeon.statistics.items || 0,
+        gold: dungeon.statistics.goldEarned || 0,
+        damage: Math.round(dungeon.statistics.damageTaken || 0),
+        time: dungeon.statistics.runtime || 0,
+    };
+};
+
+// Show the death-run result modal on the title screen
+const showDeathResult = () => {
+    const r = player.lastRunResult;
+    if (!r) return;
+    player.lastRunResult = null;
+    saveData();
+    const runTime = new Date((r.time || 0) * 1000).toISOString().slice(11, 19);
+    const tierLabel = (typeof diffTierLabel === "function") ? diffTierLabel(r.tier) : "";
+    defaultModalElement.style.display = "flex";
+    defaultModalElement.innerHTML = `
+    <div class="content" id="death-result-tab">
+        <div class="content-head">
+            <h3>${t("death.title")}</h3>
+            <p id="death-close"><i class="fa fa-xmark"></i></p>
+        </div>
+        <p>${t("dgn.floor")} ${nFormatter(r.floor)}${tierLabel ? ` [${tierLabel}]` : ""}</p>
+        <p>${t("run.kills")} ${nFormatter(r.kills)}</p>
+        <p>${t("death.items")} ${nFormatter(r.items)}</p>
+        <p>${t("death.gold")} ${nFormatter(r.gold)}</p>
+        <p>${t("death.dmg")} ${nFormatter(r.damage)}</p>
+        <p>${t("run.runtime")} ${runTime}</p>
+    </div>`;
+    document.querySelector('#death-result-tab').style.width = "15rem";
+    document.querySelector('#death-close').onclick = function () {
+        sfxDecline.play();
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+    };
+};
 
 // Export and Import Save Data
 // UTF-8 safe base64: btoa/atob alone throw on non-Latin1 chars (e.g. Japanese names)

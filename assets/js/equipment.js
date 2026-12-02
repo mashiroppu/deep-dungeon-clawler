@@ -99,6 +99,7 @@ const formatStatLine = (stat) => {
 // rarity index < rarityMax -> sell; otherwise keep. rarityMax 0 = feature off.
 const RARITY_ORDER = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Heirloom"];
 const shouldAutoSell = (item) => {
+    if (item.locked) return false;
     const cfg = player.salvage;
     if (!cfg || !(cfg.rarityMax > 0) && !(cfg.sellAffixes || []).length) return false;
     const keys = new Set((item.affixes || []).map(a => a.key));
@@ -420,15 +421,16 @@ const showItemInfo = (item, icon, type, i) => {
     const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); };
     itemInfo.innerHTML = `
             <div class="content">
-                <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
+                <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <ul>${item.stats.map(formatStatLine).join('')}</ul>
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
-                    <button id="sell-equip"><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
+                    <button id="sell-equip" ${item.locked ? "disabled" : ""}><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
                     <button id="rename-equip"><i class="fas fa-pen"></i>${t("eq.rename")}</button>
                     <button id="tag-equip"><i class="fas fa-tag"></i>${t("eq.tag")}</button>
                     <button id="share-equip"><i class="fas fa-share-nodes"></i>${t("eq.share")}</button>
+                    <button id="lock-equip"><i class="fas fa-${item.locked ? "lock-open" : "lock"}"></i>${item.locked ? t("eq.unlock") : t("eq.lock")}</button>
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
             </div>`;
@@ -471,6 +473,7 @@ const showItemInfo = (item, icon, type, i) => {
     // Sell equipment
     let sell = document.querySelector("#sell-equip");
     sell.onclick = function () {
+        if (item.locked) { sfxDeny.play(); return; }
         sfxOpen.play();
         itemInfo.style.display = "none";
         defaultModalElement.style.display = "flex";
@@ -671,6 +674,16 @@ const showItemInfo = (item, icon, type, i) => {
         };
     };
 
+    // Lock: prevents selling and auto-salvage for this item
+    let lock = document.querySelector("#lock-equip");
+    lock.onclick = function () {
+        item.locked = !item.locked;
+        persistItem();
+        saveData();
+        sfxConfirm.play();
+        showItemInfo(item, icon, type, i);
+    };
+
     // Close item info
     let close = document.querySelector("#close-item-info");
     close.onclick = function () {
@@ -729,7 +742,7 @@ const showInventory = () => {
         let itemDiv = document.createElement('div');
         let icon = itemIcon(item);
         itemDiv.className = "items";
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${tagBadgesHtml(item)}</p>`;
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${tagBadgesHtml(item)}</p>`;
         itemDiv.addEventListener('click', function () {
             let type = "Equip";
             showItemInfo(item, icon, type, idx);
@@ -760,7 +773,7 @@ const showEquipment = () => {
         let equipDiv = document.createElement('div');
         let icon = itemIcon(item);
         equipDiv.className = "items";
-        equipDiv.innerHTML = `<button class="${item.rarity}">${icon}</button>`;
+        equipDiv.innerHTML = `<button class="${item.rarity}" ${item.locked ? `title="${t("eq.locked")}"` : ""}>${icon}${item.locked ? "🔒" : ""}</button>`;
         equipDiv.addEventListener('click', function () {
             let type = "Unequip";
             showItemInfo(item, icon, type, i);
@@ -921,6 +934,7 @@ const sellAll = (rarity) => {
             sfxSell.play();
             for (let i = 0; i < player.inventory.equipment.length; i++) {
                 const equipment = parseItemSafe(player.inventory.equipment[i]);
+                if (equipment && equipment.locked) continue;
                 // Corrupt entries are unsellable junk — purge them without gold
                 player.gold += equipment ? itemGold(equipment) : 0;
                 player.inventory.equipment.splice(i, 1);
@@ -944,7 +958,7 @@ const sellAll = (rarity) => {
             sfxSell.play();
             for (let i = 0; i < player.inventory.equipment.length; i++) {
                 const equipment = parseItemSafe(player.inventory.equipment[i]);
-                if (equipment && equipment.rarity === rarity) {
+                if (equipment && !equipment.locked && equipment.rarity === rarity) {
                     player.gold += itemGold(equipment);
                     player.inventory.equipment.splice(i, 1);
                     i--;
@@ -1093,6 +1107,7 @@ const importItemData = (text) => {
 const createEquipmentPrint = (condition) => {
     let rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
     let item = createEquipment();
+    dungeon.statistics.items = (dungeon.statistics.items || 0) + 1;
     if (item.autoSold) {
         // Auto-salvage: compact log line instead of the full item panel
         const msg = tParams("eq.autoSold", { r: item.rarity, item: `${item.icon}${itemName(item)}`, g: nFormatter(item.value) });

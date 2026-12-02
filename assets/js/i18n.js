@@ -75,6 +75,10 @@ const STRINGS = {
     "run.blessing":         { en: "Blessing Lvl.", ja: "祝福Lv." },
     "run.curse":            { en: "Curse Lvl.", ja: "呪いLv." },
     "run.kills":            { en: "Kills:", ja: "撃破数:" },
+    "death.title":          { en: "Run Result", ja: "ラン結果" },
+    "death.items":          { en: "Items:", ja: "取得アイテム:" },
+    "death.gold":           { en: "Gold:", ja: "獲得ゴールド:" },
+    "death.dmg":            { en: "Damage taken:", ja: "被ダメージ:" },
     "run.runtime":          { en: "Runtime:", ja: "経過時間:" },
 
     // ---- Quit confirm ----
@@ -209,6 +213,9 @@ const STRINGS = {
     "eq.shareHint":         { en: "Copying gives this item away — send the text to someone, who imports it via Export/Import. This cannot be undone.", ja: "コピーするとこのアイテムは手放されます。テキストを相手に送り、向こうのエクスポート/インポートで受け取ってもらいます。元に戻せません。" },
     "eq.shareBtn":          { en: "Copy & give", ja: "コピーして手放す" },
     "eq.gift":              { en: "Gift — received from another player", ja: "ギフト — 他のプレイヤーから受け取った" },
+    "eq.lock":              { en: "Lock", ja: "ロック" },
+    "eq.unlock":            { en: "Unlock", ja: "解除" },
+    "eq.locked":            { en: "Locked — cannot be sold or auto-salvaged", ja: "ロック中 — 売却・自動分解できません" },
     "inv.tagFilter":        { en: "Tag:", ja: "タグ:" },
     "inv.tagAll":           { en: "All", ja: "すべて" },
     "salvage.title":        { en: "Auto-salvage", ja: "自動分解" },

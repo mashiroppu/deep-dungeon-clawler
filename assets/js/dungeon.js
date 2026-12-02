@@ -31,6 +31,9 @@ let dungeon = {
     statistics: {
         kills: 0,
         runtime: 0,
+        items: 0,
+        goldEarned: 0,
+        damageTaken: 0,
     },
     backlog: [],
     action: 0,

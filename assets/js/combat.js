@@ -78,8 +78,10 @@ const hpValidation = () => {
             const finishDeath = () => {
                 clearInterval(dungeonTimer);
                 clearInterval(playTimer);
+                captureRunResult();
                 progressReset();
                 runLoad("title-screen", "flex");
+                showDeathResult();
             };
             // Crystal Ward: warded gear is stashed for return next run; the rest is lost
             stashWardedItems();
@@ -116,6 +118,7 @@ const hpValidation = () => {
         const goldGain = Math.round(enemy.rewards.gold * (1 + ((player.equippedStats && player.equippedStats.goldFind) || 0) / 100));
         addCombatLog(tParams("cb.droppedGold", { name: enemy.name, icon: '<i class="fas fa-coins" style="color: #FFD700;"></i>', g: nFormatter(goldGain) }))
         player.gold += goldGain;
+        dungeon.statistics.goldEarned = (dungeon.statistics.goldEarned || 0) + goldGain;
         playerLoadStats();
         if (enemy.rewards.drop) {
             createEquipmentPrint("combat");
@@ -344,10 +347,12 @@ const enemyAttack = () => {
 
     // Apply the calculations
     player.stats.hp -= damage;
+    dungeon.statistics.damageTaken = (dungeon.statistics.damageTaken || 0) + damage;
     // Boss phase effect: Twin Strikes — chance of a follow-up hit
     if (enemy.doubleStrike > 0 && damage > 0 && Math.random() < enemy.doubleStrike) {
         const bonus = Math.max(1, Math.round(damage * 0.6));
         player.stats.hp -= bonus;
+        dungeon.statistics.damageTaken += bonus;
         spawnDamageNumber(bonus, false);
         addCombatLog(tParams("cb.doubleStrike", { name: enemy.name }));
     }

@@ -2066,6 +2066,8 @@ button:not(.ability-btn):hover::after {
     color: #e8d9a0; vertical-align: middle;
 }
 .gift-badge { margin-left: 0.3rem; font-size: 0.85rem; vertical-align: middle; cursor: help; }
+.lock-badge { margin-left: 0.3rem; font-size: 0.8rem; vertical-align: middle; cursor: help; }
+#sell-equip[disabled] { opacity: 0.45; cursor: not-allowed; }
 .ei-noreturn { display: flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0; font-size: 0.85rem; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0; min-height: 1.2rem; }
 .tag-add-row { display: flex; gap: 0.4rem; align-items: center; }

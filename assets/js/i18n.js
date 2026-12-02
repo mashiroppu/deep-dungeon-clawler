@@ -50,6 +50,19 @@ const STRINGS = {
     "menu.ei":              { en: "Export/Import Data", ja: "データのエクスポート/インポート" },
     "menu.quit":            { en: "Abandon", ja: "ランを放棄" },
     "menu.lang":            { en: "Language", ja: "言語" },
+    "menu.cloud":           { en: "Cloud Save", ja: "クラウドセーブ" },
+
+    // ---- Cloud save ----
+    "cloud.title":          { en: "Cloud Save", ja: "クラウドセーブ" },
+    "cloud.save":           { en: "Save to Cloud", ja: "クラウドに保存" },
+    "cloud.load":           { en: "Load from Cloud", ja: "クラウドから読込" },
+    "cloud.saving":         { en: "Saving…", ja: "保存中…" },
+    "cloud.loading":        { en: "Loading…", ja: "読込中…" },
+    "cloud.saved":          { en: "Saved to cloud.", ja: "クラウドに保存しました。" },
+    "cloud.none":           { en: "No cloud save found.", ja: "クラウドセーブが見つかりません。" },
+    "cloud.confirm":        { en: "Overwrite local save with cloud data?", ja: "ローカルのセーブをクラウドの内容で上書きしますか？" },
+    "cloud.loaded":         { en: "Loaded — reloading…", ja: "読込完了 — 再読み込みします" },
+    "cloud.fail":           { en: "Cloud save failed.", ja: "クラウドセーブに失敗しました。" },
 
     // ---- Loadout / ability upgrades ----
     "loadout.upgrade":      { en: "Ability Growth", ja: "アビリティ強化" },

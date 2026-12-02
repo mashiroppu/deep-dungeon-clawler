@@ -182,6 +182,7 @@ window.addEventListener("load", function () {
             <button id="stats">${t("menu.run")}</button>
             <button id="volume-btn">${t("menu.settings")}</button>
             <button id="export-import">${t("menu.ei")}</button>
+            <button id="cloud-btn">${t("menu.cloud")}</button>
             <button id="lang-btn">${t("menu.lang")}: ${LANG === "ja" ? "日本語" : "English"}</button>
             <button id="quit-run">${t("menu.quit")}</button>
         </div>`;
@@ -191,6 +192,7 @@ window.addEventListener("load", function () {
         let runMenu = document.querySelector('#stats');
         let quitRun = document.querySelector('#quit-run');
         let exportImport = document.querySelector('#export-import');
+        let cloudBtn = document.querySelector('#cloud-btn');
         let volumeSettings = document.querySelector('#volume-btn');
         let langBtn = document.querySelector('#lang-btn');
 
@@ -527,6 +529,62 @@ window.addEventListener("load", function () {
                 defaultModalElement.innerHTML = "";
                 menuModalElement.style.display = "flex";
             };
+        };
+
+        cloudBtn.onclick = function () {
+            sfxOpen.play();
+            menuModalElement.style.display = "none";
+            defaultModalElement.style.display = "flex";
+            const showCloudPanel = (msg) => {
+                defaultModalElement.innerHTML = `
+                <div class="content" id="cloud-tab">
+                    <div class="content-head">
+                        <h3>${t("cloud.title")}</h3>
+                        <p id="cloud-close"><i class="fa fa-xmark"></i></p>
+                    </div>
+                    <p id="cloud-status" class="legacy-hint">${msg || ""}</p>
+                    <div class="button-container">
+                        <button id="cloud-save">${t("cloud.save")}</button>
+                        <button id="cloud-load">${t("cloud.load")}</button>
+                    </div>
+                </div>`;
+                document.querySelector('#cloud-close').onclick = function () {
+                    sfxDecline.play();
+                    defaultModalElement.style.display = "none";
+                    defaultModalElement.innerHTML = "";
+                    menuModalElement.style.display = "flex";
+                };
+                document.querySelector('#cloud-save').onclick = async function () {
+                    sfxConfirm.play();
+                    try {
+                        await cloudSave();
+                        showCloudPanel(t("cloud.saved"));
+                    } catch (e) {
+                        showCloudPanel(t("cloud.fail"));
+                    }
+                };
+                document.querySelector('#cloud-load').onclick = async function () {
+                    const status = document.querySelector('#cloud-status');
+                    status.textContent = t("cloud.confirm");
+                    const btns = document.querySelector('#cloud-tab .button-container');
+                    btns.innerHTML = `
+                        <button id="cloud-yes">${t("common.confirm")}</button>
+                        <button id="cloud-no">${t("common.cancel")}</button>`;
+                    document.querySelector('#cloud-no').onclick = () => showCloudPanel("");
+                    document.querySelector('#cloud-yes').onclick = async () => {
+                        try {
+                            status.textContent = t("cloud.loading");
+                            const found = await cloudLoad();
+                            if (!found) { showCloudPanel(t("cloud.none")); return; }
+                            status.textContent = t("cloud.loaded");
+                            setTimeout(() => location.reload(), 800);
+                        } catch (e) {
+                            showCloudPanel(t("cloud.fail"));
+                        }
+                    };
+                };
+            };
+            showCloudPanel("");
         };
 
         // Close menu

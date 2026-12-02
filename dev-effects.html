@@ -21,7 +21,7 @@
 </style>
 </head>
 <body>
-<div id="side"><h2>EFK Gallery (113)</h2><div id="list"></div></div>
+<div id="side"><h2>EFK Gallery</h2><div id="list"></div></div>
 <div id="stage"></div>
 <div id="controls">
     <div id="now">-</div>
@@ -57,13 +57,16 @@ function play(path) {
 document.getElementById("replay").onclick = () => current && play(current);
 document.getElementById("stop").onclick = () => EfkPlayer.stopAll();
 
-// build grouped list
+// build grouped list — one section per pack, effects grouped by category
 const list = document.getElementById("list");
-for (const pack of ["tktk01", "tktk02"]) {
+const totalFx = Object.values(EFK_MANIFEST).reduce((n, a) => n + a.length, 0);
+document.querySelector("#side h2").textContent = `EFK Gallery (${totalFx})`;
+for (const pack of Object.keys(EFK_MANIFEST)) {
     const h = document.createElement("h2"); h.textContent = pack; list.appendChild(h);
     const groups = {};
     for (const name of EFK_MANIFEST[pack]) {
-        const cat = name.replace(/^Tktk\d\d?_/, "").replace(/\d+$/, "");
+        const base = name.split("/").pop();
+        const cat = base.replace(/^[A-Za-z]+\d*_/, "").replace(/\d+$/, "") || base;
         (groups[cat] = groups[cat] || []).push(name);
     }
     for (const cat of Object.keys(groups).sort()) {

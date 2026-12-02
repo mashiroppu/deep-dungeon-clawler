@@ -2,10 +2,17 @@
 
 https://mashiroppu.github.io/dungeon-crawler-rpg-od/
 
-A browser-based roguelite dungeon crawler. Climb 1000 floors of procedurally
+A browser-based roguelite dungeon crawler. Climb 200+ floors of procedurally
 generated dungeons across 10 difficulty tiers, loot Diablo-style equipment,
 and build your perfect run.
 No build step required — just open `index.html`.
+
+> ⚠️ **Desktop recommended** — mobile browsers can run the game, but it is
+> heavy on battery and can feel laggy. For the best experience use a PC.
+>
+> ☁️ **Cloud save** (Menu → Cloud Save) requires an HTTP(S) host such as
+> GitHub Pages — `file://` double-click play works, but cloud features and
+> Effekseer effects need a server.
 
 > 日本語版: [README.ja.md](README.ja.md)
 
@@ -60,6 +67,11 @@ and heals. Up to 3 abilities can be slotted in the loadout.
   Enemy stats dynamically counter your build — if your attack could
   one-shot a foe its DEF rises (max 5 stages), and if your DEF makes
   enemies harmless their ATK rises instead
+- **Warhorn**: a rare event lets you empower upcoming enemies (HP/ATK/DEF)
+  in exchange for boosted loot
+- **Monarchs**: exceptionally powerful bosses that can appear mid-dungeon,
+  plus a hidden **Challenge Room** door (~1% per floor) leading to an even
+  stronger boss variant
 - Level cap 500. Level up by choosing 1 of 3 stat boosts
   (with rerolls); rare picks include **N.ATK** (+6% normal attack damage,
   ~20% drop rate, cap 300%) and **THORN** (damage reflect, cap 10%)
@@ -76,6 +88,11 @@ and heals. Up to 3 abilities can be slotted in the loadout.
 - Death ends your run — on death you may send ONE item into the warehouse;
   everything else from the run is lost
 - Rename your character from Menu → Statistics
+- **Cloud save**: Menu → Cloud Save stores your run on Supabase so it can
+  be restored on another device/browser (requires HTTP hosting)
+- **Export/Import**: Menu → Export/Import Data moves your save or
+  individual items as shareable codes — handy for backing up or gifting
+  gear to other players (received gifts are tagged in your inventory)
 
 ### Extras
 - **TIP menu**: in-game knowledge base (stats, affixes, combat,

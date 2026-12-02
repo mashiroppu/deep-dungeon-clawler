@@ -11,11 +11,14 @@
     .fx-btn { display: block; width: 100%; text-align: left; background: #241f33; color: #ccc; border: 1px solid #443d5c; padding: 4px 8px; margin: 2px 0; border-radius: 4px; cursor: pointer; font-family: monospace; font-size: 12px; }
     .fx-btn:hover { background: #322a4a; }
     .fx-btn.on { background: #4a3a1a; border-color: #ffd700; color: #ffe9a8; }
-    #stage { position: relative; width: 26rem; height: 26rem; background: radial-gradient(circle at 50% 60%, #241a30 0%, #0d0a14 70%); border: 1px solid #443d5c; flex-shrink: 0; }
+    #stage { position: relative; width: 34rem; height: 34rem; background: radial-gradient(circle at 50% 60%, #241a30 0%, #0d0a14 70%); border: 1px solid #443d5c; flex-shrink: 0; }
     #controls { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #1d1929; border: 1px solid #443d5c; border-radius: 8px; width: 220px; }
     #controls label { font-size: 12px; color: #aaa; display: flex; justify-content: space-between; }
     #controls input[type=range] { width: 100%; }
     #controls button { background: #2d5a2d; color: #fff; border: none; padding: 6px; border-radius: 4px; cursor: pointer; font-family: monospace; }
+    #stage::before, #stage::after { content: ""; position: absolute; background: rgba(255,255,255,0.15); pointer-events: none; }
+    #stage::before { left: 50%; top: 0; width: 1px; height: 100%; }
+    #stage::after { top: 50%; left: 0; height: 1px; width: 100%; }
     #now { font-size: 12px; color: #7ec8ff; word-break: break-all; }
     #status { font-size: 12px; color: #7fff7f; }
 </style>
@@ -25,11 +28,12 @@
 <div id="stage"></div>
 <div id="controls">
     <div id="now">-</div>
-    <label>scale <span id="v-scale">1.0</span></label><input type="range" id="p-scale" min="0.1" max="5" step="0.1" value="1">
-    <label>dx <span id="v-dx">0</span></label><input type="range" id="p-dx" min="-150" max="150" step="1" value="0">
-    <label>dy <span id="v-dy">0</span></label><input type="range" id="p-dy" min="-150" max="150" step="1" value="0">
+    <label>scale <span id="v-scale">5</span></label><input type="range" id="p-scale" min="0.1" max="30" step="0.1" value="5">
+    <label>dx <span id="v-dx">0</span></label><input type="range" id="p-dx" min="-500" max="500" step="1" value="0">
+    <label>dy <span id="v-dy">0</span></label><input type="range" id="p-dy" min="-500" max="500" step="1" value="0">
     <label>speed <span id="v-speed">1.0</span></label><input type="range" id="p-speed" min="0.1" max="3" step="0.1" value="1">
     <button id="replay">REPLAY</button>
+    <button id="cam-view" style="background:#2d4a5a">CAM: FRONT</button>
     <button id="stop" style="background:#7a2d2d">STOP ALL</button>
     <div id="status">loading…</div>
 </div>
@@ -56,6 +60,12 @@ function play(path) {
 }
 document.getElementById("replay").onclick = () => current && play(current);
 document.getElementById("stop").onclick = () => EfkPlayer.stopAll();
+document.getElementById("cam-view").onclick = function () {
+    const top = EfkPlayer._view !== "top";
+    EfkPlayer.setView(top ? "top" : "front");
+    this.textContent = "CAM: " + (top ? "TOP" : "FRONT");
+    if (current) play(current);
+};
 
 // build grouped list — one section per pack, effects grouped by category
 const list = document.getElementById("list");

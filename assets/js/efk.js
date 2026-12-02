@@ -7,6 +7,24 @@
 const EFK_WASM = "./assets/js/vendor/effekseer/effekseer.wasm";
 const EFK_BASE = "./assets/effects/efk/";
 
+// World->camera view matrix, column-major (three.js Matrix4.lookAt layout).
+const _lookAtMatrix = (eye, target, up) => {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+    l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+        xx, yx, zx, 0,
+        xy, yy, zy, 0,
+        xz, yz, zz, 0,
+        -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+        -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+        -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+        1
+    ]);
+};
+
 const EfkPlayer = {
     _state: "idle", // idle | loading | ready | failed
     _canvas: null,
@@ -55,17 +73,36 @@ const EfkPlayer = {
     _resize() {
         const c = this._canvas, w = this._wrap;
         if (!c || !w) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        c.width = Math.max(1, Math.round(w.clientWidth * dpr));
-        c.height = Math.max(1, Math.round(w.clientHeight * dpr));
+        // 1 canvas px = 1 world unit = 1 CSS px. No DPR scaling while
+        // debugging — keeps viewport math trivially verifiable.
+        c.width = Math.max(1, Math.round(w.clientWidth));
+        c.height = Math.max(1, Math.round(w.clientHeight));
         if (this._state === "ready") this._applyCamera();
     },
 
-    // Ortho camera: 1 world unit = 1 CSS px, origin at panel center.
+    // Symmetric ortho projection + lookAt view, built as column-major
+    // Float32Arrays exactly like three.js Matrix4 (proven convention for
+    // this runtime — see EffekseerForWebGL Sample). World origin = screen
+    // center, 1 world unit = 1 CSS px.
+    _view: "front",
+    setView(mode) {
+        this._view = mode === "top" ? "top" : "front";
+        if (this._state === "ready") this._applyCamera();
+    },
     _applyCamera() {
         const w = this._wrap.clientWidth, h = this._wrap.clientHeight;
-        this._ctx.setProjectionOrthographic(w, h, 0.1, 100);
-        this._ctx.setCameraLookAt(0, 0, 10, 0, 0, 0, 0, 1, 0);
+        // ortho: left=-w/2 right=w/2 bottom=-h/2 top=h/2, near=0.1 far=100
+        this._ctx.setProjectionMatrix(new Float32Array([
+            2 / w, 0, 0, 0,
+            0, 2 / h, 0, 0,
+            0, 0, -2 / (100 - 0.1), 0,
+            0, 0, -(100 + 0.1) / (100 - 0.1), 1
+        ]));
+        // front: camera at +Z looking -Z, +Y up. top: camera at +Y looking
+        // -Y (ground plane), screen-up = -Z.
+        const eye = this._view === "top" ? [0, 10, 0] : [0, 0, 10];
+        const up = this._view === "top" ? [0, 0, -1] : [0, 1, 0];
+        this._ctx.setCameraMatrix(_lookAtMatrix(eye, [0, 0, 0], up));
     },
 
     // Effects stream resources async — ctx.play() returns null until loaded,
@@ -95,10 +132,19 @@ const EfkPlayer = {
         const scale = opts.scale ?? 1;
         this._resize();
         this._load(url + "|" + scale, url, scale, (fx) => {
-            const h = this._ctx.play(fx, opts.dx || 0, -(opts.dy || 0), 0);
-            if (!h) return;
-            if (opts.speed) h.setSpeed(opts.speed);
-            this._handles.add(h);
+            // World origin is screen center now (symmetric ortho). dx/dy are
+            // CSS px offsets; dy positive = downward on screen.
+            let px, py, pz;
+            if (this._view === "top") {
+                // top camera: screen-right = +X, screen-down = +Z
+                px = opts.dx || 0; py = 0; pz = opts.dy || 0;
+            } else {
+                px = opts.dx || 0; py = -(opts.dy || 0); pz = 0;
+            }
+            const handle = this._ctx.play(fx, px, py, pz);
+            if (!handle) return;
+            if (opts.speed) handle.setSpeed(opts.speed);
+            this._handles.add(handle);
             if (!this._raf) this._raf = requestAnimationFrame(() => this._tick());
         });
         return null;
@@ -112,6 +158,9 @@ const EfkPlayer = {
             if (!alive) this._handles.delete(h);
         }
         if (this._handles.size) {
+            // Official sample sets camera matrices every frame right before
+            // draw() — do the same; setting once at init proved unreliable.
+            this._applyCamera();
             this._ctx.update();
             this._ctx.draw();
             this._raf = requestAnimationFrame(() => this._tick());

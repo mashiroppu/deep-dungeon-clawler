@@ -1,16 +1,5 @@
 // Auto-generated list of converted Effekseer effects
 const EFK_MANIFEST = {
-  "andrewfm01": [
-    "AndrewFM01_blue_laser",
-    "AndrewFM01_boss_death",
-    "AndrewFM01_drill",
-    "AndrewFM01_electric_dust",
-    "AndrewFM01_fire",
-    "AndrewFM01_hit_eff",
-    "AndrewFM01_magic_circle",
-    "AndrewFM01_smallTexturesRibbon",
-    "AndrewFM01_smallTexturesSquareWave_orbital"
-  ],
   "basic": [
     "Basic_Homing_Laser01",
     "Basic_Laser01",
@@ -127,57 +116,6 @@ const EFK_MANIFEST = {
     "MxS_foot_smoke8",
     "MxS_meteo1",
     "MxS_salamander13"
-  ],
-  "nextsoft01": [
-    "NextSoft01_HealPotion1",
-    "NextSoft01_HealPotion2",
-    "NextSoft01_MagicCold",
-    "NextSoft01_MagicDark",
-    "NextSoft01_MagicFire1",
-    "NextSoft01_MagicFire2",
-    "NextSoft01_MagicHeal1",
-    "NextSoft01_MagicHeal2",
-    "NextSoft01_MagicLight",
-    "NextSoft01_MagicMeteo",
-    "NextSoft01_MagicShield",
-    "NextSoft01_MagicSword",
-    "NextSoft01_MagicThunder",
-    "NextSoft01_MagicTornade",
-    "NextSoft01_MagicWater",
-    "NextSoft01_PowerUp",
-    "NextSoft01_Spear1",
-    "NextSoft01_Spear2",
-    "NextSoft01_Sword1",
-    "NextSoft01_Sword2"
-  ],
-  "pierre01": [
-    "Pierre01_Background",
-    "Pierre01_Flame",
-    "Pierre01_Herald",
-    "Pierre01_HolySandstorm",
-    "Pierre01_LightningStrike",
-    "Pierre01_MonsterRoar",
-    "Pierre01_PhantasmMeteor",
-    "Pierre01_PhantasmMeteor_Single",
-    "Pierre01_SonicBoom"
-  ],
-  "pierre02": [
-    "Pierre02_Benediction",
-    "Pierre02_BloodLance",
-    "Pierre02_CosmicMist",
-    "Pierre02_FeatherBomb",
-    "Pierre02_FireBall",
-    "Pierre02_GateOfCalve",
-    "Pierre02_LossOfBlood",
-    "Pierre02_Sword_Ember",
-    "Pierre02_Sword_Lightning",
-    "Pierre02_Sword_Moonlight",
-    "Pierre02_Sword_Sacredlight",
-    "Pierre02_Sword_Storm"
-  ],
-  "suzuki01": [
-    "002_sword_effect/Suzuki01_sword",
-    "003_snowstorm_effect/snowstorm11"
   ],
   "tktk01": [
     "Tktk01_Arrow1",

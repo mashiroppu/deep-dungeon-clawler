@@ -102,6 +102,12 @@ const STRINGS = {
     "ei.doItemImport":      { en: "Import Item", ja: "アイテムをインポート" },
     "ei.itemOk":            { en: "Item imported!", ja: "アイテムをインポートした！" },
     "ei.itemFail":          { en: "Invalid item data.", ja: "アイテムデータが不正です。" },
+    "ei.returnTitle":       { en: "Return gift — give one of your items", ja: "返礼 — 自分の装備を1つ手放して送る" },
+    "ei.returnHint":        { en: "Copying gives the item away. Send the text to the other player.", ja: "コピーするとその装備は手放されます。テキストを相手に送ってください。" },
+    "ei.returnPh":          { en: "— pick an item —", ja: "— 装備を選択 —" },
+    "ei.returnBtn":         { en: "Copy return data", ja: "返礼データをコピー" },
+    "ei.returnDone":        { en: "Copied — the item is now theirs.", ja: "コピーしました。アイテムを手放しました。" },
+    "ei.noReturn":          { en: "No return gift", ja: "お返しなし" },
     "import.warn":          { en: "Are you sure you want to import this data? This will erase the current data and reset your dungeon progress.", ja: "本当にこのデータをインポートしますか？現在のデータは消去され、ダンジョンの進行がリセットされます。" },
 
     // ---- Level up ----
@@ -198,7 +204,9 @@ const STRINGS = {
     "eq.tagMax":            { en: "Max 3 tags per item", ja: "タグは1アイテム3個まで" },
     "eq.autoSold":          { en: "Auto-salvaged <span class=\"{r}\">{item}</span> for {g}G", ja: "<span class=\"{r}\">{item}</span>を自動分解して{g}G獲得" },
     "eq.share":             { en: "Share", ja: "共有" },
-    "eq.shareHint":         { en: "Copies this item's data — paste it into Export/Import on another save to receive a copy.", ja: "このアイテムのデータをコピーする。別のセーブのエクスポート/インポートに貼り付けると複製を受け取れる。" },
+    "eq.shareHint":         { en: "Copying gives this item away — send the text to someone, who imports it via Export/Import. This cannot be undone.", ja: "コピーするとこのアイテムは手放されます。テキストを相手に送り、向こうのエクスポート/インポートで受け取ってもらいます。元に戻せません。" },
+    "eq.shareBtn":          { en: "Copy & give", ja: "コピーして手放す" },
+    "eq.gift":              { en: "Gift — received from another player", ja: "ギフト — 他のプレイヤーから受け取った" },
     "inv.tagFilter":        { en: "Tag:", ja: "タグ:" },
     "inv.tagAll":           { en: "All", ja: "すべて" },
     "salvage.title":        { en: "Auto-salvage", ja: "自動分解" },

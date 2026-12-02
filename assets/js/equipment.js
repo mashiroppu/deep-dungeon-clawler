@@ -420,7 +420,7 @@ const showItemInfo = (item, icon, type, i) => {
     const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); };
     itemInfo.innerHTML = `
             <div class="content">
-                <h3 class="${item.rarity}">${icon}${itemName(item)}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
+                <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <ul>${item.stats.map(formatStatLine).join('')}</ul>
                 <div class="button-container">
@@ -633,7 +633,7 @@ const showItemInfo = (item, icon, type, i) => {
         renderTags();
     };
 
-    // Share: export this item's data as copyable JSON for trading with other players
+    // Share: hand this item over — copy its JSON and remove it from your gear
     let share = document.querySelector("#share-equip");
     share.onclick = function () {
         sfxOpen.play();
@@ -643,7 +643,7 @@ const showItemInfo = (item, icon, type, i) => {
                 <input type="text" id="share-output" readonly autocomplete="off">
                 <p class="legacy-hint">${t("eq.shareHint")}</p>
                 <div class="button-container">
-                    <button id="share-copy">${t("common.copy")}</button>
+                    <button id="share-copy">${t("eq.shareBtn")}</button>
                     <button id="share-back">${t("common.back")}</button>
                 </div>
             </div>`;
@@ -654,7 +654,16 @@ const showItemInfo = (item, icon, type, i) => {
         document.querySelector("#share-copy").onclick = function () {
             sfxConfirm.play();
             navigator.clipboard.writeText(output.value).catch(() => {});
-            this.innerHTML = t("common.copied");
+            // The item is given away: remove it from inventory or equipped slots
+            if (type === "Equip") player.inventory.equipment.splice(i, 1);
+            else if (type === "Unequip") player.equipped.splice(i, 1);
+            itemInfo.style.display = "none";
+            dimContainer.style.filter = "brightness(100%)";
+            playerLoadStats();
+            saveData();
+            showInventory();
+            showEquipment();
+            continueExploring();
         };
         document.querySelector("#share-back").onclick = function () {
             sfxDecline.play();
@@ -720,7 +729,7 @@ const showInventory = () => {
         let itemDiv = document.createElement('div');
         let icon = itemIcon(item);
         itemDiv.className = "items";
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${tagBadgesHtml(item)}</p>`;
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${tagBadgesHtml(item)}</p>`;
         itemDiv.addEventListener('click', function () {
             let type = "Equip";
             showItemInfo(item, icon, type, idx);
@@ -1066,6 +1075,7 @@ const normalizeImportedItem = (raw) => {
     if (item.lvl == null) item.lvl = 1;
     if (item.tier == null) item.tier = 1;
     if (item.value == null) item.value = 0;
+    item.gift = true;
     return item;
 };
 // Returns the imported item on success, null on invalid data

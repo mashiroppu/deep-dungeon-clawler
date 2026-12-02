@@ -2065,6 +2065,8 @@ button:not(.ability-btn):hover::after {
     background: rgba(201, 162, 39, 0.18); border: 1px solid rgba(201, 162, 39, 0.5);
     color: #e8d9a0; vertical-align: middle;
 }
+.gift-badge { margin-left: 0.3rem; font-size: 0.85rem; vertical-align: middle; cursor: help; }
+.ei-noreturn { display: flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0; font-size: 0.85rem; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0; min-height: 1.2rem; }
 .tag-add-row { display: flex; gap: 0.4rem; align-items: center; }
 .tag-add-row input { flex: 1; margin: 0; }

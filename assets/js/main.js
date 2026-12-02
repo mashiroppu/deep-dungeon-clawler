@@ -438,7 +438,9 @@ window.addEventListener("load", function () {
                 <h4>${t("ei.itemTitle")}</h4>
                 <input type="text" id="item-import-input" autocomplete="off">
                 <button id="item-import">${t("ei.doItemImport")}</button>
+                <label class="ei-noreturn"><input type="checkbox" id="ei-no-return">${t("ei.noReturn")}</label>
                 <p id="item-import-msg"></p>
+                <div id="ei-return"></div>
             </div>`;
             let eiTab = document.querySelector('#ei-tab');
             eiTab.style.width = "15rem";
@@ -460,6 +462,47 @@ window.addEventListener("load", function () {
             let itemImport = document.querySelector('#item-import');
             let itemImportInput = document.querySelector('#item-import-input');
             let itemImportMsg = document.querySelector('#item-import-msg');
+            let noReturnBox = document.querySelector('#ei-no-return');
+            noReturnBox.checked = localStorage.getItem("eiNoReturn") === "1";
+            noReturnBox.onchange = () => localStorage.setItem("eiNoReturn", noReturnBox.checked ? "1" : "0");
+            // Return gift: after importing, optionally give one of your own items back
+            const renderReturnGift = () => {
+                const box = document.querySelector('#ei-return');
+                if (!box) return;
+                const items = [];
+                player.inventory.equipment.forEach((s, idx) => {
+                    try { const o = JSON.parse(s); if (o && typeof o === "object") items.push({ src: "inv", idx, obj: o, raw: s }); } catch (e) {}
+                });
+                (player.equipped || []).forEach((o, idx) => {
+                    if (o && typeof o === "object") items.push({ src: "eq", idx, obj: o, raw: JSON.stringify(o) });
+                });
+                if (!items.length) { box.innerHTML = ""; return; }
+                box.innerHTML = `
+                    <h4>${t("ei.returnTitle")}</h4>
+                    <p class="legacy-hint">${t("ei.returnHint")}</p>
+                    <select id="ei-return-select">
+                        <option value="">${t("ei.returnPh")}</option>
+                        ${items.map((it, k) => `<option value="${k}">${it.obj.customName || `${it.obj.rarity} ${it.obj.category || ""}`} · Lv.${it.obj.lvl || 1}</option>`).join("")}
+                    </select>
+                    <button id="ei-return-btn">${t("ei.returnBtn")}</button>
+                    <p id="ei-return-msg"></p>`;
+                document.querySelector('#ei-return-btn').onclick = function () {
+                    const sel = document.querySelector('#ei-return-select');
+                    const k = sel.value === "" ? NaN : Number(sel.value);
+                    const it = items[k];
+                    const msg = document.querySelector('#ei-return-msg');
+                    if (!it) { sfxDeny.play(); return; }
+                    navigator.clipboard.writeText(it.raw).catch(() => {});
+                    if (it.src === "inv") player.inventory.equipment.splice(it.idx, 1);
+                    else player.equipped.splice(it.idx, 1);
+                    playerLoadStats();
+                    saveData();
+                    showInventory();
+                    sfxConfirm.play();
+                    msg.textContent = t("ei.returnDone");
+                    renderReturnGift();
+                };
+            };
             itemImport.onclick = function () {
                 const ok = importItemData(itemImportInput.value);
                 if (ok) {
@@ -467,6 +510,12 @@ window.addEventListener("load", function () {
                     itemImportMsg.textContent = t("ei.itemOk");
                     itemImportInput.value = "";
                     showInventory();
+                    if (noReturnBox.checked) {
+                        const box = document.querySelector('#ei-return');
+                        if (box) box.innerHTML = "";
+                    } else {
+                        renderReturnGift();
+                    }
                 } else {
                     sfxDeny.play();
                     itemImportMsg.textContent = t("ei.itemFail");

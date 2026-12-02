@@ -376,7 +376,7 @@ button:focus {
 
 /* Equipment Info */
 #equipmentInfo .content {
-    max-width: 33rem;
+    max-width: min(43rem, 94vw);
 }
 
 #equipmentInfo .content ul {

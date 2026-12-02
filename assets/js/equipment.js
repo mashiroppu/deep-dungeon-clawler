@@ -516,12 +516,13 @@ const showItemInfo = (item, icon, type, i) => {
     };
 
     // Rename the item + name decoration (customName overrides the default label)
-    let rename = document.querySelector("#rename-equip");
+    let rename = itemInfo.querySelector("#rename-equip");
     rename.onclick = function () {
         sfxOpen.play();
         let curColor = item.nameColor ?? -1;
         let curIcon = item.iconColor ?? -1;
-        const previewItem = () => ({ ...item, customName: document.querySelector("#rename-input").value.trim().replace(/[<>]/g, "").slice(0, 20) || null, nameColor: curColor >= 0 ? curColor : null, iconColor: curIcon >= 0 ? curIcon : null });
+        let curName = item.customName || "";
+        const previewItem = () => ({ ...item, customName: curName.trim().replace(/[<>]/g, "").slice(0, 20) || null, nameColor: curColor >= 0 ? curColor : null, iconColor: curIcon >= 0 ? curIcon : null });
         const swatchRow = (cur, gid) => `
                 <div class="nc-swatches" id="${gid}">
                     <button class="nc-swatch nc-none ${cur < 0 ? "on" : ""}" data-c="-1">A</button>
@@ -541,34 +542,34 @@ const showItemInfo = (item, icon, type, i) => {
                     <button id="rename-cancel">${t("common.cancel")}</button>
                 </div>
             </div>`;
-        let input = document.querySelector("#rename-input");
+        let input = itemInfo.querySelector("#rename-input");
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
         const refreshPreview = () => {
             const pv = previewItem();
-            document.querySelector("#rename-preview").innerHTML = itemName(pv);
-            document.querySelector("#rename-icon").innerHTML = itemIcon(pv);
+            itemInfo.querySelector("#rename-preview").innerHTML = itemName(pv);
+            itemInfo.querySelector("#rename-icon").innerHTML = itemIcon(pv);
         };
         const bindSwatches = (rowId, apply) => {
-            document.querySelectorAll(`#${rowId} .nc-swatch`).forEach(btn => {
+            itemInfo.querySelectorAll(`#${rowId} .nc-swatch`).forEach(btn => {
                 btn.onclick = () => {
                     apply(Number(btn.dataset.c));
-                    document.querySelectorAll(`#${rowId} .nc-swatch`).forEach(b => b.classList.toggle("on", b === btn));
+                    itemInfo.querySelectorAll(`#${rowId} .nc-swatch`).forEach(b => b.classList.toggle("on", b === btn));
                     refreshPreview();
                 };
             });
         };
         bindSwatches("nc-name", v => curColor = v);
         bindSwatches("nc-icon", v => curIcon = v);
-        input.oninput = refreshPreview;
+        input.oninput = () => { curName = input.value; refreshPreview(); };
         const back = () => showItemInfo(item, icon, type, i);
-        document.querySelector("#rename-cancel").onclick = function () {
+        itemInfo.querySelector("#rename-cancel").onclick = function () {
             sfxDecline.play();
             back();
         };
-        document.querySelector("#rename-confirm").onclick = function () {
+        itemInfo.querySelector("#rename-confirm").onclick = function () {
             // Strip markup chars — itemName is rendered via innerHTML elsewhere
-            const name = input.value.trim().slice(0, 20).replace(/[<>]/g, "");
+            const name = curName.trim().slice(0, 20).replace(/[<>]/g, "");
             if (name) item.customName = name; else delete item.customName;
             if (curColor >= 0) item.nameColor = curColor; else delete item.nameColor;
             if (curIcon >= 0) item.iconColor = curIcon; else delete item.iconColor;

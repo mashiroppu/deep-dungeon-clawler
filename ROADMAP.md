@@ -222,3 +222,18 @@ numbers only** — will also display **healing amounts**.
   to increase information density in combat
 - Display rules for zero healing and overheal (above max HP)
   will also be defined
+
+---
+
+### 19. Evasion & accuracy stats
+
+Add **evasion** and **accuracy** stats.
+
+- Evasion: chance to fully avoid enemy attacks (formalizes and
+  expands the existing `dodge` stat)
+- Accuracy: a new stat that negates or reduces the target's
+  evasion, creating "high accuracy pierces evasion" dynamics
+- Whether the player also gains an accuracy stat — letting player
+  attacks bypass enemy evasion — will be decided based on balance
+- Stat list, affixes, and item descriptions will be updated
+  accordingly

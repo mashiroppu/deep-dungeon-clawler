@@ -99,30 +99,85 @@ fun.
 
 ### 8. New monster sprites
 
-**17 new monster sprites** are added.
+New monster sprites are added.
 
-- Normal enemies: 12
-- Boss / Monarch-type: 5
+- Boss / Monarch-type: **12**
+- Normal enemies: **29**
 
 Each enemy has **unique stats**, greatly increasing the variety of
 encounters — not just visually, but mechanically.
 
 ---
 
-### 9. Set-bonus buff
+### 9. Set bonuses removed
 
-The currently underwhelming **set bonuses are strengthened overall**,
-making set collection clearly worthwhile and giving players a reason
-to hunt full sets.
+Along with the new equipment-slot system, the conventional
+**set-bonus system is removed**, replaced by per-slot equipment
+choices and class-appropriate weapons.
 
 ---
 
 ### 10. Enemy strengthening (balance adjustment)
 
 This update adds many player-side power spikes: growth, abilities,
-supporters, and set bonuses.
+supporters, and the equipment-slot system.
 Difficulty would likely become too easy, so **enemy stats and
 mechanics are strengthened in tandem**.
 
 The cycle of "get stronger, then face something even stronger" is
 preserved.
+
+---
+
+### 11. Multi-encounter (multiple simultaneous enemies)
+
+Battles will feature **multiple enemies at once**.
+
+- Up to **3 enemies** simultaneously
+- **Multiple enemies are the more likely outcome**, making group
+  fights the standard combat experience
+
+---
+
+### 12. Enemy abilities
+
+Enemies will also **use abilities**, mirroring the player ability
+system — each enemy gains attack, disruption, or buff tools that fit
+its traits.
+
+---
+
+### 13. Attack target selection
+
+In multi-enemy battles the player **chooses which enemy to attack**.
+Normal attacks and abilities can be directed at a selected target,
+adding the tactical decision of "which enemy to take down first".
+
+---
+
+### 14. Boss / Monarch part-destruction system
+
+Bosses and Monarchs gain a **part (weak-point) system**.
+
+- Bosses and Monarchs have multiple destructible **parts**
+- Destroying parts grants benefits such as **stronger rewards** or
+  **combat advantages**
+- Parts are also selectable **attack targets**, making the order of
+  destruction a tactical choice
+- Effects vary per enemy — bonus damage to the main body, status
+  effects, increased rewards, and more
+
+---
+
+### 15. Equipment slot system
+
+Equipment gains a **slot-based system**, replacing set bonuses as
+the core of gear meaning.
+
+- **One weapon** can be equipped. Each class has **proficient
+  weapons** — proper weapons grant bonuses, improper ones are weaker
+- Armor is one piece per slot: **helmet, chest, legs, hands,
+  accessory, shield**
+- The off-hand slot can also hold a **magic stone** (shares the slot
+  with the shield — equip one or the other)
+- Multiple pieces of the same slot cannot be equipped

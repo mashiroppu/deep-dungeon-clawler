@@ -72,6 +72,8 @@ from existing classes, widening build diversity.
 A new **supporter class** that assists the protagonist from the
 shadows.
 
+- **12 supporter characters** are added, each with different fixed
+  abilities, traits, and stat growth
 - Comes with **3 fixed abilities** that always help the player
 - **Level syncs with the protagonist.** No level-up choices, but stats
   grow according to the supporter's traits

@@ -141,12 +141,17 @@ const ABILITY_FX = {
     thorns_nova:       { sheet: "./assets/effects/thorns-nova.png", cols: 5, rows: 3, frames: 15, delay: 56, dx: 0, dy: 0 },
     aegis_oath:        { sheet: "./assets/effects/aegis-oath.png", cols: 5, rows: 2, frames: 10, delay: 80, dx: 0, dy: 0 },
     judgment_counter:  { sheet: "./assets/effects/impact-orange.png", cols: 5, rows: 2, frames: 10, delay: 54, dx: 0, dy: 0 },
+    divine_judgement:  { sheet: "./assets/effects/divine-judgement.png", cols: 14, rows: 1, frames: 14, delay: 50, dx: 0, dy: 0 },
+    dragon_roar:       { sheet: "./assets/effects/dragon-roar.png", cols: 8, rows: 9, frames: 64, delay: 18, filter: "brightness(2.2) saturate(1.6)", zoom: 1.45, dx: 0, dy: 0 },
+    sanctuary:         { sheet: "./assets/effects/sanctuary.png", cols: 8, rows: 12, frames: 96, delay: 17, filter: "brightness(2.2) saturate(1.6)", zoom: 1.33, dx: 0, dy: 0 },
 };
 const ABILITY_SFX = {
     holy_strike:       "./assets/sfx/holy_strike.mp3",
     thorns_nova:       "./assets/sfx/thorns_nova.mp3",
     aegis_oath:        "./assets/sfx/aegis_oath.mp3",
     judgment_counter:  "./assets/sfx/judgment_counter.mp3",
+    divine_judgement:  "./assets/sfx/divine_judgement.mp3",
+    sanctuary:         "./assets/sfx/sanctuary.mp3",
     generic:           "./assets/sfx/attack.wav",
 };
 
@@ -228,7 +233,7 @@ function playFx(id) {
     if (fxDef.sheet) {
         const sheet = document.createElement("div");
         sheet.className = "ability-fx-sheet";
-        const size = Math.min(fx.clientWidth, fx.clientHeight) || 176;
+        const size = (Math.min(fx.clientWidth, fx.clientHeight) || 176) * (fxDef.zoom || 1.2);
         sheet.style.width = sheet.style.height = size + "px";
         sheet.style.backgroundImage = `url("${fxDef.sheet}")`;
         if (fxDef.filter) sheet.style.filter = fxDef.filter;

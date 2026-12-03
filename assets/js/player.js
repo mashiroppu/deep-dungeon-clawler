@@ -129,7 +129,7 @@ const playerLoadStats = () => {
 
     // Header
     document.querySelector("#player-name").innerHTML = `<i class="fas fa-user"></i>${player.name} Lv.${player.lvl} <i class="fas fa-coins"></i>${nFormatter(player.gold)} <i class="fas fa-gem"></i>${nFormatter(player.crystals || 0)}`;
-    document.querySelector("#player-exp-info").innerHTML = `<i class="fas fa-star"></i>EXP ${nFormatter(player.exp.expCurr)}/${nFormatter(player.exp.expMax)}`;
+    document.querySelector("#player-exp-info").innerHTML = `${statIcon("exp")}EXP ${nFormatter(player.exp.expCurr)}/${nFormatter(player.exp.expMax)}`;
 
     // Player Stats
     playerHpElement.innerHTML = `${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)}`;
@@ -145,9 +145,9 @@ const playerLoadStats = () => {
     // Player Bonus Stats
     document.querySelector("#bonus-stats").innerHTML = `
     <h4>${t("bonus.title")}</h4>
-    <p><i class="fas fa-heart"></i>HP+${player.bonusStats.hp.toFixed(2).replace(rx, "$1")}%</p>
+    <p>${statIcon("hp")}HP+${player.bonusStats.hp.toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-sword"></i>ATK+${player.bonusStats.atk.toFixed(2).replace(rx, "$1")}%</p>
-    <p><i class="fas fa-bolt"></i>N.ATK+${(player.bonusStats.nAtk || 0).toFixed(2).replace(rx, "$1")}%</p>
+    <p>${statIcon("natk")}N.ATK+${(player.bonusStats.nAtk || 0).toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-round-shield"></i>DEF+${player.bonusStats.def.toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-plain-dagger"></i>ATK.SPD+${player.bonusStats.atkSpd.toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-dripping-blade"></i>VAMP+${player.bonusStats.vamp.toFixed(2).replace(rx, "$1")}%</p>

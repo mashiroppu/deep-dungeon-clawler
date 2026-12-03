@@ -43,6 +43,8 @@ let sfxHolyStrike;
 let sfxThornsNova;
 let sfxAegisOath;
 let sfxJudgmentCounter;
+let sfxDivineJudgement;
+let sfxSanctuary;
 
 const setVolume = () => {
     // Recreating Howls on volume-apply / title re-entry: unload the previous
@@ -52,7 +54,7 @@ const setVolume = () => {
         sfxEncounter, sfxCombatEnd, sfxAttack, sfxLvlUp, sfxConfirm, sfxDecline,
         sfxDeny, sfxEquip, sfxUnequip, sfxOpen, sfxPause, sfxUnpause, sfxSell,
         sfxItem, sfxBuff, sfxAbility, sfxHolyStrike, sfxThornsNova, sfxAegisOath,
-        sfxJudgmentCounter]) {
+        sfxJudgmentCounter, sfxDivineJudgement, sfxSanctuary]) {
         try { if (h) h.unload(); } catch (e) {}
     }
     // ===== BGM =====
@@ -203,6 +205,18 @@ const setVolume = () => {
     sfxJudgmentCounter = new Howl({
         html5: true,
         src: ['./assets/sfx/judgment_counter.mp3'],
+        volume: volume.sfx * volume.master
+    });
+
+    sfxDivineJudgement = new Howl({
+        html5: true,
+        src: ['./assets/sfx/divine_judgement.mp3'],
+        volume: volume.sfx * volume.master
+    });
+
+    sfxSanctuary = new Howl({
+        html5: true,
+        src: ['./assets/sfx/sanctuary.mp3'],
         volume: volume.sfx * volume.master
     });
 }

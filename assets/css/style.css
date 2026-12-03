@@ -215,10 +215,46 @@ main {
 }
 
 #playerEquipment {
-    display: flex;
-    gap: 0.5rem;
-    flex-flow: row wrap;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.15rem;
     margin-left: 0.5rem;
+}
+
+/* Uniform icon box: SVG (.eq-ic) and font glyphs (i.ra/i.fas) share the
+   same 1.2em square so Amulet/Stone/etc. don't render a different frame. */
+#playerEquipment .eq-ic,
+#playerEquipment i,
+.inventorySlots .eq-ic,
+.inventorySlots i {
+    width: 1.2em;
+    height: 1.2em;
+    display: inline-block;
+    text-align: center;
+    line-height: 1.2em;
+    vertical-align: middle;
+}
+
+#playerEquipment button {
+    width: 100%;
+    position: relative;
+}
+
+/* Lock badge floats over the corner so it never stretches the button height */
+#playerEquipment .eq-lock {
+    position: absolute;
+    top: 1px;
+    right: 3px;
+    font-size: 0.65em;
+    line-height: 1;
+}
+
+/* Breathing room between font-glyph icons and the item name in list rows
+   (.eq-ic SVGs get their margin from the base rule so it applies everywhere,
+   including obtain logs and toasts) */
+.inventorySlots i.ra,
+.inventorySlots i.fas {
+    margin-right: 0.35em;
 }
 
 #playerEquipment i {
@@ -374,9 +410,22 @@ button:focus {
     gap: 0.5rem;
 }
 
+.modal-container .content .button-container button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* Lock/Unlock label keeps a constant width so toggling doesn't resize
+   the button or shift the rest of the button row. */
+.lock-label {
+    display: inline-block;
+    min-width: 3.6em;
+    text-align: center;
+}
+
 /* Equipment Info */
 #equipmentInfo .content {
-    max-width: min(43rem, 94vw);
+    max-width: min(48rem, 94vw);
 }
 
 #equipmentInfo .content ul {
@@ -391,8 +440,8 @@ button:focus {
 #inventory .content {
     padding: 0;
     gap: 0;
-    height: 35rem;
-    width: 22rem;
+    height: 38.5rem;
+    width: 24.2rem;
 }
 
 #inventory .content .inventorySlots {
@@ -1085,6 +1134,7 @@ header button i {
 .loadout-item.on { border-color: #c9a227; background: rgba(201, 162, 39, 0.08); }
 .loadout-item input { accent-color: #c9a227; }
 .loadout-item .ra { font-size: 1.1rem; color: #e8d5a3; width: 1.2em; text-align: center; }
+.eq-ic { width: 1.1em; height: 1.1em; display: inline-block; vertical-align: -0.2em; margin-right: 0.35em; }
 .loadout-name { font-weight: bold; min-width: 110px; }
 .loadout-desc { flex: 1; color: #b0a58c; font-size: 0.75rem; }
 .loadout-cd {
@@ -2060,18 +2110,41 @@ button:not(.ability-btn):hover::after {
 
 /* ===== Item tags, name decoration, salvage, battle speed ===== */
 .tag-badge {
-    display: inline-block; margin-left: 0.3rem; padding: 0 0.35rem;
+    display: inline-block; margin-left: 0.15rem; padding: 0 0.35rem;
     font-size: 0.62rem; line-height: 1.5; border-radius: 0.5rem;
     background: rgba(201, 162, 39, 0.18); border: 1px solid rgba(201, 162, 39, 0.5);
     color: #e8d9a0; vertical-align: middle;
 }
 .gift-badge { margin-left: 0.3rem; font-size: 0.85rem; vertical-align: middle; cursor: help; }
 .lock-badge { margin-left: 0.3rem; font-size: 0.8rem; vertical-align: middle; cursor: help; }
+.lock-badge.lock-off { visibility: hidden; }
 #sell-equip[disabled] { opacity: 0.45; cursor: not-allowed; }
 .slot-line { font-size: 0.8rem; opacity: 0.75; margin: 0.1rem 0; }
 .slot-line .proficient { color: #6bff8f; font-weight: bold; }
 .slot-line .improper { color: #ff8f8f; }
-.equip-deny-hint { color: #ff9a9a; text-align: center; animation: denyBlink 0.4s ease-in-out 3; }
+.equip-deny-toast {
+    position: fixed;
+    top: calc(18% + 2rem);
+    left: 50%;
+    transform: translate(-50%, -8px);
+    z-index: 100001;
+    padding: 0.6em 1.4em;
+    background: rgba(30, 8, 8, 0.92);
+    border: 1px solid #a33;
+    border-radius: 0.4rem;
+    color: #ffb0b0;
+    font-weight: bold;
+    font-size: 1.05rem;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    box-shadow: 0 0 18px rgba(200, 40, 40, 0.45);
+}
+.equip-deny-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
 @keyframes denyBlink { 50% { opacity: 0.3; } }
 .ei-noreturn { display: flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0; font-size: 0.85rem; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0; min-height: 1.2rem; }

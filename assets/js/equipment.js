@@ -104,7 +104,7 @@ const formatStatLine = (stat) => {
         const val = stat[key];
         const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
         const txt = PCT_STATS.has(key) ? val.toFixed(2).replace(rx, "$1") + "%" : String(val);
-        return `${label}+${txt}`;
+        return `${key === "normAtkPct" ? statIcon("natk") : ""}${label}+${txt}`;
     });
     return `<li>${parts.join(" ")}</li>`;
 };
@@ -404,49 +404,56 @@ const createEquipment = () => {
     return itemShow;
 }
 
+// Inline SVG icon (single-path silhouette). fill=currentColor keeps rarity
+// and iconColor tinting working like the font icons did.
+const eqSvgIcon = (key) => {
+    const d = EQ_ICON_SVG[key];
+    return d ? `<svg class="eq-ic" viewBox="0 0 512 512" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>` : "";
+};
+
 const equipmentIcon = (equipment) => {
     if (equipment == "Sword") {
-        return '<i class="ra ra-relic-blade"></i>';
+        return eqSvgIcon("sword");
     } else if (equipment == "Axe") {
-        return '<i class="ra ra-axe"></i>';
+        return eqSvgIcon("axe");
     } else if (equipment == "Hammer") {
-        return '<i class="ra ra-flat-hammer"></i>';
+        return eqSvgIcon("hammer");
     } else if (equipment == "Dagger") {
-        return '<i class="ra ra-bowie-knife"></i>';
+        return eqSvgIcon("dagger");
     } else if (equipment == "Flail") {
-        return '<i class="ra ra-chain"></i>';
+        return eqSvgIcon("flail");
     } else if (equipment == "Scythe") {
         return '<i class="ra ra-scythe"></i>';
     } else if (equipment == "Staff") {
-        return '<i class="ra ra-crystal-wand"></i>';
+        return eqSvgIcon("staff");
     } else if (equipment == "Spear") {
         return '<i class="ra ra-spear-head"></i>';
     } else if (equipment == "Mace") {
-        return '<i class="ra ra-spiked-mace"></i>';
-    } else if (equipment == "Plate") {
-        return '<i class="ra ra-vest"></i>';
-    } else if (equipment == "Chain") {
-        return '<i class="ra ra-vest"></i>';
-    } else if (equipment == "Leather") {
-        return '<i class="ra ra-vest"></i>';
+        return eqSvgIcon("mace");
+    } else if (equipment == "Plate" || equipment == "Chain" || equipment == "Leather") {
+        return eqSvgIcon("plate");
     } else if (equipment == "Tower") {
-        return '<i class="ra ra-shield"></i>';
+        return eqSvgIcon("tower");
     } else if (equipment == "Kite") {
-        return '<i class="ra ra-heavy-shield"></i>';
+        return eqSvgIcon("kite");
     } else if (equipment == "Buckler") {
-        return '<i class="ra ra-round-shield"></i>';
+        return eqSvgIcon("buckler");
     } else if (equipment == "Great Helm") {
-        return '<i class="ra ra-knight-helmet"></i>';
+        return eqSvgIcon("vhelm");
     } else if (equipment == "Horned Helm") {
-        return '<i class="ra ra-helmet"></i>';
+        return eqSvgIcon("hhelm");
     } else if (equipment == "Greaves" || equipment == "Boots" || equipment == "Sabatons") {
-        return '<i class="fas fa-shoe-prints"></i>';
+        return eqSvgIcon("legs");
     } else if (equipment == "Gauntlets" || equipment == "Gloves" || equipment == "Claws") {
-        return '<i class="fas fa-mitten"></i>';
-    } else if (equipment == "Amulet" || equipment == "Ring" || equipment == "Talisman") {
-        return '<i class="fas fa-gem"></i>';
+        return eqSvgIcon("fist");
+    } else if (equipment == "Ring") {
+        return eqSvgIcon("ring");
+    } else if (equipment == "Talisman") {
+        return eqSvgIcon("talisman");
+    } else if (equipment == "Amulet") {
+        return eqSvgIcon("amulet");
     } else if (equipment == "Mana Stone" || equipment == "Void Stone" || equipment == "Ember Stone") {
-        return '<i class="ra ra-crystals"></i>';
+        return eqSvgIcon("stones");
     }
 }
 
@@ -456,16 +463,19 @@ const itemIcon = (item) => {
     return item.iconColor != null ? `<span class="itm-nc${item.iconColor}">${ic}</span>` : ic;
 };
 
-// Temporary in-panel message for failed equip attempts (slot already taken)
+// Topmost toast for failed equip attempts (slot already taken) — rendered as
+// a fixed overlay above every modal so it can't be missed inside the panel.
 const showEquipDeny = (msg) => {
     sfxDeny.play();
-    const content = document.querySelector("#equipmentInfo .content");
-    if (!content) return;
-    const hint = document.createElement("p");
-    hint.className = "legacy-hint equip-deny-hint";
-    hint.textContent = msg;
-    content.appendChild(hint);
-    setTimeout(() => hint.remove(), 1600);
+    const toast = document.createElement("div");
+    toast.className = "equip-deny-toast";
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.classList.add("show"), 10);
+    setTimeout(() => {
+        toast.classList.remove("show");
+        setTimeout(() => toast.remove(), 300);
+    }, 1700);
 };
 
 // Show full detail of the item
@@ -482,7 +492,7 @@ const showItemInfo = (item, icon, type, i) => {
     itemInfo.style.display = "flex";
     dimContainer.style.filter = "brightness(50%)";
     // Inventory slots hold JSON strings; equipped slots hold live objects
-    const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); };
+    const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); showInventory(); showEquipment(); };
     itemInfo.innerHTML = `
             <div class="content">
                 <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
@@ -495,7 +505,7 @@ const showItemInfo = (item, icon, type, i) => {
                     <button id="rename-equip"><i class="fas fa-pen"></i>${t("eq.rename")}</button>
                     <button id="tag-equip"><i class="fas fa-tag"></i>${t("eq.tag")}</button>
                     <button id="share-equip"><i class="fas fa-share-nodes"></i>${t("eq.share")}</button>
-                    <button id="lock-equip"><i class="fas fa-${item.locked ? "lock-open" : "lock"}"></i>${item.locked ? t("eq.unlock") : t("eq.lock")}</button>
+                    <button id="lock-equip"><i class="fas fa-${item.locked ? "lock-open" : "lock"}"></i><span class="lock-label">${item.locked ? t("eq.unlock") : t("eq.lock")}</span></button>
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
             </div>`;
@@ -588,7 +598,7 @@ const showItemInfo = (item, icon, type, i) => {
         let curColor = item.nameColor ?? -1;
         let curIcon = item.iconColor ?? -1;
         let curName = item.customName || "";
-        const previewItem = () => ({ ...item, customName: curName.trim().replace(/[<>]/g, "").slice(0, 20) || null, nameColor: curColor >= 0 ? curColor : null, iconColor: curIcon >= 0 ? curIcon : null });
+        const previewItem = () => ({ ...item, customName: curName.trim().replace(/[<>]/g, "").slice(0, 18) || null, nameColor: curColor >= 0 ? curColor : null, iconColor: curIcon >= 0 ? curIcon : null });
         const swatchRow = (cur, gid) => `
                 <div class="nc-swatches" id="${gid}">
                     <button class="nc-swatch nc-none ${cur < 0 ? "on" : ""}" data-c="-1">A</button>
@@ -597,7 +607,7 @@ const showItemInfo = (item, icon, type, i) => {
         itemInfo.innerHTML = `
             <div class="content">
                 <h3 class="${item.rarity}"><span id="rename-icon">${itemIcon(previewItem())}</span><span id="rename-preview">${itemName(previewItem())}</span></h3>
-                <input type="text" id="rename-input" value="${(item.customName || "").replace(/"/g, "&quot;")}" maxlength="20" autocomplete="off">
+                <input type="text" id="rename-input" value="${(item.customName || "").replace(/"/g, "&quot;")}" maxlength="18" autocomplete="off">
                 <p class="legacy-hint">${t("eq.renamePh")}</p>
                 <p class="legacy-hint">${t("eq.nameStyle")}</p>
                 ${swatchRow(curColor, "nc-name")}
@@ -635,7 +645,7 @@ const showItemInfo = (item, icon, type, i) => {
         };
         itemInfo.querySelector("#rename-confirm").onclick = function () {
             // Strip markup chars — itemName is rendered via innerHTML elsewhere
-            const name = curName.trim().slice(0, 20).replace(/[<>]/g, "");
+            const name = curName.trim().slice(0, 18).replace(/[<>]/g, "");
             if (name) item.customName = name; else delete item.customName;
             if (curColor >= 0) item.nameColor = curColor; else delete item.nameColor;
             if (curIcon >= 0) item.iconColor = curIcon; else delete item.iconColor;
@@ -669,7 +679,7 @@ const showItemInfo = (item, icon, type, i) => {
                     ${curTags.map((tg, ti) => `<span class="tag-badge">${tg}<b class="tag-x" data-untag="${ti}">×</b></span>`).join("")}
                 </div>
                 <div class="tag-add-row">
-                    <input type="text" id="tag-input" list="tag-suggest" maxlength="12" placeholder="${t("eq.tagPh")}" autocomplete="off">
+                    <input type="text" id="tag-input" list="tag-suggest" maxlength="9" placeholder="${t("eq.tagPh")}" autocomplete="off">
                     <datalist id="tag-suggest">${[...allTags].sort().map(tg => `<option value="${tg}">`).join("")}</datalist>
                     <button id="tag-add">+</button>
                 </div>
@@ -687,7 +697,7 @@ const showItemInfo = (item, icon, type, i) => {
                 };
             });
             const addTag = () => {
-                const v = document.querySelector("#tag-input").value.trim().slice(0, 12).replace(/[<>]/g, "");
+                const v = document.querySelector("#tag-input").value.trim().slice(0, 9).replace(/[<>]/g, "");
                 if (!v || curTags.length >= 3 || curTags.some(tg => tg.toLowerCase() === v.toLowerCase())) { sfxDeny.play(); return; }
                 curTags.push(v);
                 item.tags = curTags;
@@ -840,7 +850,7 @@ const showEquipment = () => {
         let equipDiv = document.createElement('div');
         let icon = itemIcon(item);
         equipDiv.className = "items";
-        equipDiv.innerHTML = `<button class="${item.rarity}" ${item.locked ? `title="${t("eq.locked")}"` : ""}>${icon}${item.locked ? "🔒" : ""}</button>`;
+        equipDiv.innerHTML = `<button class="${item.rarity}" ${item.locked ? `title="${t("eq.locked")}"` : ""}>${icon}${item.locked ? `<span class="eq-lock">🔒</span>` : ""}</button>`;
         equipDiv.addEventListener('click', function () {
             let type = "Unequip";
             showItemInfo(item, icon, type, i);
@@ -1137,7 +1147,7 @@ const normalizeImportedItem = (raw) => {
         });
     }
     if (Array.isArray(raw.tags)) {
-        const tags = raw.tags.filter(tg => typeof tg === "string").map(tg => tg.slice(0, 12).replace(/[<>]/g, "")).filter(Boolean).slice(0, 3);
+        const tags = raw.tags.filter(tg => typeof tg === "string").map(tg => tg.slice(0, 9).replace(/[<>]/g, "")).filter(Boolean).slice(0, 3);
         if (tags.length) item.tags = tags;
     }
     if (Array.isArray(raw.goldStats)) {

@@ -456,7 +456,7 @@ const tParams = (key, params) => {
 // ---- Item display localization (rarity + category names) ----
 const RARITY_JA = { Common: "コモン", Uncommon: "アンコモン", Rare: "レア", Epic: "エピック", Legendary: "レジェンダリー", Heirloom: "ヒアローム", All: "すべて" };
 const CAT_JA = {
-    Sword: "ソード", Axe: "アクス", Hammer: "ハンマー", Dagger: "ダガー", Flail: "メイス", Scythe: "サイズ",
+    Sword: "ソード", Axe: "アクス", Hammer: "ハンマー", Dagger: "ダガー", Flail: "フレイル", Scythe: "サイズ",
     Staff: "スタッフ", Spear: "スピア", Mace: "メイス",
     Plate: "プレート", Chain: "チェイン", Leather: "レザー", Tower: "タワー", Kite: "カイト", Buckler: "バックラー",
     "Great Helm": "グレートヘルム", "Horned Helm": "ホーンヘルム",

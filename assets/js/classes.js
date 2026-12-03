@@ -46,7 +46,7 @@ const ABILITIES = {
     dragon_thrust: { cls: "lancer",  lvl: 1,  cd: 3.8, rec: 0.75, uses: 4, name: "Dragon's Thrust",  descT: "{0}% ATK dmg, +{1}% ATK.SPD for 5s.", vals: [220, 40], icon: "ra-dragon", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "atkSpdMult", pct: 1, sec: 5 }], logT: "cb.ab.surges", logWho: "p" },
     afterimage:    { cls: "lancer",  lvl: 8,  cd: 5.5, rec: 1, uses: 3, name: "Afterimage",       descT: "{0}% ATK dmg. For 8s, attacks have {1}% chance to strike again at {2}% (can chain).", vals: [100, 30, 50], icon: "ra-ghost", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "afterimage", pow: true, sec: 8 }], logT: "cb.ab.afterimageSplit", logWho: "p" },
     sky_piercer:   { cls: "lancer",  lvl: 5,  cd: 6.5, rec: 1.25, uses: 2, name: "Sky Piercer",     descT: "{0}% ATK dmg, pierces 60% DEF, stuns 1s.", vals: [280], icon: "ra-supersonic-arrow", fx: [{ t: "dmg", v: 0, defScale: 0.4 }, { t: "edebuff", type: "atkSpdMult", m: 0.1, sec: 1 }], logT: "cb.ab.impaled", logWho: "e" },
-    dragon_roar:   { cls: "lancer",  lvl: 15, cd: 5, rec: 1, uses: 3, name: "Dragon Roar",     descT: "{0}% ATK dmg, enemy ATK -{1}% for 5s.", vals: [180, 40], icon: "ra-dragon-breath", fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkMult", red: 1, sec: 5 }], logT: "cb.ab.dragonRoar", logWho: "e" },
+    dragon_roar:   { cls: "lancer",  lvl: 15, cd: 5, rec: 1, uses: 3, name: "Dragon Roar",     descT: "{0}% ATK dmg, enemy ATK -{1}% for 5s.", vals: [180, 40], icon: "ra-dragon-breath", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkMult", red: 1, sec: 5 }], logT: "cb.ab.dragonRoar", logWho: "e" },
     dragon_fall:   { cls: "lancer",  lvl: 25, cd: 8, rec: 1.25, uses: 2, name: "Dragon's Fall",   descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [450], icon: "ra-two-dragons", fx: [{ t: "dmg", v: 0, defScale: 0.5 }] },
     // ===== Paladin: holy counterattacker — strike+heal, reflect, armor break, shield, conditional nuke, ultimate =====
     holy_strike:   { cls: "paladin", lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, name: "Holy Strike",     descT: "{0}% ATK dmg, recover {1}% max HP.", vals: [240, 8], icon: "img:assets/icon/abilities/holy-strike.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "heal", v: 1 }] },
@@ -54,7 +54,7 @@ const ABILITIES = {
     thorns_nova:   { cls: "paladin", lvl: 10, cd: 5.5, rec: 1, uses: 3, name: "Thorns Nova",     descT: "{0}% ATK dmg. For 10s, reflected damage also bursts for +{1}%.", vals: [150, 50], icon: "img:assets/icon/abilities/thorns-nova.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "thornsNova", pow: true, sec: 10 }], logT: "cb.ab.thornsNova", logWho: "p" },
     aegis_oath:    { cls: "paladin", lvl: 12, cd: 6, rec: 1, uses: 2, name: "Aegis Oath",      descT: "Shield {0}% max HP, reflect {1}% for 10s.", vals: [30, 50], icon: "img:assets/icon/abilities/aegis-oath.png?v=2", fxPlay: true, fx: [{ t: "shield", v: 0 }, { t: "pbuff", type: "reflectPct", add: 1, sec: 10 }], logT: "cb.ab.aegisOath", logWho: "p" },
     divine_judgement:{ cls: "paladin",lvl: 20, cd: 7.5, rec: 1.25, uses: 2, name: "Divine Judgement",descT: "{0}% ATK dmg — {1}% while shielded.", vals: [300, 500], icon: "img:assets/icon/abilities/divine-judgement.png?v=2", mech: "shielded", fxPlay: true },
-    sanctuary:     { cls: "paladin", lvl: 25, cd: 8, rec: 1.25, uses: 2, name: "Sanctuary",       descT: "Heal {0}% max HP, shield {1}%, reflect {2}% for 12s.", vals: [30, 20, 40], icon: "img:assets/icon/abilities/sanctuary.png?v=2", fx: [{ t: "heal", v: 0 }, { t: "shield", v: 1 }, { t: "pbuff", type: "reflectPct", add: 2, sec: 12 }], logT: "cb.ab.sanctuary", logWho: "p" },
+    sanctuary:     { cls: "paladin", lvl: 25, cd: 8, rec: 1.25, uses: 2, name: "Sanctuary",       descT: "Heal {0}% max HP, shield {1}%, reflect {2}% for 12s.", vals: [30, 20, 40], icon: "img:assets/icon/abilities/sanctuary.png?v=2", fxPlay: true, fx: [{ t: "heal", v: 0 }, { t: "shield", v: 1 }, { t: "pbuff", type: "reflectPct", add: 2, sec: 12 }], logT: "cb.ab.sanctuary", logWho: "p" },
 };
 
 const playerClassKey = () => (player && CLASSES[player.cls]) ? player.cls : "warrior";
@@ -509,7 +509,9 @@ const ABILITY_FX = {
     thorns_nova:       { sheet: "./assets/effects/thorns-nova.png?v=2", cols: 5, rows: 3, frames: 15, delay: 56, dx: 0, dy: 0 },
     aegis_oath:        { sheet: "./assets/effects/aegis-oath.png?v=2", cols: 5, rows: 2, frames: 10, delay: 80, dx: 0, dy: 0 },
     judgment_counter:  { sheet: "./assets/effects/impact-orange.png", cols: 5, rows: 2, frames: 10, delay: 54, dx: 0, dy: 0 },
-    divine_judgement:  { sheet: "./assets/effects/divine-judgement.png", cols: 14, rows: 1, frames: 14, delay: 60, dx: 0, dy: 0 },
+    divine_judgement:  { sheet: "./assets/effects/divine-judgement.png", cols: 14, rows: 1, frames: 14, delay: 50, dx: 0, dy: 0 },
+    dragon_roar:       { sheet: "./assets/effects/dragon-roar.png", cols: 8, rows: 9, frames: 64, delay: 18, filter: "brightness(2.2) saturate(1.6)", zoom: 1.45, dx: 0, dy: 0 },
+    sanctuary:         { sheet: "./assets/effects/sanctuary.png", cols: 8, rows: 12, frames: 96, delay: 17, filter: "brightness(2.2) saturate(1.6)", zoom: 1.33, dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
 const ABILITY_SFX = {
@@ -517,6 +519,8 @@ const ABILITY_SFX = {
     thorns_nova:       () => (typeof sfxThornsNova !== "undefined" && sfxThornsNova) || sfxAbility,
     aegis_oath:        () => (typeof sfxAegisOath !== "undefined" && sfxAegisOath) || sfxAbility,
     judgment_counter:  () => (typeof sfxJudgmentCounter !== "undefined" && sfxJudgmentCounter) || sfxAbility,
+    divine_judgement:  () => (typeof sfxDivineJudgement !== "undefined" && sfxDivineJudgement) || sfxAbility,
+    sanctuary:         () => (typeof sfxSanctuary !== "undefined" && sfxSanctuary) || sfxAbility,
 };
 const playAbilityFx = (id) => {
     const fxDef = ABILITY_FX[id];
@@ -533,7 +537,7 @@ const playAbilityFx = (id) => {
         // Sprite-sheet animation: step background-position through the grid
         const sheet = document.createElement("div");
         sheet.className = "ability-fx-sheet";
-        const size = Math.min(fx.clientWidth, fx.clientHeight) || 176;
+        const size = (Math.min(fx.clientWidth, fx.clientHeight) || 176) * (fxDef.zoom || 1.2);
         sheet.style.width = sheet.style.height = size + "px";
         sheet.style.backgroundImage = `url("${fxDef.sheet}")`;
         if (fxDef.filter) sheet.style.filter = fxDef.filter;

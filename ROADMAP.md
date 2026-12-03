@@ -181,3 +181,44 @@ the core of gear meaning.
 - The off-hand slot can also hold a **magic stone** (shares the slot
   with the shield — equip one or the other)
 - Multiple pieces of the same slot cannot be equipped
+
+---
+
+### 16. Enemy action prediction & telegraphs
+
+Enemies will **preview their next action** in advance.
+
+- Upcoming attacks and abilities are shown via icons or text
+- Lets the player decide when to dodge, defend, or switch targets,
+  creating a mind-game in multi-enemy fights
+- Telegraphs are probabilistic rather than guaranteed, preserving
+  tension around attacks that "might" come
+
+---
+
+### 17. HP display follows target switching
+
+HP displays will **follow the current attack target** when
+selection changes.
+
+- When the player switches attack targets, the enemy HP bar switches
+  to the selected enemy
+- After the Supporter class is introduced, when enemies switch
+  targets between the hero and the Supporter, the targeted unit's
+  HP remains visible
+- Works together with multi-encounter and part destruction as a
+  UI aid for tracking the battle state
+
+---
+
+### 18. Healing number display
+
+The floating combat text — which previously showed **damage
+numbers only** — will also display **healing amounts**.
+
+- Healing effects (abilities, passives, Supporter heals, etc.)
+  show a green `+N` popup
+- Damage (red), healing (green), and other effects are color-coded
+  to increase information density in combat
+- Display rules for zero healing and overheal (above max HP)
+  will also be defined

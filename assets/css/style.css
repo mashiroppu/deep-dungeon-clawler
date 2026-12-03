@@ -2068,6 +2068,11 @@ button:not(.ability-btn):hover::after {
 .gift-badge { margin-left: 0.3rem; font-size: 0.85rem; vertical-align: middle; cursor: help; }
 .lock-badge { margin-left: 0.3rem; font-size: 0.8rem; vertical-align: middle; cursor: help; }
 #sell-equip[disabled] { opacity: 0.45; cursor: not-allowed; }
+.slot-line { font-size: 0.8rem; opacity: 0.75; margin: 0.1rem 0; }
+.slot-line .proficient { color: #6bff8f; font-weight: bold; }
+.slot-line .improper { color: #ff8f8f; }
+.equip-deny-hint { color: #ff9a9a; text-align: center; animation: denyBlink 0.4s ease-in-out 3; }
+@keyframes denyBlink { 50% { opacity: 0.3; } }
 .ei-noreturn { display: flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0; font-size: 0.85rem; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0; min-height: 1.2rem; }
 .tag-add-row { display: flex; gap: 0.4rem; align-items: center; }

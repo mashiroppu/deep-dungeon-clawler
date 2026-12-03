@@ -135,8 +135,7 @@ const STRINGS = {
 
     // ---- Tips modal ----
     "tips.title":           { en: "Tips & Knowledge", ja: "攻略Tips" },
-    "tips.activeSets":      { en: "Active Set Effects", ja: "発動中のセット効果" },
-    "tips.noSets":          { en: "No set bonuses active.", ja: "発動中のセットボーナスはありません。" },
+    "tips.slots":           { en: "Equipment Slots", ja: "装備スロット" },
     "tipcat.Basics":        { en: "Basics", ja: "基礎" },
     "tipcat.Equipment":     { en: "Equipment", ja: "装備" },
     "tipcat.Combat":        { en: "Combat", ja: "戦闘" },
@@ -229,6 +228,10 @@ const STRINGS = {
     "eq.lock":              { en: "Lock", ja: "ロック" },
     "eq.unlock":            { en: "Unlock", ja: "解除" },
     "eq.locked":            { en: "Locked — cannot be sold or auto-salvaged", ja: "ロック中 — 売却・自動分解できません" },
+    "eq.slot":              { en: "Slot", ja: "部位" },
+    "eq.slotTaken":         { en: "That slot is already equipped", ja: "その部位は既に装備しています" },
+    "eq.proficient":        { en: "Proficient", ja: "適正" },
+    "eq.improper":          { en: "Improper", ja: "不向き" },
     "inv.tagFilter":        { en: "Tag:", ja: "タグ:" },
     "inv.tagAll":           { en: "All", ja: "すべて" },
     "salvage.title":        { en: "Auto-salvage", ja: "自動分解" },
@@ -454,9 +457,29 @@ const tParams = (key, params) => {
 const RARITY_JA = { Common: "コモン", Uncommon: "アンコモン", Rare: "レア", Epic: "エピック", Legendary: "レジェンダリー", Heirloom: "ヒアローム", All: "すべて" };
 const CAT_JA = {
     Sword: "ソード", Axe: "アクス", Hammer: "ハンマー", Dagger: "ダガー", Flail: "メイス", Scythe: "サイズ",
+    Staff: "スタッフ", Spear: "スピア", Mace: "メイス",
     Plate: "プレート", Chain: "チェイン", Leather: "レザー", Tower: "タワー", Kite: "カイト", Buckler: "バックラー",
     "Great Helm": "グレートヘルム", "Horned Helm": "ホーンヘルム",
+    Greaves: "グリーブス", Boots: "ブーツ", Sabatons: "サバトン",
+    Gauntlets: "ガントレット", Gloves: "グローブ", Claws: "クロウ",
+    Amulet: "アミュレット", Ring: "リング", Talisman: "タリスマン",
+    "Mana Stone": "マナストーン", "Void Stone": "ヴォイドストーン", "Ember Stone": "エンバーストーン",
     Weapon: "武器", Armor: "防具", Shield: "盾", Helmet: "兜",
+};
+// Equipment slot labels shown in the item detail panel
+const SLOT_LABEL = {
+    Weapon:     { en: "Weapon",     ja: "武器" },
+    Armor:      { en: "Chest",      ja: "胸当て" },
+    Shield:     { en: "Shield",     ja: "盾" },
+    Helmet:     { en: "Helmet",     ja: "兜" },
+    Legs:       { en: "Legs",       ja: "脚" },
+    Hands:      { en: "Hands",      ja: "手袋" },
+    Charm:      { en: "Accessory",  ja: "装飾品" },
+    MagicStone: { en: "Magic Stone", ja: "魔石" },
+};
+const slotLabel = (type) => {
+    const s = SLOT_LABEL[type];
+    return s ? (LANG === "ja" ? s.ja : s.en) : type;
 };
 const rarityLabel = (r) => (LANG === "ja" && RARITY_JA[r]) ? RARITY_JA[r] : r;
 const catLabel = (c) => (LANG === "ja" && CAT_JA[c]) ? CAT_JA[c] : c;

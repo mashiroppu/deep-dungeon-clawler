@@ -11,7 +11,7 @@ const TIPS = [
     { cat: "Equipment", title: "Proc Affixes", titleJa: "発動系オプション", text: "Special options: BURST (attacks stack bonus fragment hits), PRIDE (bonus dmg at full HP), BERSERK (bonus dmg at low HP), PHASE (brief invuln on attack), TRIAL+REGEN (HP trade), OATH (bonus THORN under 50% HP). Proc affixes are unique per equipped set.", textJa: "特殊オプション：BURST（攻撃ごとに追加ダメージ蓄積）、PRIDE（満HP時ボーナス）、BERSERK（低HP時ボーナス）、PHASE（攻撃時に短時間無敵）、TRIAL+REGEN（HP消費と引き換えに回復）、OATH（HP50%以下でTHORN増加）。同時装備では1種類のみ。" },
     { cat: "Equipment", title: "Naming", titleJa: "命名", text: "Open any item's detail and press Rename to give it a custom name (20 characters max, blank restores the default label). You can also pick a name color and prefix mark (★◆●■) in the same panel. The name follows the item everywhere — inventory, equipment, loot logs.", textJa: "アイテム詳細の「命名」で自由な名前を付けられる（20文字まで、空欄でデフォルト表示に戻る）。同じ画面で名前の色と頭文字記号（★◆●■）も選べる。名前はインベントリ・装備・ログの全てに反映される。" },
     { cat: "Equipment", title: "Tags", titleJa: "タグ", text: "Press Tag in an item's detail to attach up to 3 free-form labels (12 chars each). Tags show as badges in the inventory and can filter the list via the tag dropdown. Existing tags are suggested as you type.", textJa: "アイテム詳細の「タグ」で自由なラベルを最大3個付けられる（各12文字まで）。タグはインベントリにバッジ表示され、タグ絞り込みで一覧をフィルタできる。入力時には既存タグが候補に出る。" },
-    { cat: "Equipment", title: "Set Effects", titleJa: "セット効果", text: "Matching equipment combinations grant hidden set bonuses. Conditions are strict — most sets need 3-5 coordinated pieces. Currently active sets are listed in the 'Active Set Effects' section at the bottom of this window.", textJa: "特定の組み合わせでセットボーナスが発動する。条件は厳しく、3〜5個の部位を揃える必要がある。発動中のセットはこのウィンドウ下部の「発動中のセット効果」に表示される。" },
+    { cat: "Equipment", title: "Equipment Slots", titleJa: "装備スロット", text: "Each gear slot holds ONE item: Weapon, Chest, Legs, Hands, Accessory, Helmet, and an off-hand slot (Shield OR Magic Stone — pick one). Only one weapon can be equipped, and each class has proficient weapons — proper weapons get +25% stats, off-class weapons get -25%.", textJa: "各部位に装備できるのは1つだけ：武器・胸当て・脚・手袋・装飾品・兜・オフハンド（盾または魔石のどちらか）。武器は1本のみ装備可で、クラスごとに適正武器がある。適正武器は効果+25%、不向きは-25%。" },
     { cat: "Equipment", title: "Hidden Stats", titleJa: "隠しステータス", text: "Some bonuses exist but are never shown — on items or in your stats. If a build feels stronger than the numbers suggest, it probably has a secret bonus.", textJa: "一部のボーナスはアイテムにもステータス欄にも表示されない。数値以上に強く感じたら、隠しボーナスが付いている可能性がある。" },
     // ---- Combat ----
     { cat: "Combat", title: "Abilities", titleJa: "アビリティ", text: "Abilities have limited charges per battle plus individual cooldowns. Check the ability bar — greyed-out abilities are recharging. Some abilities heal, shield, buff, or reflect damage.", textJa: "アビリティは戦闘ごとの使用回数と個別クールダウンがある。アビリティバーがグレーのものは再充填中。一部は回復・シールド・バフ・反射も行う。" },
@@ -44,19 +44,6 @@ const showTips = () => {
     if (dim) dim.style.filter = "brightness(50%)";
 
     const cats = [...new Set(TIPS.map(t => t.cat))];
-    // Currently active set effects (hidden stats — revealed here only)
-    const setHtml = (player.activeSets ? Object.keys(player.activeSets).filter(k => player.activeSets[k] >= 2) : []).map(k => {
-        const n = player.activeSets[k];
-        const d = EQUIPMENT_SETS[k];
-        const bonus = n >= 4 ? d.bonus4 : d.bonus2;
-        const txt = Object.keys(bonus).map(bk => `${STAT_LINE_LABEL[bk] || bk}+${bonus[bk]}${PCT_STATS.has(bk) ? "%" : ""}`).join(" ");
-        const req = n >= 4 ? d.req4 : d.req2;
-        const reqTxt = req ? Object.keys(req).map(rk => `${rk}×${req[rk]}`).join("+") : "";
-        return `<div class="tip-item"><b>${d.name} (${reqTxt})</b><p>${txt}</p></div>`;
-    }).join("");
-    const setSection = `<h4 class="tip-cat" id="tip-sec-sets">${t("tips.activeSets")}</h4>` + (setHtml
-        ? setHtml
-        : `<div class="tip-item"><p>${t("tips.noSets")}</p></div>`);
 
     // Table of contents: category buttons scroll to their section
     modal.innerHTML = `
@@ -67,7 +54,6 @@ const showTips = () => {
         </div>
         <div class="tip-toc">
             ${cats.map((c, i) => `<button class="tip-toc-btn" data-target="tip-sec-${i}">${t("tipcat." + c)}</button>`).join("")}
-            <button class="tip-toc-btn" data-target="tip-sec-sets">${t("tips.activeSets")}</button>
         </div>
         <div class="tip-list">
             ${cats.map((c, ci) => `
@@ -78,7 +64,6 @@ const showTips = () => {
                         <p>${(LANG === "ja" && tip.textJa) ? tip.textJa : tip.text}</p>
                     </div>`).join("")}
             `).join("")}
-            ${setSection}
         </div>
     </div>`;
 

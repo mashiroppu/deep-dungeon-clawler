@@ -8,6 +8,7 @@ const saveSettings = () => localStorage.setItem("settingsData", JSON.stringify(s
 applyBrightness();
 
 window.addEventListener("load", function () {
+    if (player && typeof enforceEquipRules === "function") enforceEquipRules();
     if (player === null) {
         runLoad("character-creation", "flex");
     } else {
@@ -880,6 +881,7 @@ const importData = (importedData) => {
                 if (dungeonImport && typeof dungeonImport === "object") {
                     dungeon = dungeonImport;
                 }
+                if (typeof enforceEquipRules === "function") enforceEquipRules();
                 saveData();
                 bgmDungeon.stop();
                 let dimDungeon = document.querySelector('#dungeon-main');

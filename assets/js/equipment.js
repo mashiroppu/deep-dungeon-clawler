@@ -1,32 +1,47 @@
-// Set bonuses trigger by equipped item type/category combination (6 slots).
-// req2 = condition for tier-2 bonus, req4 = condition for tier-4 bonus.
-// Keys match item.type ("Weapon"/"Armor"/"Shield"/"Helmet") or item.category ("Sword"/"Dagger"/...)
-const EQUIPMENT_SETS = {
-    ember:  { name: "Emberforged", req2: { Weapon: 3 },              req4: { Weapon: 4, Armor: 1 },          bonus2: { atkPct: 6 },                    bonus4: { atkPct: 12, vamp: 3 } },
-    frost:  { name: "Rimescale",   req2: { Armor: 2, Shield: 1 },     req4: { Armor: 2, Shield: 2, Helmet: 1 }, bonus2: { defPct: 8, hpPct: 8 },       bonus4: { defPct: 16, hpPct: 16, atkSpd: 4 } },
-    storm:  { name: "Galestep",    req2: { Weapon: 2, Helmet: 1 },    req4: { Weapon: 3, Helmet: 1 },          bonus2: { atkSpd: 6, critRate: 2 },       bonus4: { atkSpd: 12, critRate: 5, critDmg: 8 } },
-    void:   { name: "Nyxweave",    req2: { Armor: 2, Helmet: 1 },     req4: { Armor: 2, Helmet: 2 },           bonus2: { critRate: 4, critDmg: 8 },      bonus4: { critRate: 8, critDmg: 20, atkPct: 8 } },
-    blood:  { name: "Sanguine",    req2: { Shield: 1, Weapon: 2 },    req4: { Shield: 2, Weapon: 2 },          bonus2: { thorns: 0.08, hpPct: 6 },       bonus4: { thorns: 0.16, hpPct: 12, vamp: 4 } },
-    deadeye:{ name: "Deadeye",     req2: { Weapon: 4 },               req4: { Weapon: 5 },                    bonus2: { penPct: 6, critDmg: 10 },       bonus4: { penPct: 12, critDmg: 20, critRate: 4 } },
-    haste:  { name: "Quickstep",   req2: { Dagger: 1, Flail: 2 },     req4: { Dagger: 2, Flail: 2 },           bonus2: { atkSpd: 5, cdr: 4 },            bonus4: { atkSpd: 10, cdr: 13 } },
-    greed:  { name: "Gilded",      req2: { Shield: 1, Helmet: 2 },    req4: { Shield: 2, Helmet: 2 },          bonus2: { goldFind: 10, expFind: 8 },     bonus4: { goldFind: 20, expFind: 15, dodge: 3 } },
-    dread:  { name: "Nightveil",   req2: { Shield: 3 },               req4: { Shield: 3, Armor: 1 },           bonus2: { dodge: 4, thorns: 0.06 },       bonus4: { dodge: 8, thorns: 0.12, defPct: 8 } },
-    // ===== Expansion sets =====
-    warlord:{ name: "Warmaster",   req2: { Weapon: 5 },               req4: { Weapon: 6 },                    bonus2: { atkPct: 10 },                   bonus4: { atkPct: 18, critRate: 5 } },
-    bastion:{ name: "Bastion",     req2: { Armor: 4 },                req4: { Armor: 5 },                     bonus2: { defPct: 10, hpPct: 6 },         bonus4: { defPct: 18, hpPct: 12 } },
-    aegis:  { name: "Aegisguard",  req2: { Armor: 2, Shield: 1 },     req4: { Armor: 2, Shield: 2 },           bonus2: { defPct: 10, thorns: 0.06 },     bonus4: { defPct: 16, thorns: 0.12, hpPct: 8 } },
-    tempest:{ name: "Tempest",     req2: { Axe: 1, Scythe: 1, Hammer: 1 }, req4: { Axe: 1, Scythe: 1, Hammer: 2 }, bonus2: { atkPct: 8, critDmg: 10 },       bonus4: { atkPct: 14, critDmg: 18, atkSpd: 4 } },
-    phantom:{ name: "Phantom",     req2: { Dagger: 3 },               req4: { Dagger: 4 },                    bonus2: { critRate: 6, atkSpd: 4 },       bonus4: { critRate: 12, atkSpd: 8, cdr: 4 } },
-    bulwark:{ name: "Bulwark",     req2: { Tower: 1, Kite: 1, Buckler: 1 }, req4: { Tower: 1, Kite: 1, Buckler: 2 }, bonus2: { defPct: 8, dodge: 3 },         bonus4: { defPct: 14, dodge: 6, thorns: 0.08 } },
-    arcanist:{ name: "Arcanist",   req2: { Helmet: 3 },               req4: { Helmet: 3, Armor: 1 },          bonus2: { critDmg: 12, cdr: 4 },          bonus4: { critDmg: 20, cdr: 8, critRate: 4 } },
-    warden: { name: "Warden",      req2: { Plate: 1, Chain: 1, Leather: 1 }, req4: { Plate: 1, Chain: 1, Leather: 2 }, bonus2: { hpPct: 8, defPct: 6 },         bonus4: { hpPct: 14, defPct: 10, vamp: 3 } },
-    headsman:{ name: "Headsman",   req2: { Sword: 2, Axe: 1 },        req4: { Sword: 2, Axe: 1, Hammer: 1 },  bonus2: { atkPct: 8, penPct: 5 },         bonus4: { atkPct: 14, penPct: 10, critDmg: 10 } },
-    mirage: { name: "Mirage",      req2: { Buckler: 1, "Horned Helm": 1, Flail: 1 }, req4: { Buckler: 1, "Horned Helm": 1, Flail: 2 }, bonus2: { dodge: 5, thorns: 0.05 },  bonus4: { dodge: 10, thorns: 0.1, atkSpd: 6 } },
-    colossus:{ name: "Colossus",   req2: { Tower: 1, "Great Helm": 1, Plate: 1 }, req4: { Tower: 1, "Great Helm": 1, Plate: 2 }, bonus2: { hpPct: 10, defPct: 8 },    bonus4: { hpPct: 18, defPct: 14, thorns: 0.08 } },
+// ===== Equipment slots & class weapon proficiency =====
+// Each equipment type fills exactly one slot. MagicStone shares the off-hand
+// slot with Shield (equip one or the other). Only one Weapon may be equipped.
+const equipSlotOf = (item) => {
+    if (!item || typeof item !== "object") return null;
+    return item.type === "MagicStone" ? "Shield" : item.type;
 };
-// Count equipped items matching a type or category key
-const countEquipped = (key) => player.equipped.filter(it => it && typeof it === "object" && (it.type === key || it.category === key)).length;
-const setReqMet = (req) => Object.keys(req).every(k => countEquipped(k) >= req[k]);
+const equipSlotTaken = (slot) => (player.equipped || []).some(it => equipSlotOf(it) === slot);
+
+// Weapon categories each class is proficient with.
+// Proficient weapons get +25% item stats; others get -25%.
+const CLASS_WEAPONS = {
+    warrior: ["Sword", "Axe", "Hammer"],
+    mage:    ["Staff", "Dagger"],
+    rogue:   ["Dagger", "Flail", "Scythe"],
+    lancer:  ["Spear", "Scythe"],
+    paladin: ["Mace", "Sword", "Hammer"],
+};
+const isProficientWeapon = (item) =>
+    !!item && item.type === "Weapon" && (CLASS_WEAPONS[player.cls] || []).includes(item.category);
+
+// One-time migration for old saves: equipped items that violate the slot
+// rules (duplicates, Shield+MagicStone together) are moved back to inventory.
+const enforceEquipRules = () => {
+    if (!player || !Array.isArray(player.equipped)) return;
+    const seen = new Set();
+    const kept = [];
+    const evicted = [];
+    for (const item of player.equipped) {
+        const slot = equipSlotOf(item);
+        if (slot && !seen.has(slot)) {
+            seen.add(slot);
+            kept.push(item);
+        } else {
+            evicted.push(item);
+        }
+    }
+    if (!evicted.length) return;
+    player.equipped = kept;
+    player.inventory.equipment = player.inventory.equipment || [];
+    evicted.forEach(it => player.inventory.equipment.push(JSON.stringify(it)));
+    saveData();
+    playerLoadStats();
+};
 const AFFIXES = [
     { key: "atkPct",    label: "ATK",    min: 4,  max: 10, w: 3 },
     { key: "hpPct",     label: "HP",     min: 5,  max: 12, w: 3 },
@@ -156,17 +171,24 @@ const createEquipment = () => {
     };
 
     // Generate random equipment attribute
-    const equipmentAttributes = ["Damage", "Defense"];
-    equipment.attribute = equipmentAttributes[Math.floor(Math.random() * equipmentAttributes.length)];
+    // Damage -> Weapon, Defense -> armor slot, Arcane -> MagicStone
+    const roll = Math.random();
+    if (roll < 0.40) {
+        equipment.attribute = "Damage";
+    } else if (roll < 0.85) {
+        equipment.attribute = "Defense";
+    } else {
+        equipment.attribute = "Arcane";
+    }
 
     // Generate random equipment name and type based on attribute
     if (equipment.attribute == "Damage") {
-        const equipmentCategories = ["Sword", "Axe", "Hammer", "Dagger", "Flail", "Scythe"];
+        const equipmentCategories = ["Sword", "Axe", "Hammer", "Dagger", "Flail", "Scythe", "Staff", "Spear", "Mace"];
         equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
         equipment.type = "Weapon";
     } else if (equipment.attribute == "Defense") {
-        const equipmentTypes = ["Armor", "Shield", "Helmet"];
-        equipment.type = equipmentTypes[Math.floor(Math.random() * equipmentTypes.length)];
+        const armorTypes = ["Armor", "Shield", "Helmet", "Legs", "Hands", "Charm"];
+        equipment.type = armorTypes[Math.floor(Math.random() * armorTypes.length)];
         if (equipment.type == "Armor") {
             const equipmentCategories = ["Plate", "Chain", "Leather"];
             equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
@@ -176,7 +198,20 @@ const createEquipment = () => {
         } else if (equipment.type == "Helmet") {
             const equipmentCategories = ["Great Helm", "Horned Helm"];
             equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
+        } else if (equipment.type == "Legs") {
+            const equipmentCategories = ["Greaves", "Boots", "Sabatons"];
+            equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
+        } else if (equipment.type == "Hands") {
+            const equipmentCategories = ["Gauntlets", "Gloves", "Claws"];
+            equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
+        } else if (equipment.type == "Charm") {
+            const equipmentCategories = ["Amulet", "Ring", "Talisman"];
+            equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
         }
+    } else if (equipment.attribute == "Arcane") {
+        equipment.type = "MagicStone";
+        const equipmentCategories = ["Mana Stone", "Void Stone", "Ember Stone"];
+        equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
     }
 
     // Generate random equipment rarity
@@ -229,19 +264,22 @@ const createEquipment = () => {
     const speedyStats = ["atkSpd", "atkSpd", "atk", "vamp", "critRate", "critRate", "critDmg"];
     const defenseStats = ["hp", "hp", "def", "def", "atk"];
     const dmgDefStats = ["hp", "def", "atk", "atk", "critRate", "critDmg"];
+    const arcaneStats = ["atk", "atk", "hp", "def", "atkSpd", "vamp", "critRate", "critDmg"];
     let statTypes;
     if (equipment.attribute == "Damage") {
-        if (equipment.category == "Axe" || equipment.category == "Scythe") {
+        if (equipment.category == "Axe" || equipment.category == "Scythe" || equipment.category == "Spear") {
             statTypes = damageyStats;
-        } else if (equipment.category == "Dagger" || equipment.category == "Flail") {
+        } else if (equipment.category == "Dagger" || equipment.category == "Flail" || equipment.category == "Staff") {
             statTypes = speedyStats;
-        } else if (equipment.category == "Hammer") {
+        } else if (equipment.category == "Hammer" || equipment.category == "Mace") {
             statTypes = dmgDefStats;
         } else {
             statTypes = physicalStats;
         }
     } else if (equipment.attribute == "Defense") {
         statTypes = defenseStats;
+    } else if (equipment.attribute == "Arcane") {
+        statTypes = arcaneStats;
     }
     let equipmentValue = 0;
     for (let i = 0; i < loopCount; i++) {
@@ -379,6 +417,12 @@ const equipmentIcon = (equipment) => {
         return '<i class="ra ra-chain"></i>';
     } else if (equipment == "Scythe") {
         return '<i class="ra ra-scythe"></i>';
+    } else if (equipment == "Staff") {
+        return '<i class="ra ra-crystal-wand"></i>';
+    } else if (equipment == "Spear") {
+        return '<i class="ra ra-spear-head"></i>';
+    } else if (equipment == "Mace") {
+        return '<i class="ra ra-spiked-mace"></i>';
     } else if (equipment == "Plate") {
         return '<i class="ra ra-vest"></i>';
     } else if (equipment == "Chain") {
@@ -395,6 +439,14 @@ const equipmentIcon = (equipment) => {
         return '<i class="ra ra-knight-helmet"></i>';
     } else if (equipment == "Horned Helm") {
         return '<i class="ra ra-helmet"></i>';
+    } else if (equipment == "Greaves" || equipment == "Boots" || equipment == "Sabatons") {
+        return '<i class="fas fa-shoe-prints"></i>';
+    } else if (equipment == "Gauntlets" || equipment == "Gloves" || equipment == "Claws") {
+        return '<i class="fas fa-mitten"></i>';
+    } else if (equipment == "Amulet" || equipment == "Ring" || equipment == "Talisman") {
+        return '<i class="fas fa-gem"></i>';
+    } else if (equipment == "Mana Stone" || equipment == "Void Stone" || equipment == "Ember Stone") {
+        return '<i class="ra ra-crystals"></i>';
     }
 }
 
@@ -402,6 +454,18 @@ const equipmentIcon = (equipment) => {
 const itemIcon = (item) => {
     const ic = equipmentIcon(item.category);
     return item.iconColor != null ? `<span class="itm-nc${item.iconColor}">${ic}</span>` : ic;
+};
+
+// Temporary in-panel message for failed equip attempts (slot already taken)
+const showEquipDeny = (msg) => {
+    sfxDeny.play();
+    const content = document.querySelector("#equipmentInfo .content");
+    if (!content) return;
+    const hint = document.createElement("p");
+    hint.className = "legacy-hint equip-deny-hint";
+    hint.textContent = msg;
+    content.appendChild(hint);
+    setTimeout(() => hint.remove(), 1600);
 };
 
 // Show full detail of the item
@@ -423,6 +487,7 @@ const showItemInfo = (item, icon, type, i) => {
             <div class="content">
                 <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
+                <p class="slot-line">${t("eq.slot")}: ${slotLabel(item.type)}${item.type === "Weapon" ? ` — <span class="${isProficientWeapon(item) ? "proficient" : "improper"}">${isProficientWeapon(item) ? t("eq.proficient") : t("eq.improper")}</span>` : ""}</p>
                 <ul>${item.stats.map(formatStatLine).join('')}</ul>
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
@@ -439,9 +504,10 @@ const showItemInfo = (item, icon, type, i) => {
     let unEquip = document.querySelector("#un-equip");
     unEquip.onclick = function () {
         if (type == "Equip") {
-            // Remove the item from the inventory and add it to the equipment
-            if (player.equipped.length >= 6) {
-                sfxDeny.play();
+            // Equipment slots: one item per type; MagicStone shares the Shield slot
+            const slot = equipSlotOf(item);
+            if (slot && equipSlotTaken(slot)) {
+                showEquipDeny(t("eq.slotTaken"));
             } else {
                 sfxEquip.play();
 
@@ -883,6 +949,9 @@ const applyEquipmentStats = () => {
         const affixStatCount = (item.affixes || []).length;
         const baseStatCount = item.stats.length - affixStatCount;
 
+        // Weapon proficiency: proper weapons for the class get +25% stats,
+        // off-class weapons get -25% (still equippable)
+        const wProf = item.type === "Weapon" ? (isProficientWeapon(item) ? 1.25 : 0.75) : 1;
         // Iterate through the stats array and update the player stats
         item.stats.forEach((stat, idx) => {
             if (!stat || typeof stat !== "object") return;
@@ -897,24 +966,12 @@ const applyEquipmentStats = () => {
             for (const key in stat) {
                 const v = Number(stat[key]);
                 if (!Number.isFinite(v)) continue; // NaN stats would poison every derived stat
-                player.equippedStats[key] = (player.equippedStats[key] || 0) + v * (goldStats.has(key) ? goldMult : 1);
+                player.equippedStats[key] = (player.equippedStats[key] || 0) + v * wProf * (goldStats.has(key) ? goldMult : 1);
             }
         });
     }
 
-    // Set bonuses: triggered by equipped item type/category combinations
-    player.activeSets = {};
-    for (const setKey in EQUIPMENT_SETS) {
-        const def = EQUIPMENT_SETS[setKey];
-        const n = setReqMet(def.req4 || {}) ? 4 : setReqMet(def.req2 || {}) ? 2 : 0;
-        if (n > 0) {
-            player.activeSets[setKey] = n;
-            const bonus = n >= 4 ? def.bonus4 : def.bonus2;
-            for (const k in bonus) player.equippedStats[k] = (player.equippedStats[k] || 0) + bonus[k];
-        }
-    }
-
-    // PEN is capped at 30% total across all gear and set bonuses
+    // PEN is capped at 30% total across all gear
     player.equippedStats.penPct = Math.min(30, player.equippedStats.penPct);
     calculateStats();
 }
@@ -1175,14 +1232,26 @@ const applyEquipPreset = (uids) => {
             }
         }
     }
+    // Enforce slot uniqueness: first item per slot wins, rejects go to inventory
+    const seenSlots = new Set();
+    const accepted = [];
+    for (const it of found) {
+        const slot = equipSlotOf(it);
+        if (slot && seenSlots.has(slot)) {
+            player.inventory.equipment.push(JSON.stringify(it));
+        } else {
+            if (slot) seenSlots.add(slot);
+            accepted.push(it);
+        }
+    }
     // Return currently equipped items that are not part of the preset to inventory
     for (const it of player.equipped) {
         player.inventory.equipment.push(JSON.stringify(it));
     }
-    player.equipped = found.slice(0, 6);
+    player.equipped = accepted;
     playerLoadStats();
     saveData();
-    return found.length;
+    return accepted.length;
 };
 
 // ========== Blacksmith (per-item gold enhance / crystal rank / crystal ward) ==========

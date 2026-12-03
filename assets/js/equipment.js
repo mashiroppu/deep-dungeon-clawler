@@ -104,7 +104,7 @@ const formatStatLine = (stat) => {
         const val = stat[key];
         const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
         const txt = PCT_STATS.has(key) ? val.toFixed(2).replace(rx, "$1") + "%" : String(val);
-        return `${key === "normAtkPct" ? statIcon("natk") : ""}${label}+${txt}`;
+        return `${label}+${txt}`;
     });
     return `<li>${parts.join(" ")}</li>`;
 };

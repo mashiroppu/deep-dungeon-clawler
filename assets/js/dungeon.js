@@ -56,8 +56,9 @@ const updateReplayButton = () => {
 };
 
 const showReplayModal = () => {
-    // Can't switch floors mid-fight or while a decision panel is open
-    if (player.inCombat || dungeon.status.event) {
+    // Can't switch floors mid-fight. A pending decision panel is allowed:
+    // confirming a floor change abandons it (see applyReplayFloor).
+    if (player.inCombat) {
         sfxDeny.play();
         return;
     }
@@ -123,6 +124,13 @@ const applyReplayFloor = (v) => {
         } else {
             addDungeonLog(t("dgn.log.replayOff"));
         }
+    }
+    // The replayOn/replayOff log above re-rendered the dungeon log, which
+    // stripped any pending decision panel — so the event must be abandoned
+    // even when floor/replay ended up unchanged, or it would soft-lock.
+    if (dungeon.status.event) {
+        dungeon.status.event = false;
+        dungeon.action = 0;
     }
     loadDungeonProgress();
     updateReplayButton();

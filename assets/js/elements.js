@@ -11,7 +11,6 @@ const playerCrateElement = document.querySelector('#player-crate');
 const playerCdmgElement = document.querySelector('#player-cdmg');
 const playerThornsElement = document.querySelector('#player-thorns');
 const playerDodgeElement = document.querySelector('#player-dodge');
-const playerAccElement = document.querySelector('#player-acc');
 const defaultModalElement = document.querySelector('#defaultModal');
 const confirmationModalElement = document.querySelector('#confirmationModal');
 const sellAllElement = document.querySelector("#sell-all");

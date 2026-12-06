@@ -33,26 +33,8 @@ const BALANCE = {
     enemyStatBuff: { hpMax: 1.7, atk: 1.25, def: 2.0 },
 
     // ===== 回避・命中 =====
-    dodgeCap: 75,    // 回避率の実効上限%(プレイヤー・敵・サポーター共通)
+    dodgeCap: 75,    // 回避率の実効上限%(プレイヤー・サポーター。敵に命中/回避ステータスは無い)
     critRateCap: 75, // クリティカル率の実効上限%(プレイヤー・サポーター)
-
-    // 敵の回避(dodge)/命中(acc) アーキタイプ別基礎値 [dodge, acc]
-    //   Quick = 回避の顔(当てにくい)、Lethal = 命中の顔(こちらの回避を貫く)
-    //   spread       : 基礎値から +0〜spread% のランダム幅
-    //   dodgeCap     : 敵dodgeの上限 = 値 + tier*値
-    //   accCap       : 敵accの上限  = 値 + tier*値
-    //   bossAccBonus : ボスはacc上限をこの分だけ貫通(回避積みへの対抗)
-    enemyDodgeAcc: {
-        Offensive: [5, 10],
-        Defensive: [8, 3],
-        Balanced:  [8, 8],
-        Quick:     [20, 8],
-        Lethal:    [3, 15],
-        spread: 4,
-        dodgeCap: [20, 3],
-        accCap: [15, 3],
-        bossAccBonus: { guardian: 8, sboss: 12 },
-    },
 
     // ===== サポーター =====
     // 装備不可・カスタマイズ不可の代わりに素の性能が高い設計。
@@ -69,28 +51,28 @@ const BALANCE = {
     //   ab         : アビリティ威力・持続時間(説明文もこの値から生成される)
     //     guardian: slamPct=攻撃倍率% bulwarkPct=被ダメカット% bulwarkSec=軽減秒数 provokeSec=挑発秒数
     //     cleric  : healPct=回復% blessingPct=与ダメ+% blessingSec=付与秒数 smitePct=攻撃倍率%
-    //   abDef      : アビリティ個別調整(cd=秒 uses=回数 rec=発動後硬直秒 acc=命中)
+    //   abDef      : アビリティ個別調整(cd=秒 uses=回数 rec=発動後硬直秒)
     supporter: {
         guardian: {
             hp: 1.3, atk: 0.55, def: 2.3, dmgTaken: 0.8, hate: 20, hatePerAtk: 4, playerHateStart: 0, growth: 0,
             atkSpd: 0.9, critRate: 5, critDmg: 50,
-            gearEq: { hp: 1.4, atk: 1.2, def: 1.4, critRate: 10, critDmg: 40, dodge: 5, acc: 10 },
+            gearEq: { hp: 1.4, atk: 1.2, def: 1.4, critRate: 10, critDmg: 40, dodge: 5 },
             ab: { slamPct: 300, bulwarkPct: 50, bulwarkSec: 8, provokeSec: 10 },
             abDef: {
                 s_provoke: { cd: 14, uses: 2, rec: 1.5 },
                 s_bulwark: { cd: 14, uses: 2, rec: 1.5 },
-                s_slam:    { cd: 8,  uses: 4, rec: 0.75, acc: 90 },
+                s_slam:    { cd: 8,  uses: 4, rec: 0.75 },
             },
         },
         cleric: {
             hp: 0.85, atk: 0.7, def: 1.0, dmgTaken: 0.9, partyRegen: 1.0, hate: 5, hatePerAtk: 1, playerHateStart: 5, growth: 0,
             atkSpd: 0.8, critRate: 5, critDmg: 50,
-            gearEq: { hp: 1.2, atk: 1.3, def: 1.2, critRate: 10, critDmg: 40, dodge: 10, acc: 10 },
+            gearEq: { hp: 1.2, atk: 1.3, def: 1.2, critRate: 10, critDmg: 40, dodge: 10 },
             ab: { healPct: 35, blessingPct: 20, blessingSec: 10, smitePct: 150 },
             abDef: {
                 s_heal:     { cd: 16, uses: 2, rec: 2 },
                 s_blessing: { cd: 16, uses: 1, rec: 0.5 },
-                s_smite:    { cd: 8,  uses: 4, rec: 0.75, acc: 105 },
+                s_smite:    { cd: 8,  uses: 4, rec: 0.75 },
             },
         },
     },
@@ -137,7 +119,7 @@ const BALANCE = {
     //   nAtkChance   : nAtkが3択に混ざる確率(0-1) / nAtkCap : 累積上限
     //   thornsCap    : thorns累積上限 / rerollBase : リロール費用(回数毎に加算)
     levelUp: {
-        picks: { hp: 10, atk: 8, def: 8, atkSpd: 3, vamp: 0.5, critRate: 0.5, critDmg: 6, thorns: 0.1, nAtk: 4, dodge: 1.5, acc: 2 },
+        picks: { hp: 10, atk: 8, def: 8, atkSpd: 3, vamp: 0.5, critRate: 0.5, critDmg: 6, thorns: 0.1, nAtk: 4 },
         defIronWill: 10,
         healPct: 20,
         nAtkChance: 0.2, nAtkCap: 200,
@@ -185,8 +167,7 @@ const BALANCE = {
         critDmg:   { min: 1,  max: 5,  w: 2, hiMin: 6, hiMax: 10, hiChance: 0.15 },
         penPct:    { min: 1,  max: 5,  w: 1 },
         thorns:    { min: 0.1,max: 0.3,w: 1 },
-        dodge:     { min: 3,  max: 8,  w: 1 },
-        acc:       { min: 3,  max: 8,  w: 1 },
+        dodge:     { min: 2,  max: 6,  w: 1 },
         goldFind:  { min: 8,  max: 20, w: 1 },
         expFind:   { min: 8,  max: 20, w: 1 },
         cdr:       { min: 4,  max: 12, w: 1 },
@@ -394,7 +375,7 @@ const BALANCE = {
     enemyPhase: {
         atkSurge: 1.25, ironHide: 1.35, swift: 1.2, keen: 15, keenCap: 80,
         heavyCrit: 1.4, leech: 6, bulwark: 0.25, regenPct: 0.015,
-        stoneSkin: 12, reflect: 8, phantom: 12, heavyEvery: 5, double: 0.15,
+        stoneSkin: 12, reflect: 8, heavyEvery: 5, double: 0.15,
         heavyMult: 2, empoweredMult: 1.6, momCap: 0.6, momStep: 0.03,
         doubleDmg: 0.6, bossSwHp: 0.1, enrageBelow: 30, enrage: 1.3, desperadoCap: 0.5,
     },
@@ -409,44 +390,44 @@ const BALANCE = {
     invuln: { attackCap: 3, piercePct: 10, adrenalineSec: 6, secondWindSec: 8 },
 
     // ===== アビリティ個別調整(全アビリティ列挙) =====
-    //   cd=チャージ回復秒 / uses=スタック数 / rec=発動後硬直秒 / acc=命中(100=基準)
+    //   cd=チャージ回復秒 / uses=スタック数 / rec=発動後硬直秒
     //   lvl=解放レベル / vals=説明文{0}{1}の元となる効果値(説明文はここから自動生成)
     //   hate=発動時のヘイト上昇量(プレイヤーhate加算。防御/挑発系は高め)
     abilityOverrides: {
         // ===== Warrior =====
-        cleave:         { cd: 3.2, uses: 4, rec: 0.75, acc: 95,  lvl: 1,  vals: [260], hate: 3 },
-        temporal_snare: { cd: 6,   uses: 3, rec: 1,    acc: 105, lvl: 8,  vals: [150, 50], hate: 2 },
+        cleave:         { cd: 3.2, uses: 4, rec: 0.75,  lvl: 1,  vals: [260], hate: 3 },
+        temporal_snare: { cd: 6,   uses: 3, rec: 1, lvl: 8,  vals: [150, 50], hate: 2 },
         shield_wall:    { cd: 5.5, uses: 2, rec: 1,    lvl: 5,  vals: [25, 25], hate: 9 },
         warcry:         { cd: 5,   uses: 3, rec: 1,    lvl: 12, vals: [35], hate: 4 },
-        undying_oath:   { cd: 6.5, uses: 2, rec: 1.25, acc: 100, lvl: 20, vals: [100, 3], hate: 6 },
-        execute:        { cd: 7.5, uses: 2, rec: 1.25, acc: 110, lvl: 25, vals: [220, 550], hate: 6 },
+        undying_oath:   { cd: 6.5, uses: 2, rec: 1.25, lvl: 20, vals: [100, 3], hate: 6 },
+        execute:        { cd: 7.5, uses: 2, rec: 1.25, lvl: 25, vals: [220, 550], hate: 6 },
         // ===== Mage =====
-        fireball:       { cd: 3.5, uses: 4, rec: 0.75, acc: 105, lvl: 1,  vals: [350], hate: 4 },
-        petrify:        { cd: 6,   uses: 3, rec: 1,    acc: 105, lvl: 8,  vals: [150], hate: 3 },
-        flame_nova:     { cd: 4,   uses: 3, rec: 0.75, acc: 110, lvl: 5,  vals: [200, 15], hate: 4 },
-        frostbolt:      { cd: 4,   uses: 3, rec: 0.75, acc: 105, lvl: 12, vals: [180, 35], hate: 3 },
+        fireball:       { cd: 3.5, uses: 4, rec: 0.75, lvl: 1,  vals: [350], hate: 4 },
+        petrify:        { cd: 6,   uses: 3, rec: 1, lvl: 8,  vals: [150], hate: 3 },
+        flame_nova:     { cd: 4,   uses: 3, rec: 0.75, lvl: 5,  vals: [200, 15], hate: 4 },
+        frostbolt:      { cd: 4,   uses: 3, rec: 0.75, lvl: 12, vals: [180, 35], hate: 3 },
         stasis:         { cd: 8,   uses: 2, rec: 1.25, lvl: 15, vals: [95], hate: 2 },
         mana_shield:    { cd: 5.5, uses: 3, rec: 1,    lvl: 25, vals: [45], hate: 7 },
         // ===== Rogue =====
-        backstab:        { cd: 3.2, uses: 4, rec: 0.75, acc: 120, lvl: 1,  vals: [350], hate: 2 },
-        fan_of_knives:   { cd: 3.8, uses: 5, rec: 0.75, acc: 105, lvl: 1,  vals: [180, 30], hate: 4 },
-        venom_dagger:    { cd: 4.8, uses: 3, rec: 1,    acc: 110, lvl: 5,  vals: [120, 12.5], hate: 4 },
+        backstab:        { cd: 3.2, uses: 4, rec: 0.75, lvl: 1,  vals: [350], hate: 2 },
+        fan_of_knives:   { cd: 3.8, uses: 5, rec: 0.75, lvl: 1,  vals: [180, 30], hate: 4 },
+        venom_dagger:    { cd: 4.8, uses: 3, rec: 1, lvl: 5,  vals: [120, 12.5], hate: 4 },
         godspeed:        { cd: 7,   uses: 2, rec: 1.25, lvl: 12, vals: [100], hate: 1 },
-        deadly_precision:{ cd: 5,   uses: 2, rec: 1,    acc: 125, lvl: 18, vals: [300, 30], hate: 2 },
-        thousand_cuts:   { cd: 6,   uses: 5, rec: 1,    acc: 115, lvl: 25, vals: [70], hate: 5 },
+        deadly_precision:{ cd: 5,   uses: 2, rec: 1, lvl: 18, vals: [300, 30], hate: 2 },
+        thousand_cuts:   { cd: 6,   uses: 5, rec: 1, lvl: 25, vals: [70], hate: 5 },
         // ===== Lancer =====
-        impale:        { cd: 3.2, uses: 4, rec: 0.75, acc: 115, lvl: 1,  vals: [300], hate: 4 },
-        dragon_thrust: { cd: 3.8, uses: 4, rec: 0.75, acc: 110, lvl: 1,  vals: [220, 40], hate: 4 },
-        afterimage:    { cd: 5.5, uses: 3, rec: 1,    acc: 110, lvl: 8,  vals: [100, 30, 50], hate: 2 },
-        sky_piercer:   { cd: 6.5, uses: 2, rec: 1.25, acc: 130, lvl: 5,  vals: [280], hate: 5 },
-        dragon_roar:   { cd: 5,   uses: 3, rec: 1,    acc: 110, lvl: 15, vals: [180, 40], hate: 7 },
-        dragon_fall:   { cd: 8,   uses: 2, rec: 1.25, acc: 90,  lvl: 25, vals: [450], hate: 6 },
+        impale:        { cd: 3.2, uses: 4, rec: 0.75, lvl: 1,  vals: [300], hate: 4 },
+        dragon_thrust: { cd: 3.8, uses: 4, rec: 0.75, lvl: 1,  vals: [220, 40], hate: 4 },
+        afterimage:    { cd: 5.5, uses: 3, rec: 1, lvl: 8,  vals: [100, 30, 50], hate: 2 },
+        sky_piercer:   { cd: 6.5, uses: 2, rec: 1.25, lvl: 5,  vals: [280], hate: 5 },
+        dragon_roar:   { cd: 5,   uses: 3, rec: 1, lvl: 15, vals: [180, 40], hate: 7 },
+        dragon_fall:   { cd: 8,   uses: 2, rec: 1.25,  lvl: 25, vals: [450], hate: 6 },
         // ===== Paladin =====
-        holy_strike:      { cd: 3.5, uses: 4, rec: 0.75, acc: 105, lvl: 1,  vals: [240, 8], hate: 4 },
+        holy_strike:      { cd: 3.5, uses: 4, rec: 0.75, lvl: 1,  vals: [240, 8], hate: 4 },
         judgment_counter: { cd: 6,   uses: 2, rec: 1,    lvl: 15, vals: [200, 30], hate: 8 },
-        thorns_nova:      { cd: 5.5, uses: 3, rec: 1,    acc: 105, lvl: 10, vals: [150, 50], hate: 7 },
+        thorns_nova:      { cd: 5.5, uses: 3, rec: 1, lvl: 10, vals: [150, 50], hate: 7 },
         aegis_oath:       { cd: 6,   uses: 2, rec: 1,    lvl: 12, vals: [30, 50], hate: 9 },
-        divine_judgement: { cd: 7.5, uses: 2, rec: 1.25, acc: 110, lvl: 20, vals: [300, 500], hate: 6 },
+        divine_judgement: { cd: 7.5, uses: 2, rec: 1.25, lvl: 20, vals: [300, 500], hate: 6 },
         sanctuary:        { cd: 8,   uses: 2, rec: 1.25, lvl: 25, vals: [30, 20, 40], hate: 9 },
     },
 

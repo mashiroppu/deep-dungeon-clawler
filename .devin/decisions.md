@@ -18,3 +18,4 @@
 - 2026-12-05 [設計] Effekseer完全撤去(ユーザー指示): efk.js/assets/effects/efk/削除。FXはスプライトシート(ABILITY_FX sheet:)のみ。assets/effects/png_sprite+sprites(846MB)は未参照生素材だがユーザー判断で保持
 - 2026-12-06 プレイヤーヘイト導入: player.hate(base1/cap2=200%)。アビリティごとhate値(全30列挙)、affix hateGain(通常)/hateDmg(特殊=狙われ率で与ダメ上昇)。プレイヤーchipはバー無し値表示のみ(ユーザー指定)、サポーターはバー+share%維持。
 - 2026-12-06 ヘイト仕様をユーザー指示で全面改訂: 値上限撤廃、両側のhate値が成長しshare=hate/合計で常時100%正規化。プレイヤー初期0・Guardian20/Cleric5・攻撃毎に両側上昇(supporter hatePerAtk)。アビリティhate帯=低1-2/中3-5/高6-9。hateGainは特殊affix化(重複不可)。プレイヤーchip=自身share%表示。
+- 2026-12-07 [設計] 命中/回避モデルを一方通行化: 敵にdodge/accステータス廃止(味方攻撃は常時命中)。回避はプレイヤー陣営のみの防御ステータス(サポーターも保持)。プレイヤーacc廃止・レベルアップからdodge/acc選択肢撤去・回避アフィックス2-6%。

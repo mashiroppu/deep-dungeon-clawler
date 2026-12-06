@@ -27,11 +27,11 @@ const SUPPORTERS = {
         // 常時被ダメージ軽減(タンクの素養。Bulwarkバフとは別枠で乗算)
         dmgTaken: supBalVal("guardian", "dmgTaken", 0.8),
         // 装備不可の補正: 装備相当のステータスブースト(乗算+副ステータス加算)
-        gearEq: supBalVal("guardian", "gearEq", { hp: 1.4, atk: 1.2, def: 1.4, critRate: 10, critDmg: 40, dodge: 5, acc: 10 }),
+        gearEq: supBalVal("guardian", "gearEq", { hp: 1.4, atk: 1.2, def: 1.4, critRate: 10, critDmg: 40, dodge: 5 }),
         abilities: [
             { id: "s_provoke", name: "Provoke", icon: "img:assets/icon/abilities/provoke.png?v=1", cd: 14, uses: 2, rec: 1.5 },
             { id: "s_bulwark", name: "Bulwark", icon: "img:assets/icon/abilities/bulwark.png?v=1", cd: 14, uses: 2, rec: 1.5 },
-            { id: "s_slam", name: "Shield Slam", icon: "img:assets/icon/abilities/shield-slam.png?v=1", cd: 8, uses: 4, rec: 0.75, acc: 90 },
+            { id: "s_slam", name: "Shield Slam", icon: "img:assets/icon/abilities/shield-slam.png?v=1", cd: 8, uses: 4, rec: 0.75 },
         ],
     },
     cleric: {
@@ -47,15 +47,15 @@ const SUPPORTERS = {
         dmgTaken: supBalVal("cleric", "dmgTaken", 0.9),
         partyRegen: supBalVal("cleric", "partyRegen", 1.0),
         // 装備不可の補正: 装備相当のステータスブースト(乗算+副ステータス加算)
-        gearEq: supBalVal("cleric", "gearEq", { hp: 1.2, atk: 1.3, def: 1.2, critRate: 10, critDmg: 40, dodge: 10, acc: 10 }),
+        gearEq: supBalVal("cleric", "gearEq", { hp: 1.2, atk: 1.3, def: 1.2, critRate: 10, critDmg: 40, dodge: 10 }),
         abilities: [
             { id: "s_heal", name: "Heal", icon: "ra-health-increase", cd: 16, uses: 2, rec: 2, ally: true },
             { id: "s_blessing", name: "Blessing", icon: "ra-aura", cd: 16, uses: 1, rec: 0.5, ally: true },
-            { id: "s_smite", name: "Smite", icon: "ra-lightning-sword", cd: 8, uses: 4, rec: 0.75, acc: 105 },
+            { id: "s_smite", name: "Smite", icon: "ra-lightning-sword", cd: 8, uses: 4, rec: 0.75 },
         ],
     },
 };
-// balance.js: BAL.supporter.<id>.abDef — per-ability {cd/uses/rec/acc} overrides
+// balance.js: BAL.supporter.<id>.abDef — per-ability {cd/uses/rec} overrides
 for (const _sid in SUPPORTERS) {
     const _ov = supBalVal(_sid, "abDef", {}) || {};
     (SUPPORTERS[_sid].abilities || []).forEach(a => { if (_ov[a.id]) Object.assign(a, _ov[a.id]); });
@@ -100,7 +100,6 @@ const supporterSetup = () => {
             critRate: def.critRate + (g.critRate || 0),
             critDmg: def.critDmg + (g.critDmg || 0),
             dodge: g.dodge || 0,
-            acc: g.acc || 0,
         },
     };
     // 開始share: playerHateStart 指定がなければ hate と同値(50/50)が既定
@@ -131,18 +130,10 @@ const renderPlayerHateChip = () => {
 
 // サポーター簡易ダメージエンジン(主人公用 dealPlayerDamage の縮小版):
 // 装備/バフ/パッシブの全オンヒット処理は対象外、敵側のDEFデバフは適用。
-const dealSupporterDamage = (mult, acc = 100) => {
+const dealSupporterDamage = (mult) => {
     const out = { damage: 0, crit: false, dodged: false };
     const s = supporterCurrent();
     if (!s || s.dead || s.stats.hp <= 0 || enemyDead || !enemy || !enemy.stats || enemy.stats.hp <= 0) return out;
-    // Hit roll: enemy dodge vs supporter accuracy (same model as the player;
-    // `acc` is the ability's own accuracy — 100 = neutral)
-    const dodgeChance = Math.max(0, Math.min(((typeof BAL !== "undefined" && BAL.dodgeCap) || 75), (((enemy.stats.dodge) || 0) + (enemy.dodge || 0) - (s.stats.acc || 0)) * (100 / Math.max(1, acc))));
-    if (dodgeChance > 0 && Math.random() * 100 < dodgeChance) {
-        addCombatLog(tParams("cb.attackMisses", { name: t("sup." + s.id), target: enemy.name }));
-        out.dodged = true;
-        return out;
-    }
     const defDebuff = enemyDebuffMult("defMult");
     let damage = s.stats.atk * mult * supporterBuffMult("atkMult") * (s.stats.atk / (s.stats.atk + enemy.stats.def * defDebuff));
     const _dr = ((typeof BAL !== "undefined" && BAL.dmgRoll) || {});
@@ -226,8 +217,8 @@ const supporterTakeHit = (damage, lifesteal) => {
     const out = { dodged: false, applied: 0 };
     const s = supporterCurrent();
     if (!s || s.dead) return out;
-    // Dodge roll: supporter dodge vs enemy accuracy (same model as the player)
-    const dodge = Math.max(0, Math.min(((typeof BAL !== "undefined" && BAL.dodgeCap) || 75), (s.stats.dodge || 0) - ((enemy.stats && enemy.stats.acc) || 0)));
+    // Dodge roll: supporter dodge only (enemies have no accuracy stat)
+    const dodge = Math.max(0, Math.min(((typeof BAL !== "undefined" && BAL.dodgeCap) || 75), s.stats.dodge || 0));
     if (damage > 0 && dodge > 0 && Math.random() * 100 < dodge) {
         addCombatLog(tParams("cb.attackMisses", { name: enemy.name, target: t("sup." + s.id) }));
         out.dodged = true;
@@ -293,7 +284,7 @@ const SUPPORTER_ABILITY_RUNS = {
         s.buffs.push({ type: "damageTakenMult", mult: 1 - supAbVal("guardian", "bulwarkPct", 50) / 100, expire: combatNow() + supAbVal("guardian", "bulwarkSec", 8) * 1000 });
     },
     // Guardian: ATKのslamPct%ダメージ
-    s_slam: (a) => dealSupporterDamage(supAbVal("guardian", "slamPct", 300) / 100, (a && a.acc) || 100),
+    s_slam: () => dealSupporterDamage(supAbVal("guardian", "slamPct", 300) / 100),
     // Cleric: 対象の最大HPのhealPct%回復(ally対象: プレイヤー or 自分)
     s_heal: (a, target) => {
         if (target === "supporter") {
@@ -314,7 +305,7 @@ const SUPPORTER_ABILITY_RUNS = {
         }
     },
     // Cleric: ATKのsmitePct%ダメージ
-    s_smite: (a) => dealSupporterDamage(supAbVal("cleric", "smitePct", 150) / 100, (a && a.acc) || 100),
+    s_smite: () => dealSupporterDamage(supAbVal("cleric", "smitePct", 150) / 100),
 };
 
 // Ability descriptions built from the live balance values (i18n sup.abdesc.* templates)
@@ -477,7 +468,7 @@ const renderSupporterBar = () => {
     if (bar.dataset.supId === player.supporterId) { updateSupporterBar(); return; }
     bar.dataset.supId = player.supporterId;
     bar.innerHTML = def.abilities.map(a =>
-        `<button class="ability-btn" data-sab="${a.id}" title="${t("sup.ab." + a.id)}: ${supAbDescText(a.id)} — x${a.uses || 1} / ${a.cd}s${a.acc != null && a.acc !== 100 ? ` · ACC ${a.acc}` : ""}">${abilityIconHtml(a.icon)}</button>`
+        `<button class="ability-btn" data-sab="${a.id}" title="${t("sup.ab." + a.id)}: ${supAbDescText(a.id)} — x${a.uses || 1} / ${a.cd}s">${abilityIconHtml(a.icon)}</button>`
     ).join("");
     bar.querySelectorAll(".ability-btn").forEach(btn => {
         btn.onclick = () => requestSupporterCast(btn.dataset.sab);

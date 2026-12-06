@@ -171,7 +171,7 @@ const BOSS_PHASE_THRESHOLDS = {
 const BOSS_PHASE_STAGGER = { guardian: (_BAL_BP.staggerMs || {}).guardian ?? 800, sboss: (_BAL_BP.staggerMs || {}).sboss ?? 1000 };
 
 // Phase effect pool (~20 kinds). apply() mutates the enemy; checks in combat.js
-// read the resulting fields (dr, dodge, thornsPct, noCrit, statusResist, ...).
+// read the resulting fields (dr, thornsPct, noCrit, statusResist, ...).
 const _BAL_EPH = () => ((typeof BAL !== "undefined" && BAL.enemyPhase) || {});
 const ENEMY_PHASE_EFFECTS = {
     atk_surge:  { name: "ATK Surge",      apply: e => { e.stats.atk = Math.round(e.stats.atk * (_BAL_EPH().atkSurge ?? 1.25)); } },
@@ -185,7 +185,6 @@ const ENEMY_PHASE_EFFECTS = {
     enrage:     { name: "Enrage",         apply: e => { e.enragePhase = true; } },
     stone_skin: { name: "Stone Skin",     apply: e => { e.dr = (e.dr || 0) + (_BAL_EPH().stoneSkin ?? 12); } },
     reflect:    { name: "Retaliation",    apply: e => { e.thornsPct = (e.thornsPct || 0) + (_BAL_EPH().reflect ?? 8); } },
-    dodge:      { name: "Phantom Step",   apply: e => { e.dodge = (e.dodge || 0) + (_BAL_EPH().phantom ?? 12); } },
     no_crit:    { name: "Nullify",        apply: e => { e.noCrit = true; } },
     heavy_five: { name: "Heavy Blows",    apply: e => { e.heavyEvery = (_BAL_EPH().heavyEvery ?? 5); } },
     double:     { name: "Twin Strikes",   apply: e => { e.doubleStrike = (_BAL_EPH().double ?? 0.15); } },
@@ -211,19 +210,19 @@ const BOSS_PHASE_TABLE = {
     'Alfadriel, Light Titan':  [["keen"], ["empowered"]],
     'Tiamat, Dragon Knight':   [["atk_surge"], ["desperado"]],
     'Nameless King':        [["iron_hide"], ["second_wind"]],
-    'Zodiac Aries':                [["swift"], ["dodge"]],
+    'Zodiac Aries':                [["swift"], ["keen"]],
     'Llyrrad, Ant Queen':       [["momentum"], ["double"]],
-    'Clockwork Spider':            [["dodge"], ["heavy_five"]],
+    'Clockwork Spider':            [["iron_hide"], ["heavy_five"]],
     'Aragorn, Lethal Wolf':    [["leech"], ["enrage"]],
     // ===== Monarchs =====
     'Naizicher, Spider Dragon': [["swift"], ["momentum"], ["double"]],
     'Ulliot, Deathlord':        [["iron_hide"], ["regen"], ["reflect", "stone_skin"]],
     'Ifrit':                        [["atk_surge"], ["enrage"], ["heavy_five"]],
-    'Shiva':                        [["keen"], ["dodge"], ["stone_skin"]],
+    'Shiva':                        [["keen"], ["empowered"], ["stone_skin"]],
     'Behemoth':                     [["bulwark"], ["iron_hide"], ["second_wind"]],
     'Blood Magic Feral':     [["leech"], ["desperado"], ["enrage"]],
     'Thanatos':                     [["no_crit"], ["reflect"], ["empowered"]],
-    'Dark Angel Reaper':        [["swift"], ["dodge"], ["double"]],
+    'Dark Angel Reaper':        [["swift"], ["momentum"], ["double"]],
     'Zalaras, Dragon Emperor':  [["atk_surge"], ["heavy_crit"], ["enrage", "heavy_five"]],
 };
 const BOSS_PHASE_DEFAULTS = {
@@ -283,8 +282,6 @@ const generateRandomEnemy = (condition) => {
     enemy.momentumRamp = false;
     enemy.momentumSpd = 0;
     enemy.dr = 0;
-    enemy.dodge = 0;
-    enemy.bossAccBonus = 0;
     enemy.thornsPct = 0;
     enemy.noCrit = false;
     enemy.statusResist = false;
@@ -495,14 +492,6 @@ const applyDynamicCounters = () => {
     const crit = bal.enemyCrit || {};
     if (e.critRate != null) e.critRate = Math.min(e.critRate, (crit.rateBase ?? 15) + tier * (crit.ratePerTier ?? 2));
     if (e.critDmg != null) e.critDmg = Math.min(e.critDmg, (crit.dmgBase ?? 150) + tier * (crit.dmgPerTier ?? 7));
-    // Dodge/accuracy tier clamps — dodge stays dodgeable (20-47%), accuracy
-    // stays beatable (15-42%), both inside the 75% effective-dodge ceiling.
-    const daCfg = bal.enemyDodgeAcc || {};
-    const dCap = daCfg.dodgeCap || [20, 3], aCap = daCfg.accCap || [15, 3];
-    e.dodge = Math.min(Math.max(0, e.dodge || 0), (dCap[0] ?? 20) + tier * (dCap[1] ?? 3));
-    // Boss accuracy bonus rides on top of the cap so bosses pierce dodge-stacking
-    const bossAcc = enemy.bossAccBonus || 0;
-    e.acc = Math.min(Math.max(0, (e.acc || 0) - bossAcc), (aCap[0] ?? 15) + tier * (aCap[1] ?? 3)) + bossAcc;
     // regenPerSec lives on `enemy`, NOT enemy.stats — regen can otherwise
     // outpace the banded hit rate on long fights
     const regenCapPct = bal.enemyRegenCapPct ?? 0.02;
@@ -623,14 +612,6 @@ const setEnemyStats = (type, condition) => {
         };
     }
 
-    // Dodge/accuracy by archetype: Quick-types evade, Lethal-types pierce
-    // evasion. Bounded by the tier clamps in applyDynamicCounters.
-    const _daCfg = ((typeof BAL !== "undefined" && BAL.enemyDodgeAcc) || {});
-    const dodgeAcc = _daCfg[type] || [0, 0];
-    const daSpread = _daCfg.spread ?? 4;
-    enemy.stats.dodge = randomizeDecimal(dodgeAcc[0] || 0, (dodgeAcc[0] || 0) + daSpread);
-    enemy.stats.acc = randomizeDecimal(dodgeAcc[1] || 0, (dodgeAcc[1] || 0) + daSpread);
-
     // Global enemy stat buff: bulkier/meaner across the board.
     // Reward calc below divides ENEMY_STAT_BUFF back out so kill payouts
     // stay at the pre-buff economy.
@@ -681,10 +662,6 @@ const setEnemyStats = (type, condition) => {
         enemy.stats.def = enemy.stats.def * (_g.def ?? 1.3);
         enemy.stats.critRate = enemy.stats.critRate * (_g.critRate ?? 1.1);
         enemy.stats.critDmg = enemy.stats.critDmg * (_g.critDmg ?? 1.2);
-        // Bosses see through dodge-stacking so evasion builds can't facetank them
-        const _bAcc = ((typeof BAL !== "undefined" && BAL.enemyDodgeAcc && BAL.enemyDodgeAcc.bossAccBonus) || {});
-        enemy.stats.acc = (enemy.stats.acc || 0) + (_bAcc.guardian ?? 8);
-        enemy.bossAccBonus = (_bAcc.guardian ?? 8);
     }
 
     // Stat multiplier for monarchs
@@ -695,9 +672,6 @@ const setEnemyStats = (type, condition) => {
         enemy.stats.def = enemy.stats.def * (_s.def ?? 2);
         enemy.stats.critRate = enemy.stats.critRate * (_s.critRate ?? 1.1);
         enemy.stats.critDmg = enemy.stats.critDmg * (_s.critDmg ?? 1.3);
-        const _bAcc2 = ((typeof BAL !== "undefined" && BAL.enemyDodgeAcc && BAL.enemyDodgeAcc.bossAccBonus) || {});
-        enemy.stats.acc = (enemy.stats.acc || 0) + (_bAcc2.sboss ?? 12);
-        enemy.bossAccBonus = (_bAcc2.sboss ?? 12);
     }
 
     // Apply stat multipliers for every stat
@@ -755,7 +729,7 @@ const setEnemyStats = (type, condition) => {
             // Strip the global stat buff so rewards aren't inflated by it
             const v = enemy.stats[stat] / (ENEMY_STAT_BUFF[stat] || 1);
             statExp = v + v * 0.5;
-        } else if (["atkSpd", "critRate", "critDmg", "dodge", "acc"].includes(stat)) {
+        } else if (["atkSpd", "critRate", "critDmg"].includes(stat)) {
             statExp = enemy.stats[stat] + enemy.stats[stat] * 2;
         } else if (["vamp", "hp"].includes(stat)) {
             statExp = enemy.stats[stat] + enemy.stats[stat] * 1;

@@ -308,9 +308,9 @@ const enemyAttack = () => {
     if (enemy.enragePhase && enemy.stats.hp < enemy.stats.hpMax * (_eph.enrageBelow ?? 30) / 100) damage = Math.round(damage * (_eph.enrage ?? 1.3));
     if (enemy.desperado) damage = Math.round(damage * (1 + Math.min(_eph.desperadoCap ?? 0.5, 1 - enemy.stats.hp / enemy.stats.hpMax)));
 
-    // Dodge: player dodge stat minus enemy accuracy — accuracy pierces
-    // dodge-stacking, and effective dodge is capped at 75%.
-    const dodgeChance = Math.max(0, Math.min(((typeof BAL !== "undefined" && BAL.dodgeCap) || 75), (player.stats.dodge || 0) - ((enemy.stats && enemy.stats.acc) || 0)));
+    // Dodge: only the player's dodge stat rolls (enemies have no accuracy
+    // stat), capped at 75%.
+    const dodgeChance = Math.max(0, Math.min(((typeof BAL !== "undefined" && BAL.dodgeCap) || 75), player.stats.dodge || 0));
     if (!sup && damage > 0 && dodgeChance > 0 && Math.random() * 100 < dodgeChance) {
         damage = 0;
         lifesteal = 0;

@@ -204,7 +204,7 @@ mkSwatches($("#sw-icon"), c => { iconColor = c; refresh(); });
 
 // ===== 行レンダリング =====
 const statKeyOptions = (cur) => {
-    const known = [...BASE_STAT_KEYS, "nAtk", "thorns", "dodge", "acc", "secretAtk"];
+    const known = [...BASE_STAT_KEYS, "nAtk", "thorns", "dodge", "secretAtk"];
     const opts = known.map(k => `<option value="${k}" ${k === cur ? "selected" : ""}>${STAT_LINE_LABEL[k] || k}</option>`).join("");
     const other = known.includes(cur) ? "" : `<option value="${cur}" selected>${cur}</option>`;
     return `<option value="__custom"${!known.includes(cur) ? " " : ""}>—カスタム—</option>` + opts + other;

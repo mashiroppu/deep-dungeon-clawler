@@ -60,8 +60,7 @@ window.addEventListener("load", function () {
                         vamp: null,
                         critRate: null,
                         critDmg: null,
-                        dodge: null,
-                        acc: null
+                        dodge: null
                     },
                     baseStats: {
                         hp: 500,
@@ -72,8 +71,7 @@ window.addEventListener("load", function () {
                         vamp: 0,
                         critRate: 0,
                         critDmg: 50,
-                        dodge: 0,
-                        acc: 0
+                        dodge: 0
                     },
                     equippedStats: {
                         hp: 0,
@@ -89,7 +87,6 @@ window.addEventListener("load", function () {
                         defPct: 0,
                         penPct: 0,
                         dodge: 0,
-                        acc: 0,
                     },
                     bonusStats: {
                         hp: 0,
@@ -100,8 +97,7 @@ window.addEventListener("load", function () {
                         critRate: 0,
                         critDmg: 0,
                         nAtk: 0,
-                        dodge: 0,
-                        acc: 0
+                        dodge: 0
                     },
                     exp: {
                         expCurr: 0,
@@ -673,9 +669,6 @@ const enterDungeon = () => {
                 && es.atkSpd > 0 && es.atk >= 0 && es.def >= 0
                 && Number.isFinite(rw.exp) && Number.isFinite(rw.gold)) {
                 es.hpPercent = Math.round((es.hp / es.hpMax) * 100);
-                // Backfill dodge/acc for enemies saved before the hit/evasion system
-                if (!Number.isFinite(es.dodge)) es.dodge = 0;
-                if (!Number.isFinite(es.acc)) es.acc = 0;
                 enemy = savedEnemy;
                 restored = true;
             }
@@ -740,10 +733,9 @@ const calculateStats = () => {
     // critDmg capped so crits stay the "big hit" layer (~x5 on the 8% hit
     // band) instead of an unbounded one-shot multiplier
     player.stats.critDmg = Math.min((((typeof BAL !== "undefined" && BAL.misc) || {}).critDmgCap ?? 400), Math.max(0, playerCDmgBase + player.bonusStats.critDmg + player.equippedStats.critDmg));
-    // Dodge/accuracy: subtractive hit model — dodgeChance = dodge - attacker.acc,
-    // clamped at the roll site (75%), so the raw stat stays unbounded here.
+    // Dodge: player-only stat — enemies have no dodge/accuracy, so player
+    // dodge rolls raw at the roll site (75% cap).
     player.stats.dodge = Math.max(0, (player.baseStats.dodge || 0) + (player.bonusStats.dodge || 0) + (player.equippedStats.dodge || 0));
-    player.stats.acc = Math.max(0, (player.baseStats.acc || 0) + (player.bonusStats.acc || 0) + (player.equippedStats.acc || 0));
     // Devastator: attack speed penalty (balance.js: skills.devastator)
     if ((player.skills || []).includes("Devastator")) player.stats.atkSpd = player.stats.atkSpd * (1 - (((typeof BAL !== "undefined" && BAL.skills) || {}).devastator?.spd ?? 30) / 100);
 
@@ -1396,10 +1388,10 @@ const objectValidation = (persist = true) => {
     player.tempStats.atkSpd = player.tempStats.atkSpd || 0;
     // Defaults for fields dereferenced unconditionally elsewhere (old/imported saves)
     if (!player.bonusStats || typeof player.bonusStats !== "object") {
-        player.bonusStats = { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0, dodge: 0, acc: 0 };
+        player.bonusStats = { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0, dodge: 0 };
     }
     // Partial bonusStats (old saves) would NaN-poison stats on the next level-up
-    for (const k of ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns", "nAtk", "dodge", "acc"]) {
+    for (const k of ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns", "nAtk", "dodge"]) {
         if (!Number.isFinite(player.bonusStats[k])) player.bonusStats[k] = 0;
     }
     if (!player.exp || typeof player.exp !== "object") {
@@ -1411,11 +1403,9 @@ const objectValidation = (persist = true) => {
     if (player.exp.expMax <= 0) player.exp.expMax = 100;
     if (player.exp.expMaxLvl <= 0) player.exp.expMaxLvl = 100;
     if (!player.baseStats || typeof player.baseStats !== "object") {
-        player.baseStats = { hp: 100, atk: 10, def: 5, atkSpd: 1, critRate: 5, critDmg: 150, vamp: 0, dodge: 0, acc: 0 };
+        player.baseStats = { hp: 100, atk: 10, def: 5, atkSpd: 1, critRate: 5, critDmg: 150, vamp: 0, dodge: 0 };
     }
-    for (const k of ["dodge", "acc"]) {
-        if (!Number.isFinite(player.baseStats[k])) player.baseStats[k] = 0;
-    }
+    if (!Number.isFinite(player.baseStats.dodge)) player.baseStats.dodge = 0;
     if (!player.stats || typeof player.stats !== "object") {
         player.stats = {};
     }

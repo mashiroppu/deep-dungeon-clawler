@@ -31,7 +31,7 @@ const refreshCombatHp = () => {}; const continueExploring = () => {};
 var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
 `;
 const files = ["i18n.js", "utility.js", "elements.js", "music.js", "balance.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "equipment.js", "dungeon.js"];
-const expose = `;setVolume();globalThis.__t = { ABILITIES, runAbilityFx, useAbility, supporterTakeHit, dealSupporterDamage, supporterDmgMult, supporterBuffMult,
+const expose = `;setVolume();globalThis.__t = { ABILITIES, runAbilityFx, useAbility, supporterTakeHit, dealSupporterDamage, dealPlayerDamage, supporterDmgMult, supporterBuffMult,
     pushSupporterBuff, useSupporterAbility, requestAbilityCast, requestSupporterCast, clearAllyTargeting, combatSecondTick, SUPPORTERS,
     get pendingAllyAbility() { return pendingAllyAbility; },
     get enemy() { return enemy; }, get enemyDead() { return enemyDead; } };
@@ -158,6 +158,13 @@ check(player.supporter.stats.hp === 150 && player.supporter.hot.ticks === 2, "su
 player.supporter.buffs = [{ mult: 0.5, expire: Date.now() + 9999 }];
 check(close(T.supporterDmgMult(), 0.5), "legacy {mult} buff = damageTakenMult");
 player.supporter.buffs = [];
+
+// 15. always-hit: leftover dodge/acc fields (legacy saves) are ignored — attacks never miss
+T.enemy.stats.dodge = 50; T.enemy.dodge = 20; T.enemy.stats.acc = 50;
+player.stats.acc = 0;
+check(T.dealSupporterDamage(1).dodged === false, "supporter attack always hits (enemy dodge ignored)");
+check(T.dealPlayerDamage({ mult: 0.01 }).dodged === false, "player attack always hits (enemy dodge ignored)");
+check(T.ABILITIES.cleave.acc === undefined, "ability defs have no acc field");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

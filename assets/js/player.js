@@ -153,7 +153,6 @@ const playerLoadStats = () => {
     playerCdmgElement.innerHTML = (player.stats.critDmg).toFixed(2).replace(rx, "$1") + "%";
     playerThornsElement.innerHTML = ((player.bonusStats.thorns || 0) + ((player.equippedStats && player.equippedStats.thorns) || 0)).toFixed(2).replace(rx, "$1") + "%";
     playerDodgeElement.innerHTML = (player.stats.dodge || 0).toFixed(2).replace(rx, "$1") + "%";
-    playerAccElement.innerHTML = (player.stats.acc || 0).toFixed(2).replace(rx, "$1") + "%";
 
     // Player Bonus Stats
     document.querySelector("#bonus-stats").innerHTML = `
@@ -167,8 +166,7 @@ const playerLoadStats = () => {
     <p><i class="ra ra-lightning-bolt"></i>C.RATE+${player.bonusStats.critRate.toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-focused-lightning"></i>C.DMG+${player.bonusStats.critDmg.toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-crown-of-thorns"></i>THORN+${(player.bonusStats.thorns || 0).toFixed(2).replace(rx, "$1")}%</p>
-    <p><i class="fas fa-wind"></i>DODGE+${(player.bonusStats.dodge || 0).toFixed(2).replace(rx, "$1")}%</p>
-    <p><i class="fas fa-bullseye"></i>ACC+${(player.bonusStats.acc || 0).toFixed(2).replace(rx, "$1")}%</p>`;
+    <p><i class="fas fa-wind"></i>DODGE+${(player.bonusStats.dodge || 0).toFixed(2).replace(rx, "$1")}%</p>`;
 }
 
 // Lightweight in-combat HP bar refresh — for fast regen ticks that would
@@ -303,8 +301,6 @@ const lvlupPopup = () => {
         "critDmg": _pk.critDmg ?? 6,
         "thorns": _pk.thorns ?? 0.1,
         "nAtk": _pk.nAtk ?? 4,
-        "dodge": _pk.dodge ?? 1.5,
-        "acc": _pk.acc ?? 2
     };
     lvlRerollCount = 0;
     generateLvlStats(percentages);
@@ -318,7 +314,7 @@ const lvlRerollCost = () => (((typeof BAL !== "undefined" && BAL.levelUp) || {})
 const generateLvlStats = (percentages) => {
     lvlupLockUntil = performance.now() + 500;
     let selectedStats = [];
-    let stats = ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns", "dodge", "acc"];
+    let stats = ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns"];
     while (selectedStats.length < 3) {
         let randomIndex = Math.floor(Math.random() * stats.length);
         if (!selectedStats.includes(stats[randomIndex])) {

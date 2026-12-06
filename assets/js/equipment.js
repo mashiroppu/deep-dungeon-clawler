@@ -53,6 +53,7 @@ const AFFIXES = [
     { key: "penPct",    label: "PEN",    min: 1,  max: 5,  w: 1 },
     { key: "thorns",    label: "THORN",  min: 0.1,max: 0.3, w: 1 },
     { key: "dodge",     label: "DODGE",  min: 3,  max: 8,  w: 1 },
+    { key: "acc",       label: "ACC",    min: 3,  max: 8,  w: 1 },
     { key: "goldFind",  label: "G.FIND", min: 8,  max: 20, w: 1 },
     { key: "expFind",   label: "E.FIND", min: 8,  max: 20, w: 1 },
     { key: "cdr",       label: "CDR",    min: 4,  max: 12, w: 1 },
@@ -83,28 +84,54 @@ const AFFIXES = [
     { key: "rapidRegen",  label: "RAPID",     min: 0.05,max: 0.2,w: 0.35 },
     { key: "vengeance",   label: "VENGE",     min: 10, max: 40, w: 0.35 },
     { key: "bleeder",     label: "BLEED",     min: 8,  max: 20, w: 0.35 },
+    { key: "hateGain",    label: "HATE+",     min: 20, max: 50, w: 0.35 },
+    { key: "hateDmg",     label: "GRUDGE",    min: 5,  max: 25, w: 0.35 },
     // Hidden: +2% normal attack, never displayed anywhere
     { key: "secretAtk",   label: "",          min: 2,  max: 2,  w: 1, hidden: true },
 ];
+// balance.js overrides: BAL.affixRanges.<key> = { min?, max?, w? } — unlisted
+// keys keep the defaults above. pair affixes (hpRegen) can be overridden too.
+const _BAL_AFFIX = (typeof BAL !== "undefined" && BAL.affixRanges) || {};
+for (const _a of AFFIXES) {
+    for (const _t of [_a, _a.pair].filter(Boolean)) {
+        const _o = _BAL_AFFIX[_t.key];
+        if (!_o) continue;
+        if (_o.min != null) _t.min = _o.min;
+        if (_o.max != null) _t.max = _o.max;
+        if (_o.w != null) _t.w = _o.w;
+        // 上位帯(レアロール): hiChanceの確率で hiMin〜hiMax を抽選(critDmg等)
+        if (_o.hiMin != null) _t.hiMin = _o.hiMin;
+        if (_o.hiMax != null) _t.hiMax = _o.hiMax;
+        if (_o.hiChance != null) _t.hiChance = _o.hiChance;
+    }
+}
 // Stats that must never appear in item stat lines
 const HIDDEN_STAT_KEYS = new Set(["secretAtk"]);
-// Effective scaling for gear stats: floored at 1.1 so item stats always grow
+// balance.js section accessors — {} when balance.js is missing so `??` fallbacks fire
+const lootCfg = () => ((typeof BAL !== "undefined" && BAL.loot) || {});
+const gearStatsCfg = () => ((typeof BAL !== "undefined" && BAL.gearStats) || {});
+const smithCfg = () => ((typeof BAL !== "undefined" && BAL.smith) || {});
+// Effective scaling for gear stats: floored at gearScaleFloor so item stats always grow
 // with item level even when the curse baseline is 1.0 (NORMAL band, no totem).
-const gearScaling = () => Math.max(1.1, Math.min(2, (dungeon.settings.enemyScaling || 1) * warhornRewardMult()));
+const gearScaling = () => Math.max((gearStatsCfg().gearScaleFloor ?? 1.1), Math.min((gearStatsCfg().gearScaleCap ?? 2), (dungeon.settings.enemyScaling || 1) * warhornRewardMult()));
 // Proc-style affixes: mutually exclusive per item, and unique across all equipped gear
-const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder"]);
-const AFFIX_COUNT = { Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 };
-const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED" };
-const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder"]);
-const formatStatLine = (stat) => {
+const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg"]);
+const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
+const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE" };
+const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg"]);
+const formatStatLine = (stat, item) => {
     const keys = Object.keys(stat).filter(k => !HIDDEN_STAT_KEYS.has(k));
     if (!keys.length) return "";
+    const goldStats = item && Array.isArray(item.goldStats) ? new Set(item.goldStats) : null;
+    const goldMult = goldStats && goldStats.size ? 1 + goldEnhancePct(item) : 1;
     const parts = keys.map(key => {
         const label = STAT_LINE_LABEL[key] || key.replace(/([A-Z])/g, ".$1").replace(/crit/g, "c").toUpperCase();
-        const val = stat[key];
+        const boosted = goldStats && goldStats.has(key) && goldMult > 1;
+        let val = stat[key];
+        if (boosted) val = PCT_STATS.has(key) ? val * goldMult : Math.round(val * goldMult);
         const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
         const txt = PCT_STATS.has(key) ? val.toFixed(2).replace(rx, "$1") + "%" : String(val);
-        return `${label}+${txt}`;
+        return boosted ? `<span class="gold-stat">${label}+${txt}</span>` : `${label}+${txt}`;
     });
     return `<li>${parts.join(" ")}</li>`;
 };
@@ -141,8 +168,10 @@ const rollAffixes = (equipment) => {
         let pick = pool[pool.length - 1];
         for (const a of pool) { r -= a.w; if (r <= 0) { pick = a; break; } }
         usedAffix.add(pick.key);
-        const mult = equipment.rarity === "Heirloom" ? 1.5 : 1;
-        let val = Math.round(randomizeDecimal(pick.min, pick.max) * mult * 10) / 10;
+        const mult = equipment.rarity === "Heirloom" ? (gearStatsCfg().heirloomAffixMult ?? 1.5) : 1;
+        // 上位帯がある場合はhiChanceの確率で hiMin〜hiMax、通常は min〜max を抽選
+        const _hi = pick.hiChance && pick.hiMin != null && pick.hiMax != null && Math.random() < pick.hiChance;
+        let val = Math.round(randomizeDecimal(_hi ? pick.hiMin : pick.min, _hi ? pick.hiMax : pick.max) * mult * 10) / 10;
         // PEN is capped at 5% per item regardless of rarity multiplier
         if (pick.key === "penPct") val = Math.min(pick.max, val);
         let pairKey = null, pairVal = null;
@@ -172,10 +201,11 @@ const createEquipment = () => {
 
     // Generate random equipment attribute
     // Damage -> Weapon, Defense -> armor slot, Arcane -> MagicStone
+    const _ar = (lootCfg().attributeRoll) || {};
     const roll = Math.random();
-    if (roll < 0.40) {
+    if (roll < (_ar.damage ?? 0.40)) {
         equipment.attribute = "Damage";
-    } else if (roll < 0.85) {
+    } else if (roll < (_ar.defense ?? 0.85)) {
         equipment.attribute = "Defense";
     } else {
         equipment.attribute = "Arcane";
@@ -214,15 +244,15 @@ const createEquipment = () => {
         equipment.category = equipmentCategories[Math.floor(Math.random() * equipmentCategories.length)];
     }
 
-    // Generate random equipment rarity
-    const rarityChances = {
+    // Generate random equipment rarity (balance.js: loot.rarity overrides keys)
+    const rarityChances = Object.assign({
         "Common": 0.7,
         "Uncommon": 0.2,
         "Rare": 0.04,
         "Epic": 0.03,
         "Legendary": 0.02,
         "Heirloom": 0.01
-    };
+    }, lootCfg().rarity);
 
     const randomNumber = Math.random();
     let cumulativeChance = 0;
@@ -234,29 +264,13 @@ const createEquipment = () => {
             break;
         }
     }
+    // Partial loot.rarity overrides can leave the cumulative total < 1 — never roll "nothing"
+    if (equipment.rarity == null) equipment.rarity = "Common";
 
     // Determine number of times to loop based on equipment rarity
-    let loopCount;
-    switch (equipment.rarity) {
-        case "Common":
-            loopCount = 2;
-            break;
-        case "Uncommon":
-            loopCount = 3;
-            break;
-        case "Rare":
-            loopCount = 4;
-            break;
-        case "Epic":
-            loopCount = 5;
-            break;
-        case "Legendary":
-            loopCount = 6;
-            break;
-        case "Heirloom":
-            loopCount = 8;
-            break;
-    }
+    const _rollDefaults = { Common: 2, Uncommon: 3, Rare: 4, Epic: 5, Legendary: 6, Heirloom: 8 };
+    const _rolls = (lootCfg().statRolls) || {};
+    let loopCount = _rolls[equipment.rarity] ?? _rollDefaults[equipment.rarity] ?? _rollDefaults.Common;
 
     // Generate and append random stats to the stats array
     const physicalStats = ["atk", "atkSpd", "vamp", "critRate", "critDmg"];
@@ -282,12 +296,17 @@ const createEquipment = () => {
         statTypes = arcaneStats;
     }
     let equipmentValue = 0;
+    const _gs = gearStatsCfg();
+    const _caps = _gs.caps || {};
+    const _vm = _gs.valueMults || {};
     for (let i = 0; i < loopCount; i++) {
         let statType = statTypes[Math.floor(Math.random() * statTypes.length)];
 
-        // Stat scaling for equipment
-        const maxLvl = dungeon.progress.floor * dungeon.settings.enemyLvlGap + (dungeon.settings.enemyBaseLvl - 1);
-        const minLvl = maxLvl - (dungeon.settings.enemyLvlGap - 1);
+        // Stat scaling for equipment (balance.js: loot.lvlPerFloor/lvlBase/lvlSpread)
+        const _lt = lootCfg();
+        const _eqLvlPerFloor = _lt.lvlPerFloor ?? (dungeon.settings.enemyLvlGap || 5);
+        const maxLvl = dungeon.progress.floor * _eqLvlPerFloor + ((_lt.lvlBase != null ? _lt.lvlBase + 1 : dungeon.settings.enemyBaseLvl) - 1);
+        const minLvl = maxLvl - ((_lt.lvlSpread != null ? _lt.lvlSpread + 1 : dungeon.settings.enemyLvlGap) - 1);
         // Item level scales with dungeon floor with no cap (NG+ keeps growing)
         equipment.lvl = randomizeNum(minLvl, maxLvl);
         // Stat scaling and equipment tier Tier 10 cap.
@@ -296,10 +315,10 @@ const createEquipment = () => {
         const enemyScaling = gearScaling();
         let statMultiplier = (enemyScaling - 1) * equipment.lvl;
         equipment.tier = Math.round((enemyScaling - 1) * 10);
-        let hpScaling = (40 * randomizeDecimal(0.5, 1.5)) + ((40 * randomizeDecimal(0.5, 1.5)) * statMultiplier);
-        let atkDefScaling = (16 * randomizeDecimal(0.5, 1.5)) + ((16 * randomizeDecimal(0.5, 1.5)) * statMultiplier);
-        let cdAtkSpdScaling = (3 * randomizeDecimal(0.5, 1.5)) + ((3 * randomizeDecimal(0.5, 1.5)) * statMultiplier);
-        let crVampScaling = (2 * randomizeDecimal(0.5, 1.5)) + ((2 * randomizeDecimal(0.5, 1.5)) * statMultiplier);
+        let hpScaling = ((_gs.hpBase ?? 40) * randomizeDecimal(0.5, 1.5)) + (((_gs.hpBase ?? 40) * randomizeDecimal(0.5, 1.5)) * statMultiplier);
+        let atkDefScaling = ((_gs.atkDefBase ?? 16) * randomizeDecimal(0.5, 1.5)) + (((_gs.atkDefBase ?? 16) * randomizeDecimal(0.5, 1.5)) * statMultiplier);
+        let cdAtkSpdScaling = ((_gs.atkSpdBase ?? 3) * randomizeDecimal(0.5, 1.5)) + (((_gs.atkSpdBase ?? 3) * randomizeDecimal(0.5, 1.5)) * statMultiplier);
+        let crVampScaling = ((_gs.crVampBase ?? 2) * randomizeDecimal(0.5, 1.5)) + (((_gs.crVampBase ?? 2) * randomizeDecimal(0.5, 1.5)) * statMultiplier);
 
         // Set randomized numbers to respective stats and increment sell value
         if (statType === "hp") {
@@ -307,48 +326,40 @@ const createEquipment = () => {
             equipmentValue += statValue;
         } else if (statType === "atk") {
             statValue = randomizeNum(atkDefScaling * 0.5, atkDefScaling);
-            equipmentValue += statValue * 2.5;
+            equipmentValue += statValue * (_vm.atkDef ?? 2.5);
         } else if (statType === "def") {
             statValue = randomizeNum(atkDefScaling * 0.5, atkDefScaling);
-            equipmentValue += statValue * 2.5;
+            equipmentValue += statValue * (_vm.atkDef ?? 2.5);
         } else if (statType === "atkSpd") {
             statValue = randomizeDecimal(cdAtkSpdScaling * 0.5, cdAtkSpdScaling);
-            if (statValue > 15) {
-                statValue = 15 * randomizeDecimal(0.5, 1);
+            if (statValue > (_caps.atkSpd ?? 15)) {
+                statValue = (_caps.atkSpd ?? 15) * randomizeDecimal(0.5, 1);
                 loopCount++;
             }
-            equipmentValue += statValue * 8.33;
+            equipmentValue += statValue * (_vm.atkSpd ?? 8.33);
         } else if (statType === "vamp") {
             statValue = randomizeDecimal(crVampScaling * 0.5, crVampScaling);
-            if (statValue > 8) {
-                statValue = 8 * randomizeDecimal(0.5, 1);
+            if (statValue > (_caps.vamp ?? 8)) {
+                statValue = (_caps.vamp ?? 8) * randomizeDecimal(0.5, 1);
                 loopCount++;
             }
-            equipmentValue += statValue * 20.83;
+            equipmentValue += statValue * (_vm.crVamp ?? 20.83);
         } else if (statType === "critRate") {
             statValue = randomizeDecimal(crVampScaling * 0.5, crVampScaling);
-            if (statValue > 10) {
-                statValue = 10 * randomizeDecimal(0.5, 1);
+            if (statValue > (_caps.critRate ?? 10)) {
+                statValue = (_caps.critRate ?? 10) * randomizeDecimal(0.5, 1);
                 loopCount++;
             }
-            equipmentValue += statValue * 20.83;
+            equipmentValue += statValue * (_vm.crVamp ?? 20.83);
         } else if (statType === "critDmg") {
             statValue = randomizeDecimal(cdAtkSpdScaling * 0.5, cdAtkSpdScaling);
-            equipmentValue += statValue * 8.33;
+            equipmentValue += statValue * (_vm.atkSpd ?? 8.33);
         }
 
         // Cap maximum stat rolls for equipment rarities
-        if (equipment.rarity == "Common" && loopCount > 3) {
-            loopCount--;
-        } else if (equipment.rarity == "Uncommon" && loopCount > 4) {
-            loopCount--;
-        } else if (equipment.rarity == "Rare" && loopCount > 5) {
-            loopCount--;
-        } else if (equipment.rarity == "Epic" && loopCount > 6) {
-            loopCount--;
-        } else if (equipment.rarity == "Legendary" && loopCount > 7) {
-            loopCount--;
-        } else if (equipment.rarity == "Heirloom" && loopCount > 9) {
+        const _rcDefaults = { Common: 3, Uncommon: 4, Rare: 5, Epic: 6, Legendary: 7, Heirloom: 9 };
+        const _rc = ((lootCfg().statRollCaps) || {})[equipment.rarity] ?? _rcDefaults[equipment.rarity];
+        if (loopCount > _rc) {
             loopCount--;
         }
 
@@ -378,8 +389,8 @@ const createEquipment = () => {
     }
     // Affixes (Rare and above)
     rollAffixes(equipment);
-    equipmentValue += equipment.affixes.reduce((sum, a) => sum + a.value + (a.pairValue || 0), 0) * 25;
-    equipment.value = Math.round(equipmentValue * 3);
+    equipmentValue += equipment.affixes.reduce((sum, a) => sum + a.value + (a.pairValue || 0), 0) * (_vm.affix ?? 25);
+    equipment.value = Math.round(equipmentValue * (_vm.final ?? 3));
     const autoSold = shouldAutoSell(equipment);
     if (autoSold) {
         autoSellItem(equipment);
@@ -498,7 +509,7 @@ const showItemInfo = (item, icon, type, i) => {
                 <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <p class="slot-line">${t("eq.slot")}: ${slotLabel(item.type)}${item.type === "Weapon" ? ` — <span class="${isProficientWeapon(item) ? "proficient" : "improper"}">${isProficientWeapon(item) ? t("eq.proficient") : t("eq.improper")}</span>` : ""}</p>
-                <ul>${item.stats.map(formatStatLine).join('')}</ul>
+                <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
                     <button id="sell-equip" ${item.locked ? "disabled" : ""}><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
@@ -886,7 +897,7 @@ const rescaleItemStats = (item, oldLvl) => {
 };
 // Gold enhancement: per-item tiers bought with gold (see blacksmith below).
 // Each tier adds its fraction to the item's stat values, cumulatively.
-const GOLD_ENHANCE_TIERS = [
+const GOLD_ENHANCE_TIERS = (Array.isArray(smithCfg().goldTiers) && smithCfg().goldTiers.length) ? smithCfg().goldTiers : [
     { cost: 10000,  pct: 1 / 10 },
     { cost: 25000,  pct: 1 / 8 },
     { cost: 50000,  pct: 1 / 6 },
@@ -920,6 +931,7 @@ const applyEquipmentStats = () => {
         penPct: 0,
         thorns: 0,
         dodge: 0,
+        acc: 0,
         goldFind: 0,
         expFind: 0,
         cdr: 0,
@@ -947,7 +959,9 @@ const applyEquipmentStats = () => {
         fury75: 0,
         rapidRegen: 0,
         vengeance: 0,
-        bleeder: 0
+        bleeder: 0,
+        hateGain: 0,
+        hateDmg: 0
     };
 
     // Deduplicate proc affixes across equipped items (first equipped wins)
@@ -972,7 +986,7 @@ const applyEquipmentStats = () => {
                 keys.forEach(k => { if (SPECIAL_AFFIX_KEYS.has(k)) seenSpecial.add(k); });
             }
             const goldMult = 1 + goldEnhancePct(item);
-            const goldStats = new Set(item.goldStats || []);
+            const goldStats = new Set(Array.isArray(item.goldStats) ? item.goldStats : []);
             for (const key in stat) {
                 const v = Number(stat[key]);
                 if (!Number.isFinite(v)) continue; // NaN stats would poison every derived stat
@@ -1049,7 +1063,13 @@ const showSalvageModal = () => {
     cfg.keepAffixes = Array.isArray(cfg.keepAffixes) ? cfg.keepAffixes : [];
     cfg.sellAffixes = Array.isArray(cfg.sellAffixes) ? cfg.sellAffixes : [];
     const invDim = document.querySelector('#inventory');
+    const dimDungeon = document.querySelector('#dungeon-main');
     invDim.style.filter = "brightness(50%)";
+    // The trash button lives in the header — the inventory may not be open, so
+    // dim the dungeon itself unless openInventory already dimmed it.
+    const dimDungeonHere = !inventoryOpen;
+    if (dimDungeonHere) dimDungeon.style.filter = "brightness(50%)";
+    dungeon.status.exploring = false;
     defaultModalElement.style.display = "flex";
 
     const affixChips = (key) => AFFIXES.filter(a => a.label).map(a =>
@@ -1108,6 +1128,8 @@ const showSalvageModal = () => {
         defaultModalElement.style.display = "none";
         defaultModalElement.innerHTML = "";
         invDim.style.filter = "brightness(100%)";
+        if (dimDungeonHere) dimDungeon.style.filter = "brightness(100%)";
+        continueExploring();
     };
     render();
 };
@@ -1150,8 +1172,11 @@ const normalizeImportedItem = (raw) => {
         const tags = raw.tags.filter(tg => typeof tg === "string").map(tg => tg.slice(0, 9).replace(/[<>]/g, "")).filter(Boolean).slice(0, 3);
         if (tags.length) item.tags = tags;
     }
+    // goldStats: chosen enhance stats must be enhanceable and actually exist on the item
     if (Array.isArray(raw.goldStats)) {
-        const gs = raw.goldStats.filter(k => typeof k === "string").slice(0, 2);
+        const present = new Set();
+        for (const s of item.stats) for (const k in s) present.add(k);
+        const gs = raw.goldStats.filter(k => typeof k === "string" && ENHANCEABLE_STATS.includes(k) && present.has(k)).slice(0, 2);
         if (gs.length) item.goldStats = gs;
     }
     if (item.lvl == null) item.lvl = 1;
@@ -1190,7 +1215,7 @@ const createEquipmentPrint = (condition) => {
         <div class="primary-panel" style="padding: 0.5rem; margin-top: 0.5rem;">
                 <h4 class="${item.rarity}"><b>${item.icon}${itemName(item)}</b></h4>
                 <h5 class="${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
-                <ul>${item.stats.map(formatStatLine).join('')}</ul>
+                <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
         </div>`;
     if (condition == "combat") {
         addCombatLog(tParams("cb.itemDropped", { name: enemy.name, r: item.rarity, item: itemName(item), panel }));
@@ -1210,12 +1235,11 @@ const carryCandidates = () => {
 };
 
 // On death, warded gear moves to player.wardedItems; progressReset returns it
-// to the inventory at the start of the next run. The legacy account-wide
-// Crystal Ward treats ALL carried gear as warded.
+// to the inventory at the start of the next run.
 const stashWardedItems = () => {
     player.wardedItems = player.wardedItems || [];
     for (;;) {
-        const c = carryCandidates().find(c => c.item.warded || player.crystalWard);
+        const c = carryCandidates().find(c => c.item.warded);
         if (!c) break;
         if (c.src === "inv") player.inventory.equipment.splice(c.idx, 1);
         else player.equipped.splice(c.idx, 1);
@@ -1264,11 +1288,10 @@ const applyEquipPreset = (uids) => {
     return accepted.length;
 };
 
-// ========== Blacksmith (per-item gold enhance / crystal rank / crystal ward) ==========
-const CRYSTAL_WARD_COST = 100;
-const ITEM_WARD_COST = 50; // per-item ward price at the blacksmith
-const RANK_UP_COST = 10;
-const LEVEL_UP_MAX = 10; // crystal level-ups per item, permanent across the save
+// ========== Blacksmith (per-item gold enhance / crystal rank / item ward) ==========
+const ITEM_WARD_COST = smithCfg().wardCost ?? 50; // per-item ward price at the blacksmith
+const RANK_UP_COST = smithCfg().rankUpCost ?? 10;
+const LEVEL_UP_MAX = smithCfg().levelUpMax ?? 10; // crystal level-ups per item, permanent across the save
 
 // Inventory entries are JSON strings; a corrupt/imported entry must not crash callers
 const parseItemSafe = (s) => {
@@ -1321,7 +1344,7 @@ const levelUpItem = (src, idx) => {
     const oldLvl = item.lvl || 1;
     if (item.lvBase == null) item.lvBase = item.lvl - itemLvBonus(item);
     item.lvUps = (item.lvUps || 0) + 1;
-    item.lvl = oldLvl + Math.max(1, Math.round(oldLvl * 0.25));
+    item.lvl = oldLvl + Math.max(1, Math.round(oldLvl * (smithCfg().levelUpPct ?? 0.25)));
     rescaleItemStats(item, oldLvl);
     delete item.upgLvl;
     delete item.rank;
@@ -1332,16 +1355,7 @@ const levelUpItem = (src, idx) => {
     return true;
 };
 
-const buyCrystalWard = () => {
-    if (player.crystalWard || (player.crystals || 0) < CRYSTAL_WARD_COST) { sfxDeny.play(); return false; }
-    player.crystals -= CRYSTAL_WARD_COST;
-    player.crystalWard = true;
-    saveData();
-    sfxConfirm.play();
-    return true;
-};
-
-// Per-item Crystal Ward: this gear auto-stashes on death and returns next run
+// Per-item Ward: this gear auto-stashes on death and returns next run
 const buyItemWard = (src, idx) => {
     const item = itemAt(src, idx);
     if (!item || item.warded || (player.crystals || 0) < ITEM_WARD_COST) { sfxDeny.play(); return false; }
@@ -1380,10 +1394,6 @@ const showBlacksmithModal = (onDone) => {
                 </p>
             </div>
 
-            ${player.crystalWard
-                ? `<div class="smith-ward"><p class="smith-ward-owned"><i class="fas fa-shield-alt"></i> ${t("smith.owned")}</p></div>`
-                : ""}
-
             <h4 class="smith-section"><i class="fas fa-hammer"></i> ${t("smith.items")}</h4>
             <p class="legacy-hint">${t("smith.hint")}</p>
             <div class="smith-item-list">
@@ -1413,7 +1423,7 @@ const showBlacksmithModal = (onDone) => {
                                 ${gMaxed ? t("smith.enhMax") : `+${pctLabel(nextG.pct)}% · ${nFormatter(nextG.cost)}G`}
                             </button>
                             <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < RANK_UP_COST || lvMaxed || lvUsed ? "disabled" : ""}
-                                title="${t("smith.rankUp")}">
+                                title="${tParams("smith.rankUp", { n: RANK_UP_COST, pct: Math.round((smithCfg().levelUpPct ?? 0.25) * 100), max: LEVEL_UP_MAX })}">
                                 ${lvMaxed ? "MAX" : `Lv↑ ${RANK_UP_COST}◆ · ${lvUps}/${LEVEL_UP_MAX}`}
                             </button>
                             <button class="smith-buy smith-item-ward" data-ward="${c.src}:${c.idx}" ${warded || (player.crystals || 0) < ITEM_WARD_COST ? "disabled" : ""}
@@ -1430,8 +1440,6 @@ const showBlacksmithModal = (onDone) => {
             </div>
         </div>`;
 
-        const wardBtn = defaultModalElement.querySelector("#smith-ward-buy");
-        if (wardBtn) wardBtn.onclick = () => { buyCrystalWard(); render(); };
         defaultModalElement.querySelectorAll("[data-gold]").forEach(btn => {
             btn.onclick = () => {
                 const [src, idx] = btn.dataset.gold.split(":");

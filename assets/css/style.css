@@ -516,7 +516,9 @@ button:focus {
     #enemy-sprite-wrap { height: 6.5rem; }
     #combatPanel .dmg-container { height: 2rem; }
     #combatPanel .battle-info-panel { padding: 0.4rem; margin: 0 0.25rem; gap: 0.2rem; }
-    #combatPanel #ability-bar { gap: 4px; margin: 4px 0; }
+    #combatPanel #partyRow { margin: 0 0.25rem; gap: 0.25rem; }
+    #combatPanel #partyRow .party-card.battle-info-panel { margin: 0; }
+    #combatPanel #ability-bar, #combatPanel #supporter-ability-bar { gap: 4px; margin: 4px 0; }
     #combatPanel .ability-btn { width: 46px; height: 46px; font-size: 2.625rem; }
     #combatPanel .logBox { min-height: 4rem; }
     #speed-ctl { right: 0.15rem; padding: 0.35rem 0.15rem 0.45rem; transform: translateY(calc(-50% + 16px)); }
@@ -1217,6 +1219,7 @@ header button i {
     vertical-align: middle;
 }
 .gold-badge.max { border-color: #888; color: #aaa; }
+.gold-stat { color: #ffd700; font-weight: bold; }
 .smith-section {
     margin: 0.7rem 0 0.25rem;
     font-size: 0.85rem;
@@ -1263,25 +1266,6 @@ header button i {
     margin: 0.25rem 0 0;
     font-size: 0.85rem;
 }
-.smith-ward { margin-bottom: 0.3rem; }
-.smith-ward-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    width: 100%;
-    padding: 0.5rem 0.7rem;
-    background: linear-gradient(180deg, #2b3a2b, #1d2a1d);
-    border: 1px solid #4a8a4a;
-    color: #b8e6b8;
-    border-radius: 6px;
-    cursor: pointer;
-    text-align: left;
-}
-.smith-ward-btn em { font-style: normal; color: #ffd700; font-size: 0.75rem; }
-.smith-ward-btn:hover:not(:disabled) { background: linear-gradient(180deg, #355035, #243324); }
-.smith-ward-btn:disabled { opacity: 0.45; cursor: default; }
-.smith-ward-owned { color: #7ec8e3; font-size: 0.8rem; margin: 0; }
 .smith-item-list {
     display: flex;
     flex-direction: column;
@@ -1494,7 +1478,7 @@ button:active {
 .empty-bar {
     background-color: #26262f;
 }
-#player-hp-battle.current.low-hp {
+.party-card .battle-bar.current.low-hp {
     animation: lowhp-pulse 0.9s ease-in-out infinite;
 }
 @keyframes lowhp-pulse {
@@ -1555,9 +1539,111 @@ button:active {
     0%   { filter: brightness(3) saturate(3) hue-rotate(-70deg) sepia(1); }
     100% { filter: none; }
 }
-#playerPanel.player-hit {
+.party-card.player-hit {
     animation: playerhit 0.3s ease-out;
 }
+
+/* ---- Party cards: player + supporter (案B: 敵パネル直下・ログ直上) ---- */
+#partyRow {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0 0.5rem;
+    flex-shrink: 0;
+}
+.party-card.battle-info-panel {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    position: relative;
+}
+
+/* ---- Ally-target picking: 対象選択モード中のハイライト ---- */
+#combatPanel.targeting .party-card.targetable {
+    cursor: pointer;
+    box-shadow: 0 0 0 2px #ffd968 inset;
+}
+#combatPanel.targeting .party-card.targetable:hover {
+    box-shadow: 0 0 0 2px #fff0a0 inset, 0 0 10px rgba(255, 217, 104, 0.45);
+}
+#combatPanel.targeting .party-card:not(.targetable) {
+    opacity: 0.55;
+}
+.ability-btn.awaiting {
+    outline: 2px solid #ffd968;
+    outline-offset: -2px;
+}
+.party-card .pc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.4rem;
+}
+.party-card .pc-head p {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hate-chip {
+    font-size: 0.62rem;
+    color: #9db4d8;
+    border: 1px solid #3a4a63;
+    border-radius: 3px;
+    padding: 0.05rem 0.3rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+/* Hate gauge: 2本目バー(サポーターの被弾割合。EXPバーの紫色と区別して青系) */
+.bb-hate {
+    height: 0.4rem;
+}
+.empty-bar.bb-hate {
+    position: relative;
+    border: 1px solid #000;
+    border-radius: 2px;
+    background: #14121f;
+    overflow: hidden;
+}
+.battle-bar.current.bb-hate {
+    background-image: linear-gradient(180deg, #6fa8ff 0%, #2f5fc9 50%, #1a3a86 100%);
+}
+/* Supporter death: card dims & grays out until the next battle */
+.party-card.party-dead {
+    filter: grayscale(0.9) brightness(0.55);
+}
+/* ability bars inside cards keep the existing button visuals */
+#supporter-ability-bar {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 6px 0 0;
+}
+#partyRow #ability-bar { margin: 6px 0 0; }
+
+/* ---- PC-only gate: block mobile devices & narrow viewports entirely ---- */
+#pc-block {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    background: #0a0a12;
+    color: var(--ink);
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem;
+}
+@media (max-width: 768px) { #pc-block { display: flex; } }
+html.is-mobile-blocked #pc-block { display: flex; }
+.pc-block-inner h1 {
+    font-size: 1.3rem;
+    margin: 1rem 0 0.5rem;
+    color: var(--gold);
+    letter-spacing: 0.12em;
+}
+.pc-block-inner p { color: var(--ink); opacity: 0.75; font-size: 0.85rem; line-height: 1.6; max-width: 22rem; }
+.pc-block-inner i { color: var(--gold-dim); }
 @keyframes playerhit {
     0%   { box-shadow: inset 0 0 0 3px rgba(255, 45, 45, 0.8), inset 0 0 30px rgba(255, 0, 0, 0.4); }
     100% { box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.03); }
@@ -1982,6 +2068,12 @@ button:not(.ability-btn):hover::after {
     letter-spacing: 0.1em;
 }
 
+/* ---- Stats/Bonus箱: 文字とSVGアイコンをまとめて~20%縮小 ---- */
+#base-stats,
+#bonus-stats {
+    font-size: 0.88em;
+}
+
 /* ---- メイン行動ボタンと選択肢: 金の縁を意識させる ---- */
 .dungeon-btns {
     display: flex;
@@ -2295,3 +2387,5 @@ button:not(.ability-btn):hover::after {
     cursor: pointer;
     z-index: 2;
 }
+
+

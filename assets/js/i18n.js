@@ -12,6 +12,8 @@ const setLang = (l) => {
 const STRINGS = {
     // ---- Title / Character creation ----
     "title.tap":            { en: "Tap to explore the dungeon", ja: "タップしてダンジョンを探索" },
+    "pcblock.title":        { en: "This game is designed for PC", ja: "このゲームはPC専用です" },
+    "pcblock.msg":          { en: "Please play on a desktop browser with a window at least 768px wide.", ja: "PCのブラウザで、幅768px以上のウィンドウでプレイしてください。" },
     "cc.title":             { en: "What is your name?", ja: "あなたの名前は？" },
     "common.confirm":       { en: "Confirm", ja: "決定" },
     "name.err.special":     { en: "Name cannot contain special characters!", ja: "名前に記号は使えません！" },
@@ -278,10 +280,7 @@ const STRINGS = {
     "smith.noStats":        { en: "This item has no enhanceable stats.", ja: "このアイテムに強化可能な能力がありません。" },
     "smith.enhanceStatus":  { en: "Gold enhance level: {t}/{max}", ja: "ゴールド強化レベル: {t}/{max}" },
     "smith.enhMax":         { en: "MAX", ja: "MAX" },
-    "smith.owned":          { en: "Owned", ja: "強化済み" },
-    "smith.ward":           { en: "Crystal Ward — gear is never lost on death (auto-stored, returned next run)", ja: "クリスタルワード — 死亡しても装備が失われない（自動で倉庫へ保管され次のランで返還）" },
-    "smith.rankUp":         { en: "Level Up — 10 crystals (+25% Lv, max 10 per item)", ja: "レベルアップ — クリスタル10個（現在Lvの+25%、1アイテム最大10回）" },
-    "smith.wardBuy":        { en: "Buy — {n} crystals", ja: "購入 — クリスタル{n}個" },
+    "smith.rankUp":         { en: "Level Up — {n} crystals (+{pct}% Lv, max {max} per item)", ja: "レベルアップ — クリスタル{n}個（現在Lvの+{pct}%、1アイテム最大{max}回）" },
     "smith.rankMax":        { en: "MAX LV", ja: "レベルMAX" },
     "smith.wardItem":       { en: "Ward — {n} crystals (this item survives death and returns next run)", ja: "ワード — クリスタル{n}個（この装備は死亡時に失われず次のランで返還）" },
     "smith.wardedTag":      { en: "Warded", ja: "ワード済" },
@@ -293,12 +292,14 @@ const STRINGS = {
     "cb.secondWind":        { en: "{name} refuses to fall! (Second Wind)", ja: "{name}は倒れない！（Second Wind）" },
     "cb.trueInvuln":        { en: "{name} becomes untouchable for {s}s!", ja: "{name}が{s}秒間無敵になった！" },
     "cb.died":              { en: "You died!", ja: "あなたは死亡した！" },
+    "cb.sup.died":          { en: "{name} is down!", ja: "{name}は倒れた！" },
+    "cb.sup.cast":          { en: "{name} uses {ab}!", ja: "{name}が{ab}を発動！" },
     "cb.explode":           { en: "{name} explodes! You take {dmg} damage.", ja: "{name}が爆発した！{dmg}のダメージを受けた。" },
     "cb.enemyDied":         { en: "{name} died! ({time})", ja: "{name}を倒した！（{time}）" },
     "cb.earnedExp":         { en: "You earned {exp} exp.", ja: "{exp} EXPを獲得した。" },
     "cb.droppedGold":       { en: "{name} dropped {icon}{g} gold.", ja: "{name}が{icon}{g}ゴールドを落とした。" },
     "cb.drainKill":         { en: "{name} drains {hp} HP from the kill!", ja: "{name}がキルから{hp}HPを吸収した！" },
-    "cb.dealt":             { en: "{name} dealt {dmg} {type} to {target}.", ja: "{name}が{target}に{dmg}{type}のダメージを与えた。" },
+    "cb.dealt":             { en: "{name} dealt {dmg} to {target}.", ja: "{name}が{target}に{dmg}を与えた。" },
     "cb.afterimages":       { en: "{name}'s afterimages strike {n} more time{s}!", ja: "{name}の残像がさらに{n}回攻撃した！" },
     "cb.fragments":         { en: "{name}'s attack bursts into {n} fragment{s}!", ja: "{name}の攻撃が{n}つの破片に分裂した！" },
     "cb.flourish":          { en: "{name} flourishes — {target} is struck twice!", ja: "{name}の華麗な連撃が{target}に炸裂した！" },
@@ -307,7 +308,7 @@ const STRINGS = {
     "cb.piercesGuard":      { en: "{name}'s attack pierces {target}'s guard!", ja: "{name}の攻撃は{target}の防御を貫いた！" },
     "cb.passesThrough":     { en: "{name}'s attack passes through {target}!", ja: "{name}の攻撃は{target}を通り抜けた！" },
     "cb.reflects":          { en: "{name} reflects {dmg} damage!", ja: "{name}が{dmg}のダメージを反射した！" },
-    "cb.dealtShield":       { en: "{name} dealt {dmg} {type} to {target}.{abs}", ja: "{name}が{target}に{dmg}{type}のダメージを与えた。{abs}" },
+    "cb.dealtShield":       { en: "{name} dealt {dmg} to {target}.{abs}", ja: "{name}が{target}に{dmg}を与えた。{abs}" },
     "cb.shieldAbsorbed":    { en: " (Shield absorbed {abs})", ja: "（シールドが{abs}を吸収）" },
     "cb.levelUp":           { en: "You leveled up! (Lv.{from} > Lv.{to})", ja: "レベルアップした！（Lv.{from} > Lv.{to}）" },
     "cb.itemDropped":       { en: "{name} dropped <span class=\"{r}\">{item}</span>.<br>{panel}", ja: "{name}が<span class=\"{r}\">{item}</span>を落とした。<br>{panel}" },
@@ -327,6 +328,7 @@ const STRINGS = {
     "cb.ab.timeSlows":      { en: "{name}'s time slows! (ATK.SPD -50% for 6s)", ja: "{name}の時間が遅くなった！（6秒間ATK.SPD-50%）" },
     "cb.ab.shieldWall":     { en: "{name} raises a shield wall! (Shield: {s}, -25% damage taken for 8s)", ja: "{name}がシールドの壁を展開した！（シールド:{s}、8秒間被ダメージ-25%）" },
     "cb.ab.warcry":         { en: "{name} lets out a war cry! (+35% damage for 12s)", ja: "{name}が戦意を高らかに上げた！（12秒間ダメージ+35%）" },
+    "cb.ab.pickTarget":     { en: "Choose a target — click a party member. (Esc / right-click to cancel)", ja: "対象を選択 — パーティメンバーをクリック（Esc / 右クリックでキャンセル）" },
     "cb.ab.oath":           { en: "{name} swears an undying oath! (Regen 3% max HP/s for 10s)", ja: "{name}が不死の誓いを立てた！（10秒間最大HPの3%/秒回復）" },
     "cb.ab.executes":       { en: "{name} executes {target}!", ja: "{name}が{target}を処刑した！" },
     "cb.ab.petrifying":     { en: "{name} is petrifying... ({n}/5 stacks)", ja: "{name}が石化しつつある…（{n}/5スタック）" },
@@ -366,16 +368,45 @@ const STRINGS = {
     "cc.classdesc.rogue":   { en: "Speed star. High ATK.SPD and crit rate.", ja: "スピードスター。高いATK.SPDとクリティカル率。" },
     "cc.classdesc.lancer":  { en: "Reach fighter. High ATK.SPD, solid ATK/DEF.", ja: "リーチファイター。高いATK.SPDと安定したATK/DEF。" },
     "cc.classdesc.paladin": { en: "Holy defender. Reflects damage, shields and heals.", ja: "聖なる防御者。ダメージ反射・シールド・回復。" },
-    "cc.diffdesc.normal":   { en: "Floors 1-20. The baseline difficulty.", ja: "フロア1-20。基準となる難易度。" },
-    "cc.diffdesc.hard":     { en: "Floors 21-40. Enemies: +15% HP, +10% ATK.SPD, +5% ATK, +10% DEF.", ja: "フロア21-40。敵: HP+15%、ATK.SPD+10%、ATK+5%、DEF+10%。" },
-    "cc.diffdesc.terror":   { en: "Floors 41-60. Enemies: +25% HP, +15% ATK.SPD, +10% ATK, +15% DEF.", ja: "フロア41-60。敵: HP+25%、ATK.SPD+15%、ATK+10%、DEF+15%。" },
-    "cc.diffdesc.abyss":    { en: "Floors 61-80. Enemies: +40% HP, +20% ATK.SPD, +25% ATK, +20% DEF.", ja: "フロア61-80。敵: HP+40%、ATK.SPD+20%、ATK+25%、DEF+20%。" },
-    "cc.diffdesc.inferno":  { en: "Floors 81-100. Enemies: +50% HP, +25% ATK.SPD, +30% ATK, +25% DEF.", ja: "フロア81-100。敵: HP+50%、ATK.SPD+25%、ATK+30%、DEF+25%。" },
-    "cc.diffdesc.eclipse":  { en: "Floors 101-120. Enemies: +60% HP, +30% ATK.SPD, +40% ATK, +30% DEF.", ja: "フロア101-120。敵: HP+60%、ATK.SPD+30%、ATK+40%、DEF+30%。" },
-    "cc.diffdesc.oblivion": { en: "Floors 121-140. Enemies: +80% HP, +30% ATK.SPD, +50% ATK, +35% DEF.", ja: "フロア121-140。敵: HP+80%、ATK.SPD+30%、ATK+50%、DEF+35%。" },
-    "cc.diffdesc.genesis":  { en: "Floors 141-160. Enemies: +100% HP, +50% ATK.SPD, +60% ATK, +40% DEF.", ja: "フロア141-160。敵: HP+100%、ATK.SPD+50%、ATK+60%、DEF+40%。" },
-    "cc.diffdesc.apocalypse": { en: "Floors 161-180. Enemies: +130% HP, +60% ATK.SPD, +80% ATK, +45% DEF.", ja: "フロア161-180。敵: HP+130%、ATK.SPD+60%、ATK+80%、DEF+45%。" },
-    "cc.diffdesc.omega":    { en: "Floors 181-200. Enemies: +160% HP, +75% ATK.SPD, +100% ATK, +50% DEF. Final difficulty. Clearing it unlocks NG+ cycles.", ja: "フロア181-200。敵: HP+160%、ATK.SPD+75%、ATK+100%、DEF+50%。最終難易度。制覇するとNG+周回が解放される。" },
+    "cc.diffdesc.normal":   { en: "Floors {range}. The baseline difficulty.", ja: "フロア{range}。基準となる難易度。" },
+    "cc.diffdesc.hard":     { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.terror":   { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.abyss":    { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.inferno":  { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.eclipse":  { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.oblivion": { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.genesis":  { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.apocalypse": { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。" },
+    "cc.diffdesc.omega":    { en: "Floors {range}. Enemies: +{hp}% HP, +{spd}% ATK.SPD, +{atk}% ATK, +{def}% DEF. Final difficulty. Clearing it unlocks NG+ cycles.", ja: "フロア{range}。敵: HP+{hp}%、ATK.SPD+{spd}%、ATK+{atk}%、DEF+{def}%。最終難易度。制覇するとNG+周回が解放される。" },
+
+    // ---- Supporter selection ----
+    "cc.supporter":         { en: "Supporter", ja: "サポーター" },
+    "sup.none":             { en: "None", ja: "なし" },
+    "sup.guardian":         { en: "Guardian", ja: "ガーディアン" },
+    "sup.cleric":           { en: "Cleric", ja: "クレリック" },
+    "sup.hate":             { en: "HT", ja: "HT" },
+    "cc.supdesc.none":      { en: "Fight alone without a supporter.", ja: "サポーターを連れずに単独で挑む。" },
+    "cc.supdesc.guardian":  { en: "A shield-bearer who draws enemy attacks and naturally takes 20% less damage. Provoke / Bulwark / Shield Slam.", ja: "敵の攻撃を引き受ける盾役。常時ダメージ20%軽減。挑発/鉄壁/シールドスラム。" },
+    "cc.supdesc.cleric":    { en: "A healer who supports from the backline and restores 1% of the hero's HP each second in battle. Heal / Blessing / Smite.", ja: "後衛から回復と支援を行う僧侶。戦闘中は主人公を毎秒最大HPの1%ずつ回復する。ヒール/祝福/スマイト。" },
+
+    // Supporter ability names (tooltips + combat log)
+    "sup.ab.s_provoke":     { en: "Provoke", ja: "挑発" },
+    "sup.ab.s_bulwark":     { en: "Bulwark", ja: "鉄壁" },
+    "sup.ab.s_slam":        { en: "Shield Slam", ja: "シールドスラム" },
+    "sup.ab.s_heal":        { en: "Heal", ja: "ヒール" },
+    "sup.ab.s_blessing":    { en: "Blessing", ja: "祝福" },
+    "sup.ab.s_smite":       { en: "Smite", ja: "スマイト" },
+
+    // Supporter ability descriptions (tooltip)
+    "sup.abdesc.s_provoke":  { en: "Draw all enemy attacks to this ally for {sec}s.", ja: "{sec}秒間、敵の攻撃を全て自身に引き付ける。" },
+    "sup.abdesc.s_bulwark":  { en: "Take {pct}% less damage for {sec}s.", ja: "{sec}秒間、受けるダメージを{pct}%軽減する。" },
+    "sup.abdesc.s_slam":     { en: "Deal {pct}% ATK damage to the enemy.", ja: "敵にATKの{pct}%ダメージを与える。" },
+    "sup.abdesc.s_heal":     { en: "Heal the hero for {pct}% of max HP.", ja: "主人公のHPを最大値の{pct}%回復する。" },
+    "sup.abdesc.s_blessing": { en: "The hero deals +{pct}% damage for {sec}s.", ja: "{sec}秒間、主人公の与ダメージを+{pct}%する。" },
+    "sup.abdesc.s_smite":    { en: "Deal {pct}% ATK damage to the enemy.", ja: "敵にATKの{pct}%ダメージを与える。" },
+    "sup.hate.desc":         { en: "Share of enemy attacks drawn by this ally", ja: "敵の攻撃を引き受ける割合" },
+    "sup.hateP.desc":        { en: "Share of enemy attacks drawn by you", ja: "敵の攻撃を引き受ける割合(あなた)" },
+    "sup.down":              { en: "DOWN", ja: "戦闘不能" },
 };
 
 // Passive skill descriptions (character creation)
@@ -397,49 +428,73 @@ const SKILL_DESC_KEYS = {
     "Leech Lord":      "cc.skill.leechLord",
 };
 const SKILL_DESC_EN = {
-    "Remnant Razor":   "Deal +20% damage. Attacks also deal extra 2% of enemies' current health on hit.",
-    "Titan's Will":    "Attacks deal extra 6% of your maximum health on hit.",
-    "Devastator":      "Deal 40% more damage but you lose 30% base attack speed.",
-    "Rampager":        "Increase attack by 5 after each hit. Stack resets after battle.",
-    "Blade Dance":     "Gain +5% ATK.SPD after each hit (beyond the cap). Ability hits count too. Resets after battle.",
-    "Paladin's Heart": "You receive 25% less damage permanently.",
-    "Aegis Thorns":    "Enemies receive 20% of the damage they dealt.",
-    "Blood Tithe":     "Each attack costs 2% of your max HP. Taking damage heals 6% of your max HP.",
-    "Second Wind":     "Once per battle, survive a lethal blow at 1 HP and gain 8s invulnerability.",
-    "Adrenaline":      "Below 30% HP: +40% ATK.SPD and +20% damage. Once per battle, gain 6s invulnerability.",
-    "Executioner":     "Enemies below 66% HP take +33% damage.",
-    "Glass Cannon":    "+35% damage dealt but -25% max HP.",
-    "Iron Will":       "Below 80% HP: take 30% less damage. Hidden: DEF level-up bonus +2%.",
-    "Momentum":        "Each attack without taking damage grants +3% damage (max +60%). Resets when hit.",
-    "Leech Lord":      "Attacks heal 5% of your max HP and deal +5% damage.",
+    "Remnant Razor":   "Deal +{dmg}% damage. Attacks also deal extra {curHp}% of enemies' current health on hit.",
+    "Titan's Will":    "Attacks deal extra {hpMax}% of your maximum health on hit.",
+    "Devastator":      "Deal {dmg}% more damage but you lose {spd}% base attack speed.",
+    "Rampager":        "Increase attack by {atk} after each hit. Stack resets after battle.",
+    "Blade Dance":     "Gain +{spd}% ATK.SPD after each hit (beyond the cap). Ability hits count too. Resets after battle.",
+    "Paladin's Heart": "You receive {red}% less damage permanently.",
+    "Aegis Thorns":    "Enemies receive {ref}% of the damage they dealt.",
+    "Blood Tithe":     "Each attack costs {cost}% of your max HP. Taking damage heals {heal}% of your max HP.",
+    "Second Wind":     "Once per battle, survive a lethal blow at 1 HP and gain {sec}s invulnerability.",
+    "Adrenaline":      "Below {thresh}% HP: +{spd}% ATK.SPD and +{dmg}% damage. Once per battle, gain {inv}s invulnerability.",
+    "Executioner":     "Enemies below {thresh}% HP take +{dmg}% damage.",
+    "Glass Cannon":    "+{dmg}% damage dealt but -{hp}% max HP.",
+    "Iron Will":       "Below {thresh}% HP: take {red}% less damage. Hidden: DEF level-up bonus +{defAdd}%.",
+    "Momentum":        "Each attack without taking damage grants +{dmg}% damage (max +{maxDmg}%). Resets when hit.",
+    "Leech Lord":      "Attacks heal {heal}% of your max HP and deal +{dmg}% damage.",
 };
 for (const [name, key] of Object.entries(SKILL_DESC_KEYS)) {
     STRINGS[key] = { en: SKILL_DESC_EN[name], ja: "" };
 }
 // Japanese passive descriptions
 const SKILL_DESC_JA = {
-    "cc.skill.remnantRazor": "与ダメージ+20%。攻撃命中時、敵の現在HPの2%を追加ダメージ。",
-    "cc.skill.titansWill": "攻撃命中時、自分の最大HPの6%を追加ダメージ。",
-    "cc.skill.devastator": "ダメージ+40%だが、基本攻撃速度-30%。",
-    "cc.skill.rampager": "攻撃のたびにATK+5。戦闘終了でリセット。",
-    "cc.skill.bladeDance": "攻撃・アビリティの命中ごとにATK.SPD+5%（上限突破）。戦闘終了でリセット。",
-    "cc.skill.paladinsHeart": "被ダメージを常時25%軽減。",
-    "cc.skill.aegisThorns": "敵が与えたダメージの20%を反射。",
-    "cc.skill.bloodTithe": "攻撃ごとに最大HPの2%を消費。被ダメ時に最大HPの6%回復。",
-    "cc.skill.secondWind": "1戦闘に1度、致命傷をHP1で耐え、8秒間無敵になる。",
-    "cc.skill.adrenaline": "HP30%以下: ATK.SPD+40%、ダメージ+20%。1戦闘に1度、6秒間無敵になる。",
-    "cc.skill.executioner": "HP66%以下の敵に与えるダメージ+33%。",
-    "cc.skill.glassCannon": "与ダメージ+35%だが最大HP-25%。",
-    "cc.skill.ironWill": "HP80%以下: 被ダメージ30%軽減。隠し効果：レベルアップのDEF上昇量+2%。",
-    "cc.skill.momentum": "被弾せず攻撃するたびにダメージ+3%（最大+60%）。被弾でリセット。",
-    "cc.skill.leechLord": "攻撃命中時に最大HPの5%回復、与ダメージ+5%。",
+    "cc.skill.remnantRazor": "与ダメージ+{dmg}%。攻撃命中時、敵の現在HPの{curHp}%を追加ダメージ。",
+    "cc.skill.titansWill": "攻撃命中時、自分の最大HPの{hpMax}%を追加ダメージ。",
+    "cc.skill.devastator": "ダメージ+{dmg}%だが、基本攻撃速度-{spd}%。",
+    "cc.skill.rampager": "攻撃のたびにATK+{atk}。戦闘終了でリセット。",
+    "cc.skill.bladeDance": "攻撃・アビリティの命中ごとにATK.SPD+{spd}%（上限突破）。戦闘終了でリセット。",
+    "cc.skill.paladinsHeart": "被ダメージを常時{red}%軽減。",
+    "cc.skill.aegisThorns": "敵が与えたダメージの{ref}%を反射。",
+    "cc.skill.bloodTithe": "攻撃ごとに最大HPの{cost}%を消費。被ダメ時に最大HPの{heal}%回復。",
+    "cc.skill.secondWind": "1戦闘に1度、致命傷をHP1で耐え、{sec}秒間無敵になる。",
+    "cc.skill.adrenaline": "HP{thresh}%以下: ATK.SPD+{spd}%、ダメージ+{dmg}%。1戦闘に1度、{inv}秒間無敵になる。",
+    "cc.skill.executioner": "HP{thresh}%以下の敵に与えるダメージ+{dmg}%。",
+    "cc.skill.glassCannon": "与ダメージ+{dmg}%だが最大HP-{hp}%。",
+    "cc.skill.ironWill": "HP{thresh}%以下: 被ダメージ{red}%軽減。隠し効果：レベルアップのDEF上昇量+{defAdd}%。",
+    "cc.skill.momentum": "被弾せず攻撃するたびにダメージ+{dmg}%（最大+{maxDmg}%）。被弾でリセット。",
+    "cc.skill.leechLord": "攻撃命中時に最大HPの{heal}%回復、与ダメージ+{dmg}%。",
 };
 for (const [key, ja] of Object.entries(SKILL_DESC_JA)) {
     STRINGS[key].ja = ja;
 }
+// Skill descriptions built from the live balance.js values (BAL.skills/invuln/levelUp)
 const skillDescText = (name) => {
     const key = SKILL_DESC_KEYS[name];
-    return key ? t(key) : (SKILL_DESC_EN[name] || "");
+    if (!key) return (SKILL_DESC_EN[name] || "");
+    const _sk = ((typeof BAL !== "undefined" && BAL.skills) || {});
+    const _iv = ((typeof BAL !== "undefined" && BAL.invuln) || {});
+    const _lu = ((typeof BAL !== "undefined" && BAL.levelUp) || {});
+    const s = (k) => _sk[k] || {};
+    let P = {};
+    switch (name) {
+        case "Remnant Razor":   P = { dmg: s("remnantRazor").dmg ?? 20, curHp: s("remnantRazor").curHp ?? 2 }; break;
+        case "Titan's Will":    P = { hpMax: s("titansWill").hpMax ?? 6 }; break;
+        case "Devastator":      P = { dmg: s("devastator").dmg ?? 40, spd: s("devastator").spd ?? 30 }; break;
+        case "Rampager":        P = { atk: s("rampager").atk ?? 5 }; break;
+        case "Blade Dance":     P = { spd: s("bladeDance").spd ?? 5 }; break;
+        case "Paladin's Heart": P = { red: s("paladinsHeart").red ?? 25 }; break;
+        case "Aegis Thorns":    P = { ref: s("aegisThorns").ref ?? 20 }; break;
+        case "Blood Tithe":     P = { cost: s("bloodTithe").cost ?? 2, heal: s("bloodTithe").heal ?? 6 }; break;
+        case "Second Wind":     P = { sec: _iv.secondWindSec ?? 8 }; break;
+        case "Adrenaline":      P = { thresh: s("adrenaline").thresh ?? 30, spd: s("adrenaline").spd ?? 40, dmg: s("adrenaline").dmg ?? 20, inv: _iv.adrenalineSec ?? 6 }; break;
+        case "Executioner":     P = { thresh: s("executioner").thresh ?? 66, dmg: s("executioner").dmg ?? 33 }; break;
+        case "Glass Cannon":    P = { dmg: s("glassCannon").dmg ?? 35, hp: s("glassCannon").hp ?? 25 }; break;
+        case "Iron Will":       P = { thresh: s("ironWill").thresh ?? 80, red: s("ironWill").red ?? 30, defAdd: (_lu.defIronWill ?? 10) - ((_lu.picks || {}).def ?? 8) }; break;
+        case "Momentum":        P = { dmg: s("momentum").dmg ?? 3, maxDmg: (s("momentum").dmg ?? 3) * (s("momentum").max ?? 20) }; break;
+        case "Leech Lord":      P = { heal: s("leechLord").heal ?? 5, dmg: s("leechLord").dmg ?? 5 }; break;
+    }
+    return tParams(key, P);
 };
 
 const t = (key) => {
@@ -451,6 +506,18 @@ const tParams = (key, params) => {
     let s = t(key);
     for (const k in params) s = s.replace(`{${k}}`, params[k]);
     return s;
+};
+
+// Difficulty description built from the live DIFFICULTY_TIERS row (which
+// already carries balance.js diffTiers overrides). Reads at call time so
+// i18n.js can load before enemy.js.
+const diffDescText = (key) => {
+    const d = (typeof DIFFICULTY_MODES !== "undefined" && DIFFICULTY_MODES[key]) || null;
+    const tier = (typeof DIFFICULTY_TIERS !== "undefined") ? DIFFICULTY_TIERS.findIndex(x => x.key === key) : -1;
+    const lo = tier >= 0 ? tier * 20 + 1 : 1;
+    const hi = lo + 19;
+    const pct = (v) => Math.round(((d && d[v]) || 1) * 100 - 100);
+    return tParams(`cc.diffdesc.${key}`, { range: `${lo}-${hi}`, hp: pct("hp"), spd: pct("atkSpd"), atk: pct("atk"), def: pct("def") });
 };
 
 // ---- Item display localization (rarity + category names) ----

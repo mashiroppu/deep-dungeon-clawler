@@ -10,7 +10,7 @@ if (player && player.skills) {
 // Ensure newer currency/meta fields exist on old saves
 if (player) {
     player.crystals = player.crystals || 0;
-    player.crystalWard = !!player.crystalWard;
+    delete player.crystalWard;
     // Migrate legacy warehouse storage into the warded stash (one-time amnesty)
     if (Array.isArray(player.storage) && player.storage.length) {
         player.wardedItems = (player.wardedItems || []).concat(player.storage);
@@ -22,14 +22,22 @@ if (player) {
         player.difficulty = ["normal","hard","terror","abyss","inferno","eclipse","oblivion","genesis","apocalypse","omega"][player.difficulty] || "normal";
     }
     player.levelCapUpgrades = Number(player.levelCapUpgrades) || 0;
+    player.playtime = Number(player.playtime) || 0;
     if (!player.salvage || typeof player.salvage !== "object") {
         player.salvage = { rarityMax: 0, keepAffixes: [], keepLvl: 0, sellAffixes: [] };
     }
 }
-// Level cap is fixed at 500 (levelCapUpgrades is kept for save compatibility)
-const levelCap = () => 500;
+// Level cap (balance.js: limits.levelCap); levelCapUpgrades is kept for save compatibility
+const levelCap = () => (((typeof BAL !== "undefined" && BAL.limits) || {}).levelCap ?? 500);
 let inventoryOpen = false;
 let leveled = false;
+// Salvage settings live in the dungeon header (always visible) — bind once at
+// load instead of inside openInventory, which left the button dead until the
+// first inventory open.
+if (salvageCfgElement) salvageCfgElement.onclick = function () {
+    sfxOpen.play();
+    showSalvageModal();
+};
 const lvlupSelect = document.querySelector("#lvlupSelect");
 const lvlupPanel = document.querySelector("#lvlupPanel");
 
@@ -70,10 +78,11 @@ const playerExpGain = () => {
 const playerLvlUp = () => {
     leveled = true;
 
-    // Calculates the excess exp and the new exp required to level up
-    let expMaxIncrease = Math.floor(((player.exp.expMax * 1.1) + 100) - player.exp.expMax);
+    // Calculates the excess exp and the new exp required to level up (balance.js: expCurve)
+    const _ec = ((typeof BAL !== "undefined" && BAL.expCurve) || {});
+    let expMaxIncrease = Math.floor(((player.exp.expMax * (_ec.growth ?? 1.1)) + (_ec.flat ?? 100)) - player.exp.expMax);
     if (player.lvl >= levelCap()) {
-        expMaxIncrease = 1000000;
+        expMaxIncrease = _ec.incCap ?? 1000000;
     }
     let excessExp = player.exp.expCurr - player.exp.expMax;
     player.exp.expCurrLvl = excessExp;
@@ -84,13 +93,14 @@ const playerLvlUp = () => {
     player.exp.lvlGained++;
     player.exp.expMax += expMaxIncrease;
 
-    // Increase player bonus stats per level
-    player.bonusStats.hp += 4;
-    player.bonusStats.atk += 2;
-    player.bonusStats.def += 2;
-    player.bonusStats.atkSpd += 0.15;
-    player.bonusStats.critRate += 0.1;
-    player.bonusStats.critDmg += 0.25;
+    // Increase player bonus stats per level (balance.js: lvlGain)
+    const _lg = ((typeof BAL !== "undefined" && BAL.lvlGain) || {});
+    player.bonusStats.hp += _lg.hp ?? 4;
+    player.bonusStats.atk += _lg.atk ?? 2;
+    player.bonusStats.def += _lg.def ?? 2;
+    player.bonusStats.atkSpd += _lg.atkSpd ?? 0.15;
+    player.bonusStats.critRate += _lg.critRate ?? 0.1;
+    player.bonusStats.critDmg += _lg.critDmg ?? 0.25;
 }
 
 // Refresh the player stats
@@ -125,11 +135,12 @@ const playerLoadStats = () => {
             playerExpElement.style.width = `${player.exp.expPercent}%`;
             playerInfoElement.innerHTML = `${player.name} Lv.${player.lvl} (${player.exp.expPercent}%)`;
         }
+        // Supporter card: keep HP/hate in sync with the party
+        if (typeof supporterLoadStats === "function") supporterLoadStats();
     }
 
     // Header
     document.querySelector("#player-name").innerHTML = `<i class="fas fa-user"></i>${player.name} Lv.${player.lvl} <i class="fas fa-coins"></i>${nFormatter(player.gold)} <i class="fas fa-gem"></i>${nFormatter(player.crystals || 0)}`;
-    document.querySelector("#player-exp-info").innerHTML = `${statIcon("exp")}EXP ${nFormatter(player.exp.expCurr)}/${nFormatter(player.exp.expMax)}`;
 
     // Player Stats
     playerHpElement.innerHTML = `${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)}`;
@@ -141,6 +152,8 @@ const playerLoadStats = () => {
     playerCrateElement.innerHTML = (player.stats.critRate).toFixed(2).replace(rx, "$1") + "%";
     playerCdmgElement.innerHTML = (player.stats.critDmg).toFixed(2).replace(rx, "$1") + "%";
     playerThornsElement.innerHTML = ((player.bonusStats.thorns || 0) + ((player.equippedStats && player.equippedStats.thorns) || 0)).toFixed(2).replace(rx, "$1") + "%";
+    playerDodgeElement.innerHTML = (player.stats.dodge || 0).toFixed(2).replace(rx, "$1") + "%";
+    playerAccElement.innerHTML = (player.stats.acc || 0).toFixed(2).replace(rx, "$1") + "%";
 
     // Player Bonus Stats
     document.querySelector("#bonus-stats").innerHTML = `
@@ -153,7 +166,9 @@ const playerLoadStats = () => {
     <p><i class="ra ra-dripping-blade"></i>VAMP+${player.bonusStats.vamp.toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-lightning-bolt"></i>C.RATE+${player.bonusStats.critRate.toFixed(2).replace(rx, "$1")}%</p>
     <p><i class="ra ra-focused-lightning"></i>C.DMG+${player.bonusStats.critDmg.toFixed(2).replace(rx, "$1")}%</p>
-    <p><i class="ra ra-crown-of-thorns"></i>THORN+${(player.bonusStats.thorns || 0).toFixed(2).replace(rx, "$1")}%</p>`;
+    <p><i class="ra ra-crown-of-thorns"></i>THORN+${(player.bonusStats.thorns || 0).toFixed(2).replace(rx, "$1")}%</p>
+    <p><i class="fas fa-wind"></i>DODGE+${(player.bonusStats.dodge || 0).toFixed(2).replace(rx, "$1")}%</p>
+    <p><i class="fas fa-bullseye"></i>ACC+${(player.bonusStats.acc || 0).toFixed(2).replace(rx, "$1")}%</p>`;
 }
 
 // Lightweight in-combat HP bar refresh — for fast regen ticks that would
@@ -234,10 +249,6 @@ const openInventory = () => {
         let rarity = sellRarityElement.value;
         sellRarityElement.className = rarity;
     };
-    if (salvageCfgElement) salvageCfgElement.onclick = function () {
-        sfxOpen.play();
-        showSalvageModal();
-    };
     if (tagFilterElement) tagFilterElement.onchange = function () {
         showInventory();
     };
@@ -273,46 +284,50 @@ const lvlupPopup = () => {
     sfxLvlUp.play();
     addCombatLog(tParams("cb.levelUp", { from: player.lvl - player.exp.lvlGained, to: player.lvl }));
 
-    // Recover 20% extra hp on level up
-    player.stats.hp += Math.round((player.stats.hpMax * 20) / 100);
+    // Recover % extra hp on level up (balance.js: levelUp.healPct)
+    const _lu = ((typeof BAL !== "undefined" && BAL.levelUp) || {});
+    const _pk = _lu.picks || {};
+    player.stats.hp += Math.round((player.stats.hpMax * (_lu.healPct ?? 20)) / 100);
     playerLoadStats();
 
     // Show popup choices
     lvlupPanel.style.display = "flex";
     combatPanel.style.filter = "brightness(50%)";
     const percentages = {
-        "hp": 10,
-        "atk": 8,
-        "def": player.skills.includes("Iron Will") ? 10 : 8,
-        "atkSpd": 3,
-        "vamp": 0.5,
-        "critRate": 0.5,
-        "critDmg": 6,
-        "thorns": 0.1,
-        "nAtk": 4
+        "hp": _pk.hp ?? 10,
+        "atk": _pk.atk ?? 8,
+        "def": player.skills.includes("Iron Will") ? (_lu.defIronWill ?? 10) : (_pk.def ?? 8),
+        "atkSpd": _pk.atkSpd ?? 3,
+        "vamp": _pk.vamp ?? 0.5,
+        "critRate": _pk.critRate ?? 0.5,
+        "critDmg": _pk.critDmg ?? 6,
+        "thorns": _pk.thorns ?? 0.1,
+        "nAtk": _pk.nAtk ?? 4,
+        "dodge": _pk.dodge ?? 1.5,
+        "acc": _pk.acc ?? 2
     };
     lvlRerollCount = 0;
     generateLvlStats(percentages);
 }
 
-// Level-up reroll cost escalates +100G per reroll within a level-up session
-const LVLUP_REROLL_BASE = 100;
+// Level-up reroll cost escalates +rerollBase G per reroll within a level-up session
 let lvlRerollCount = 0;
-const lvlRerollCost = () => LVLUP_REROLL_BASE * (lvlRerollCount + 1);
+const lvlRerollCost = () => (((typeof BAL !== "undefined" && BAL.levelUp) || {}).rerollBase ?? 100) * (lvlRerollCount + 1);
 
 // Generates random stats for level up popup
 const generateLvlStats = (percentages) => {
     lvlupLockUntil = performance.now() + 500;
     let selectedStats = [];
-    let stats = ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns"];
+    let stats = ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns", "dodge", "acc"];
     while (selectedStats.length < 3) {
         let randomIndex = Math.floor(Math.random() * stats.length);
         if (!selectedStats.includes(stats[randomIndex])) {
             selectedStats.push(stats[randomIndex]);
         }
     }
-    // N.ATK is an uncommon level-up option (~20% chance to appear, hidden once capped)
-    if (Math.random() < 0.2 && (player.bonusStats.nAtk || 0) < 200) {
+    // N.ATK is an uncommon level-up option (~nAtkChance to appear, hidden once capped)
+    const _lu = ((typeof BAL !== "undefined" && BAL.levelUp) || {});
+    if (Math.random() < (_lu.nAtkChance ?? 0.2) && (player.bonusStats.nAtk || 0) < (_lu.nAtkCap ?? 200)) {
         selectedStats[Math.floor(Math.random() * selectedStats.length)] = "nAtk";
     }
 
@@ -360,10 +375,10 @@ const generateLvlStats = (percentages) => {
                 sfxItem.play();
                 player.bonusStats[selectedStats[i]] = (player.bonusStats[selectedStats[i]] || 0) + percentages[selectedStats[i]];
                 if (selectedStats[i] === "thorns") {
-                    player.bonusStats.thorns = Math.min(10, player.bonusStats.thorns);
+                    player.bonusStats.thorns = Math.min((_lu.thornsCap ?? 10), player.bonusStats.thorns);
                 }
                 if (selectedStats[i] === "nAtk") {
-                    player.bonusStats.nAtk = Math.min(200, player.bonusStats.nAtk);
+                    player.bonusStats.nAtk = Math.min((_lu.nAtkCap ?? 200), player.bonusStats.nAtk);
                 }
 
                 if (player.exp.lvlGained > 1) {

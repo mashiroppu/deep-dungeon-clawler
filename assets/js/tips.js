@@ -79,6 +79,6 @@ const showTips = () => {
         modal.style.display = "none";
         modal.innerHTML = "";
         if (dim) dim.style.filter = "brightness(100%)";
-        if (!dungeon.status.paused) dungeon.status.exploring = true;
+        continueExploring();
     };
 };

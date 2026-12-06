@@ -46,8 +46,14 @@ const cloudLoad = async () => {
     const rows = await res.json();
     if (!Array.isArray(rows) || !rows.length || !rows[0].data) return false;
     const data = rows[0].data;
+    // Full replace, not merge: a key absent from the cloud snapshot must also
+    // be removed locally, or stale local state (e.g. an old inCombat/enemyData
+    // pair) survives the load and corrupts the restored run.
     CLOUD_KEYS.forEach(k => {
-        if (typeof data[k] === "string") { try { localStorage.setItem(k, data[k]); } catch (e) {} }
+        try {
+            if (typeof data[k] === "string") localStorage.setItem(k, data[k]);
+            else localStorage.removeItem(k);
+        } catch (e) {}
     });
     return true;
 };

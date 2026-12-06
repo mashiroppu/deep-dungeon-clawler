@@ -11,8 +11,8 @@ let dungeon = {
     progress: {
         floor: 1,
         room: 1,
-        floorLimit: 200,
-        roomLimit: 5,
+        floorLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200),
+        roomLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).roomLimit ?? 5),
     },
     clearedFloors: {},
     replayFloor: 0,
@@ -143,6 +143,10 @@ dungeonReplayBtn.addEventListener('click', function () {
 
 // Sets up the initial dungeon
 const initialDungeonLoad = () => {
+    // Never stack event timers: a second call would orphan the previous
+    // intervals and double the event roll / runtime counter.
+    if (dungeonTimer) { clearInterval(dungeonTimer); dungeonTimer = null; }
+    if (playTimer) { clearInterval(playTimer); playTimer = null; }
     if (localStorage.getItem("dungeonData") !== null) {
         try {
             dungeon = JSON.parse(localStorage.getItem("dungeonData"));
@@ -150,19 +154,27 @@ const initialDungeonLoad = () => {
             // Corrupt save: keep the default dungeon object and drop the bad key
             try { localStorage.removeItem("dungeonData"); } catch (e2) {}
         }
+        // JSON.parse can yield non-objects ("null", 5, "...") — those have no
+        // fields to migrate, so start from an empty shell the guards below fill.
+        if (!dungeon || typeof dungeon !== "object" || Array.isArray(dungeon)) {
+            dungeon = {};
+        }
         // Migration defaults: missing fields would soft-lock progression or NaN stats
         if (!dungeon.progress || typeof dungeon.progress !== "object") {
             dungeon.progress = {};
         }
         // Coerce to finite numbers — imported/corrupt saves could carry strings
         const numOr = (v, dflt) => (typeof v === "number" && isFinite(v)) ? v : dflt;
-        dungeon.progress.floor = numOr(dungeon.progress.floor, 1);
-        dungeon.progress.floorLimit = numOr(dungeon.progress.floorLimit, 200);
-        dungeon.progress.room = numOr(dungeon.progress.room, 1);
-        dungeon.progress.roomLimit = numOr(dungeon.progress.roomLimit, 5);
+        dungeon.progress.floor = Math.max(1, Math.floor(numOr(dungeon.progress.floor, 1)));
+        dungeon.progress.floorLimit = Math.max(dungeon.progress.floor, Math.floor(numOr(dungeon.progress.floorLimit, (limitsCfg().floorLimit ?? 200))));
+        dungeon.progress.roomLimit = Math.max(1, Math.floor(numOr(dungeon.progress.roomLimit, (limitsCfg().roomLimit ?? 5))));
+        dungeon.progress.room = Math.min(dungeon.progress.roomLimit, Math.max(1, Math.floor(numOr(dungeon.progress.room, 1))));
         if (!dungeon.settings || typeof dungeon.settings !== "object") {
             dungeon.settings = {};
         }
+        dungeon.settings.enemyBaseLvl = Math.max(1, numOr(dungeon.settings.enemyBaseLvl, 1));
+        dungeon.settings.enemyLvlGap = Math.max(1, numOr(dungeon.settings.enemyLvlGap, 5));
+        dungeon.settings.enemyBaseStats = Math.max(0, numOr(dungeon.settings.enemyBaseStats, 1));
         dungeon.settings.enemyScaling = numOr(dungeon.settings.enemyScaling, bandCurseScaling(diffTierOfFloor(dungeon.progress.floor)));
         if (dungeon.clearedFloors == undefined) dungeon.clearedFloors = {};
         if (dungeon.replayFloor == undefined) dungeon.replayFloor = 0;
@@ -173,12 +185,15 @@ const initialDungeonLoad = () => {
             dungeon.backlog = [];
         }
         if (!dungeon.statistics || typeof dungeon.statistics !== "object") {
-            dungeon.statistics = { kills: 0, runtime: 0 };
+            dungeon.statistics = {};
         }
         // action drives the room/event roulette — NaN here soft-locks progression
         dungeon.action = numOr(dungeon.action, 0);
         dungeon.statistics.runtime = numOr(dungeon.statistics.runtime, 0);
         dungeon.statistics.kills = numOr(dungeon.statistics.kills, 0);
+        dungeon.statistics.items = numOr(dungeon.statistics.items, 0);
+        dungeon.statistics.goldEarned = numOr(dungeon.statistics.goldEarned, 0);
+        dungeon.statistics.damageTaken = numOr(dungeon.statistics.damageTaken, 0);
         if (dungeon.status == undefined) dungeon.status = {};
         dungeon.status = {
             exploring: false,
@@ -188,12 +203,11 @@ const initialDungeonLoad = () => {
         updateDungeonLog();
     }
     loadDungeonProgress();
-    dungeonTime.innerHTML = new Date(dungeon.statistics.runtime * 1000).toISOString().slice(11, 19);
     dungeonAction.innerHTML = t("dgn.resting");
     dungeonActivity.innerHTML = t("dgn.explore");
     dungeonTime.innerHTML = "00:00:00";
-    dungeonTimer = setInterval(dungeonEvent, 667);
-    playTimer = setInterval(dungeonCounter, 1000);
+    dungeonTimer = setInterval(dungeonEvent, (((typeof BAL !== "undefined" && BAL.tick) || {}).eventMs ?? 667));
+    playTimer = setInterval(dungeonCounter, (((typeof BAL !== "undefined" && BAL.tick) || {}).counterMs ?? 1000));
 }
 
 // Start and Pause Functionality
@@ -276,7 +290,14 @@ const dungeonEvent = () => {
         dungeon.action++;
         let choices;
         let eventRoll;
-        let eventTypes = ["blessing", "warhorn", "treasure", "enemy", "enemy", "nothing", "nothing", "nothing", "nothing", "monarch"];
+        const _evW = (dungeonEventsCfg().weights) || {};
+        const _evDefaults = { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1 };
+        let eventTypes = [];
+        for (const k in _evDefaults) {
+            const n = Math.max(0, Math.round(_evW[k] ?? _evDefaults[k]));
+            for (let i = 0; i < n; i++) eventTypes.push(k);
+        }
+        if (!eventTypes.length) eventTypes.push("nothing");
         if (dungeon.action > 2 && dungeon.action < 6) {
             eventTypes.push("nextroom");
         } else if (dungeon.action > 5) {
@@ -302,12 +323,19 @@ const dungeonEvent = () => {
                     if (dungeon.progress.room == dungeon.progress.roomLimit) {
                         guardianBattle();
                     } else {
-                        eventRoll = randomizeNum(1, 3);
-                        if (eventRoll == 1) {
+                        const _door = (dungeonEventsCfg().door) || {};
+                        const _doorPool = [["mimic", _door.mimic ?? 1], ["chest", _door.chest ?? 1], ["empty", _door.empty ?? 1]];
+                        const _doorTotal = _doorPool.reduce((s, d) => s + Math.max(0, d[1]), 0);
+                        let _dr = Math.random() * _doorTotal;
+                        eventRoll = "empty";
+                        if (_doorTotal > 0) {
+                            for (const d of _doorPool) { _dr -= Math.max(0, d[1]); if (_dr <= 0) { eventRoll = d[0]; break; } }
+                        }
+                        if (eventRoll == "mimic") {
                             incrementRoom();
                             mimicBattle("door");
                             addDungeonLog(t("dgn.log.advance"));
-                        } else if (eventRoll == 2) {
+                        } else if (eventRoll == "chest") {
                             incrementRoom();
                             choices = `
                                 <div class="decision-panel">
@@ -369,11 +397,16 @@ const dungeonEvent = () => {
                 }
                 break;
             case "blessing":
-                eventRoll = randomizeNum(1, 2);
-                if (eventRoll == 1) {
+                const _bs = ((typeof BAL !== "undefined" && BAL.blessingSplit) || {});
+                const _bsPool = [];
+                for (let _i = 0; _i < Math.max(0, Math.round(_bs.offer ?? 1)); _i++) _bsPool.push("offer");
+                for (let _i = 0; _i < Math.max(0, Math.round(_bs.nothing ?? 1)); _i++) _bsPool.push("nothing");
+                eventRoll = _bsPool.length ? _bsPool[Math.floor(Math.random() * _bsPool.length)] : "nothing";
+                if (eventRoll === "offer") {
                     dungeon.status.event = true;
                     blessingValidation();
-                    let cost = player.blessing * (500 * (player.blessing * 0.5)) + 750;
+                    const _bl = blessingCfg();
+                    let cost = player.blessing * ((_bl.costScale ?? 500) * (player.blessing * (_bl.costRate ?? 0.5))) + (_bl.costBase ?? 750);
                     choices = `
                         <div class="decision-panel">
                             <button id="choice1">${t("dgn.c.offer")}</button>
@@ -426,7 +459,13 @@ const dungeonEvent = () => {
 }
 
 // ========== Blacksmith (3% per action, any floor) ==========
-const blacksmithReady = () => Math.random() < 0.03;
+// balance.js section accessors — {} when balance.js is missing so `??` fallbacks fire
+const dungeonEventsCfg = () => ((typeof BAL !== "undefined" && BAL.dungeonEvents) || {});
+const limitsCfg = () => ((typeof BAL !== "undefined" && BAL.limits) || {});
+const blessingCfg = () => ((typeof BAL !== "undefined" && BAL.blessing) || {});
+const chestCfg = () => ((typeof BAL !== "undefined" && BAL.chest) || {});
+const challengeCfg = () => ((typeof BAL !== "undefined" && BAL.challenge) || {});
+const blacksmithReady = () => Math.random() < (dungeonEventsCfg().blacksmithChance ?? 0.03);
 const blacksmithEvent = () => {
     dungeon.status.event = true;
     const choices = `
@@ -463,10 +502,16 @@ const mimicBattle = (type) => {
 
 // Guardian boss fight
 const guardianBattle = () => {
+    // incrementRoom advances the floor counter BEFORE the fight, so the
+    // guardian's own floor must be captured first — otherwise the stage-boss
+    // check runs one floor late (floor 19's exit guardian would count as the
+    // floor-20 band boss).
+    const guardFloor = dungeon.progress.floor;
     incrementRoom();
     generateRandomEnemy("guardian");
     // Guardian on a band-end floor is the stage boss; NG+ bands past 200 also run 20 floors each
-    enemy.stageBoss = dungeon.progress.floor % 20 === 0;
+    enemy.stageBoss = guardFloor % Math.max(1, limitsCfg().bossEvery ?? 20) === 0;
+    enemy.guardFloor = guardFloor;
     showCombatInfo();
     startCombat(bgmBattleGuardian);
     addCombatLog(tParams("dgn.log.guardian", { name: enemy.name }));
@@ -483,7 +528,7 @@ const specialBossBattle = () => {
 }
 
 // ========= Challenge Room (1% per action, skipped during floor replay) ==========
-const challengeReady = () => !(dungeon.replayFloor > 0) && Math.random() < 0.01;
+const challengeReady = () => !(dungeon.replayFloor > 0) && Math.random() < (dungeonEventsCfg().challengeChance ?? 0.01);
 const challengeEvent = () => {
     dungeon.status.event = true;
     const choices = `
@@ -501,12 +546,13 @@ const challengeEvent = () => {
 };
 const challengeBossBattle = () => {
     generateRandomEnemy("sboss");
-    // 33% stat boost over a normal monarch (HP/ATK/DEF)
-    enemy.stats.hpMax = Math.round(enemy.stats.hpMax * 1.33);
+    // Stat boost over a normal monarch (HP/ATK/DEF)
+    const _cb = challengeCfg().statBoost ?? 1.33;
+    enemy.stats.hpMax = Math.round(enemy.stats.hpMax * _cb);
     enemy.stats.hp = enemy.stats.hpMax;
-    enemy.stats.atk = Math.round(enemy.stats.atk * 1.33);
-    enemy.stats.def = Math.round(enemy.stats.def * 1.33);
-    enemy.challengeSkip = 5;
+    enemy.stats.atk = Math.round(enemy.stats.atk * _cb);
+    enemy.stats.def = Math.round(enemy.stats.def * _cb);
+    enemy.challengeSkip = challengeCfg().skip ?? 5;
     showCombatInfo();
     startCombat(bgmBattleBoss);
     addCombatLog(tParams("dgn.log.monarch", { name: enemy.name }));
@@ -533,17 +579,24 @@ const fleeBattle = () => {
 // Chest event randomizer
 const chestEvent = () => {
     sfxConfirm.play();
-    let eventRoll = randomizeNum(1, 4);
-    if (eventRoll == 1) {
+    const _ch = chestCfg();
+    const _chestPool = [["mimic", _ch.mimic ?? 1], ["equip", _ch.equip ?? 1], ["gold", _ch.gold ?? 1], ["empty", _ch.empty ?? 1]];
+    const _chestTotal = _chestPool.reduce((s, d) => s + Math.max(0, d[1]), 0);
+    let _cr = Math.random() * _chestTotal;
+    let eventRoll = "empty";
+    if (_chestTotal > 0) {
+        for (const d of _chestPool) { _cr -= Math.max(0, d[1]); if (_cr <= 0) { eventRoll = d[0]; break; } }
+    }
+    if (eventRoll == "mimic") {
         mimicBattle("chest");
-    } else if (eventRoll == 2) {
+    } else if (eventRoll == "equip") {
         if (dungeon.progress.floor == 1) {
             goldDrop();
         } else {
             createEquipmentPrint("dungeon");
         }
         dungeon.status.event = false;
-    } else if (eventRoll == 3) {
+    } else if (eventRoll == "gold") {
         goldDrop();
         dungeon.status.event = false;
     } else {
@@ -555,7 +608,8 @@ const chestEvent = () => {
 // Calculates Gold Drop
 const goldDrop = () => {
     sfxSell.play();
-    let goldValue = randomizeNum(50, 500) * dungeon.progress.floor;
+    const _ch = chestCfg();
+    let goldValue = randomizeNum((_ch.goldMin ?? 50), (_ch.goldMax ?? 500)) * dungeon.progress.floor;
     addDungeonLog(tParams("dgn.log.gold", { g: `<i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(goldValue)}` }));
     player.gold += goldValue;
     playerLoadStats();
@@ -582,37 +636,10 @@ const statBlessing = () => {
     sfxBuff.play();
     let stats = ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg"];
     let buff = stats[Math.floor(Math.random() * stats.length)];
-    let value;
-    switch (buff) {
-        case "hp":
-            value = 10;
-            player.bonusStats.hp += value;
-            break;
-        case "atk":
-            value = 8;
-            player.bonusStats.atk += value;
-            break;
-        case "def":
-            value = 8;
-            player.bonusStats.def += value;
-            break;
-        case "atkSpd":
-            value = 3;
-            player.bonusStats.atkSpd += value;
-            break;
-        case "vamp":
-            value = 0.5;
-            player.bonusStats.vamp += value;
-            break;
-        case "critRate":
-            value = 1;
-            player.bonusStats.critRate += value;
-            break;
-        case "critDmg":
-            value = 6;
-            player.bonusStats.critDmg += value;
-            break;
-    }
+    const _gains = blessingCfg().gains || {};
+    const _gDefaults = { hp: 10, atk: 8, def: 8, atkSpd: 3, vamp: 0.5, critRate: 1, critDmg: 6 };
+    let value = _gains[buff] ?? _gDefaults[buff];
+    player.bonusStats[buff] += value;
     addDungeonLog(tParams("dgn.log.blessGain", { v: value, s: buff.replace(/([A-Z])/g, ".$1").replace(/crit/g, "c").toUpperCase(), a: player.blessing, b: player.blessing + 1 }));
     blessingUp();
     playerLoadStats();

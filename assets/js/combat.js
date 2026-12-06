@@ -1,5 +1,11 @@
 const combatPanel = document.querySelector("#combatPanel")
 
+// balance.js section accessors — {} when balance.js is missing so `??` fallbacks fire
+const cbSkillsCfg = () => ((typeof BAL !== "undefined" && BAL.skills) || {});
+const cbInvulnCfg = () => ((typeof BAL !== "undefined" && BAL.invuln) || {});
+const cbEnemyPhaseCfg = () => ((typeof BAL !== "undefined" && BAL.enemyPhase) || {});
+const cbProcFxCfg = () => ((typeof BAL !== "undefined" && BAL.procFx) || {});
+
 // Battle speed multiplier (0 = combat time frozen: auto-attacks, cooldowns,
 // dots and CC timers all pause; abilities can still be cast)
 let _speedCache = 1, _speedCacheAt = 0;
@@ -40,10 +46,10 @@ const applyPlayerHeal = (amount) => {
         hp = Math.min(hp, player.stats.hpMax * 0.51);
     }
     player.stats.hp = Math.min(player.stats.hpMax, hp);
-    // SURGE: healing empowers the next attack for 5s
+    // SURGE: healing empowers the next attack for a short window
     const surgePct = (player.equippedStats && player.equippedStats.healSurge) || 0;
     if (amount > 0 && surgePct > 0) {
-        player.surgeNext = { pct: surgePct, expire: combatNow() + 5000 };
+        player.surgeNext = { pct: surgePct, expire: combatNow() + (((typeof BAL !== "undefined" && BAL.surge) || {}).windowSec ?? 5) * 1000 };
     }
 };
 
@@ -53,11 +59,12 @@ const hpValidation = () => {
     if (!playerDead && player.stats.hp < 1) {
         // Second Wind: survive lethal damage once per battle at 1 HP
         if (player.skills.includes("Second Wind") && !player.secondWindUsed) {
+            const _swSec = cbInvulnCfg().secondWindSec ?? 8;
             player.secondWindUsed = true;
             player.stats.hp = 1;
-            player.invulnTrueUntil = combatNow() + 8000;
+            player.invulnTrueUntil = combatNow() + _swSec * 1000;
             addCombatLog(tParams("cb.secondWind", { name: player.name }));
-            addCombatLog(tParams("cb.trueInvuln", { name: player.name, s: 8 }));
+            addCombatLog(tParams("cb.trueInvuln", { name: player.name, s: _swSec }));
             playerLoadStats();
             return;
         }
@@ -92,7 +99,7 @@ const hpValidation = () => {
         // Boss Second Wind: once per battle, survive lethal damage at 10% HP
         if (enemy.bossSecondWind && !enemy.bossSecondWindUsed) {
             enemy.bossSecondWindUsed = true;
-            enemy.stats.hp = Math.max(1, Math.round(enemy.stats.hpMax * 0.1));
+            enemy.stats.hp = Math.max(1, Math.round(enemy.stats.hpMax * (cbEnemyPhaseCfg().bossSwHp ?? 0.1)));
             addCombatLog(tParams("cb.secondWind", { name: enemy.name }));
             enemyLoadStats();
             return;
@@ -101,7 +108,7 @@ const hpValidation = () => {
         enemy.stats.hp = 0;
         enemyDead = true;
         if (enemy.mods && enemy.mods.includes("volatile")) {
-            const boom = Math.round(player.stats.hpMax * 0.08);
+            const boom = Math.round(player.stats.hpMax * (((typeof BAL !== "undefined" && BAL.enemyMods) || {}).volatilePct ?? 0.08));
             player.stats.hp -= boom;
             addCombatLog(tParams("cb.explode", { name: enemy.name, dmg: nFormatter(boom) }));
             if (player.stats.hp < 1) {
@@ -147,8 +154,8 @@ const hpValidation = () => {
             enemy.challengeSkip = 0;
         }
 
-        // Recover 20% of players health
-        applyPlayerHeal(Math.round((player.stats.hpMax * 20) / 100));
+        // Recover % of players health on kill (balance.js: misc.victoryHealPct)
+        applyPlayerHeal(Math.round((player.stats.hpMax * (((typeof BAL !== "undefined" && BAL.misc) || {}).victoryHealPct ?? 20)) / 100));
         playerLoadStats();
 
         // VAMP: recover HP equal to VAMP% of the defeated enemy's max HP on kill
@@ -161,9 +168,11 @@ const hpValidation = () => {
             }
         }
 
-        // Stage boss kill on a band-end floor clears that difficulty tier
+        // Stage boss kill on a band-end floor clears that difficulty tier.
+        // The tier comes from the floor the guardian guarded (captured before
+        // incrementRoom advanced the counter), not the floor we stand on now.
         if (enemy.stageBoss) {
-            const tier = diffTierOfFloor(dungeon.progress.floor);
+            const tier = diffTierOfFloor(enemy.guardFloor > 0 ? enemy.guardFloor : dungeon.progress.floor);
             dungeon.clearedTiers = dungeon.clearedTiers || {};
             if (tier >= DIFFICULTY_TIERS.length - 1 && dungeon.progress.floor === dungeon.progress.floorLimit && !(dungeon.replayFloor > 0)) {
                 // Cap boss down: NG+ cycle — the floor limit extends by 20 floors
@@ -224,12 +233,12 @@ const playerAttack = () => {
             if (player.inCombat) {
                 playerAttack();
             }
-        }, nextAtkDelay(1000 / ((player.stats.atkSpd + (player.bladeDanceStacks || 0) * 0.05) * playerBuffMult("atkSpdMult") * (player.skills.includes("Adrenaline") && player.stats.hp < player.stats.hpMax * 0.3 ? 1.4 : 1))));
+        }, nextAtkDelay(1000 / ((player.stats.atkSpd + (player.bladeDanceStacks || 0) * ((cbSkillsCfg().bladeDance || {}).spd ?? 5) / 100) * playerBuffMult("atkSpdMult") * (player.skills.includes("Adrenaline") && player.stats.hp < player.stats.hpMax * ((cbSkillsCfg().adrenaline || {}).thresh ?? 30) / 100 ? 1 + ((cbSkillsCfg().adrenaline || {}).spd ?? 40) / 100 : 1))));
     }
 }
 
 const enemyAttack = () => {
-    if (!player.inCombat || playerDead) {
+    if (!player.inCombat || playerDead || enemyDead) {
         return;
     }
     // Speed 0: enemy auto-attack frozen too — keep polling so combat resumes
@@ -246,12 +255,31 @@ const enemyAttack = () => {
         sfxAttack.play();
     }
 
+    // Petrified enemies cannot attack — the swing is skipped entirely
+    if (isEnemyPetrified()) {
+        addCombatLog(tParams("cb.petrifiedNoAtk", { name: enemy.name }));
+        if (player.inCombat) {
+            setTimeout(() => {
+                if (player.inCombat) {
+                    enemyAttack();
+                }
+            }, nextAtkDelay(1000 / (enemy.stats.atkSpd * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0)))));
+        }
+        return;
+    }
+
+    // Targeting: a live supporter tanks hits proportional to its hate share
+    // (Provoke => 100%). Everything below then resolves on the chosen target —
+    // player-only mitigations/procs are guarded by `!sup`.
+    const sup = supporterAlive() && Math.random() < supporterHateShare() ? supporterCurrent() : null;
+
     // Calculates the damage and attacks the player
-    let damage = enemy.stats.atk * (enemy.stats.atk / (enemy.stats.atk + player.stats.def * playerBuffMult("defMult")));
+    let damage = enemy.stats.atk * (enemy.stats.atk / (enemy.stats.atk + (sup ? sup.stats.def : player.stats.def * playerBuffMult("defMult"))));
     damage *= enemyDebuffMult("atkMult");
     let lifesteal = Math.round(enemy.stats.atk * (enemy.stats.vamp / 100));
     // Randomizes the damage by 90% - 110%
-    let dmgRange = 0.9 + Math.random() * 0.2;
+    const _dr = ((typeof BAL !== "undefined" && BAL.dmgRoll) || {});
+    let dmgRange = (_dr.min ?? 0.9) + Math.random() * (_dr.range ?? 0.2);
     damage = damage * dmgRange;
     // Check if the attack is a critical hit
     if (Math.floor(Math.random() * 100) < enemy.stats.critRate) {
@@ -261,45 +289,42 @@ const enemyAttack = () => {
         dmgtype = "damage";
         damage = Math.round(damage);
     }
-    damage = Math.round(damage * playerBuffMult("damageTakenMult"));
+    if (!sup) damage = Math.round(damage * playerBuffMult("damageTakenMult"));
 
-    // Iron Will: below 80% HP, take 30% less damage
-    if (player.skills.includes("Iron Will") && player.stats.hp < player.stats.hpMax * 0.8) {
-        damage = Math.round(damage * 0.7);
+    // Iron Will: below threshold HP, take reduced damage
+    const _iw = cbSkillsCfg().ironWill || {};
+    if (!sup && player.skills.includes("Iron Will") && player.stats.hp < player.stats.hpMax * (_iw.thresh ?? 80) / 100) {
+        damage = Math.round(damage * (1 - (_iw.red ?? 30) / 100));
     }
 
     // WARD: battles start at 75% HP — take reduced damage as compensation
     const warded75Pct = (player.equippedStats && player.equippedStats.warded75) || 0;
-    if (damage > 0 && warded75Pct > 0) {
+    if (!sup && damage > 0 && warded75Pct > 0) {
         damage = Math.round(damage * (1 - warded75Pct / 100));
     }
 
-    // Boss phase effects: Enrage (ATK+30% under 30% HP) / Desperado (scales with missing HP)
-    if (enemy.enragePhase && enemy.stats.hp < enemy.stats.hpMax * 0.3) damage = Math.round(damage * 1.3);
-    if (enemy.desperado) damage = Math.round(damage * (1 + Math.min(0.5, 1 - enemy.stats.hp / enemy.stats.hpMax)));
+    // Boss phase effects: Enrage (bonus dmg under threshold HP) / Desperado (scales with missing HP)
+    const _eph = cbEnemyPhaseCfg();
+    if (enemy.enragePhase && enemy.stats.hp < enemy.stats.hpMax * (_eph.enrageBelow ?? 30) / 100) damage = Math.round(damage * (_eph.enrage ?? 1.3));
+    if (enemy.desperado) damage = Math.round(damage * (1 + Math.min(_eph.desperadoCap ?? 0.5, 1 - enemy.stats.hp / enemy.stats.hpMax)));
 
-    // Petrified enemies cannot attack
-    if (isEnemyPetrified()) {
-        damage = 0;
-        lifesteal = 0;
-        addCombatLog(tParams("cb.petrifiedNoAtk", { name: enemy.name }));
-    }
-
-    // Dodge affix: chance to avoid the hit entirely
-    if (damage > 0 && Math.random() * 100 < ((player.equippedStats && player.equippedStats.dodge) || 0)) {
+    // Dodge: player dodge stat minus enemy accuracy — accuracy pierces
+    // dodge-stacking, and effective dodge is capped at 75%.
+    const dodgeChance = Math.max(0, Math.min(((typeof BAL !== "undefined" && BAL.dodgeCap) || 75), (player.stats.dodge || 0) - ((enemy.stats && enemy.stats.acc) || 0)));
+    if (!sup && damage > 0 && dodgeChance > 0 && Math.random() * 100 < dodgeChance) {
         damage = 0;
         lifesteal = 0;
         addCombatLog(tParams("cb.attackMisses", { name: enemy.name, target: player.name }));
     }
 
     // Trial: above 50% HP you take increased damage
-    if (damage > 0 && player.stats.hp > player.stats.hpMax * 0.5 && ((player.equippedStats && player.equippedStats.hpTradeDmg) || 0) > 0) {
+    if (!sup && damage > 0 && player.stats.hp > player.stats.hpMax * 0.5 && ((player.equippedStats && player.equippedStats.hpTradeDmg) || 0) > 0) {
         damage = Math.round(damage * (1 + player.equippedStats.hpTradeDmg / 100));
     }
 
-    // Phase: invulnerable for a short window after attacking — but hits dealing 10%+ max HP pierce it
-    if (damage > 0 && player.invulnUntil && combatNow() < player.invulnUntil) {
-        if (damage >= player.stats.hpMax * 0.10) {
+    // Phase: invulnerable for a short window after attacking — but hits dealing piercePct%+ max HP pierce it
+    if (!sup && damage > 0 && player.invulnUntil && combatNow() < player.invulnUntil) {
+        if (damage >= player.stats.hpMax * (cbInvulnCfg().piercePct ?? 10) / 100) {
             addCombatLog(tParams("cb.piercesGuard", { name: enemy.name, target: player.name }));
         } else {
             damage = 0;
@@ -309,7 +334,7 @@ const enemyAttack = () => {
     }
 
     // True invulnerability (Adrenaline / Second Wind): negates all damage, no pierce
-    if (damage > 0 && player.invulnTrueUntil && combatNow() < player.invulnTrueUntil) {
+    if (!sup && damage > 0 && player.invulnTrueUntil && combatNow() < player.invulnTrueUntil) {
         damage = 0;
         lifesteal = 0;
     }
@@ -317,32 +342,54 @@ const enemyAttack = () => {
     // Boss phase effects: every Nth attack is a heavy blow / first hit after a phase is empowered
     enemy.attackCount = (enemy.attackCount || 0) + 1;
     if (damage > 0 && enemy.heavyEvery && enemy.attackCount % enemy.heavyEvery === 0) {
-        damage *= 2;
+        damage = Math.round(damage * (cbEnemyPhaseCfg().heavyMult ?? 2));
         addCombatLog(tParams("cb.bossHeavy", { name: enemy.name }));
     }
     if (damage > 0 && enemy.empoweredNext) {
-        damage = Math.round(damage * 1.6);
+        damage = Math.round(damage * (cbEnemyPhaseCfg().empoweredMult ?? 1.6));
         enemy.empoweredNext = false;
         addCombatLog(tParams("cb.bossEmpowered", { name: enemy.name }));
     }
 
     // Skill effects
-    if (player.skills.includes("Paladin's Heart")) {
-        // You receive 25% less damage
-        damage = Math.round(damage - ((25 * damage) / 100));
+    if (!sup && player.skills.includes("Paladin's Heart")) {
+        // You receive reduced damage
+        damage = Math.round(damage - (((cbSkillsCfg().paladinsHeart || {}).red ?? 25) * damage) / 100);
     }
 
-    // Burning modifier: bonus damage based on player max HP
+    // Burning modifier: bonus damage scaled on the hero's max HP
     if (enemy.mods && enemy.mods.includes("burning")) {
-        damage += Math.round(player.stats.hpMax * 0.03);
+        damage += Math.round(player.stats.hpMax * (((typeof BAL !== "undefined" && BAL.enemyMods) || {}).burningPct ?? 0.03));
     }
 
     // Shield absorb
     let absorbed = 0;
-    if (player.shield > 0) {
+    if (!sup && player.shield > 0) {
         absorbed = Math.min(player.shield, damage);
         player.shield -= absorbed;
         damage -= absorbed;
+    }
+
+    // Supporter tanks the hit for the party (own mitigate + dodge inside supporterTakeHit)
+    if (sup) {
+        const supRes = supporterTakeHit(damage, lifesteal) || {};
+        dungeon.statistics.damageTaken = (dungeon.statistics.damageTaken || 0) + (supRes.applied || 0);
+        if (!supRes.dodged) addCombatLog(tParams("cb.dealtShield", {
+            name: enemy.name,
+            dmg: tParams("cb.dmgTypeLabel", { dmg: nFormatter(supRes.applied || 0), type: dmgtype === "crit damage" ? t("cb.dmgCrit") : t("cb.dmgNormal") }),
+            target: t("sup." + sup.id),
+            abs: (supRes.absorbed || 0) > 0 ? tParams("cb.shieldAbsorbed", { abs: nFormatter(supRes.absorbed) }) : ""
+        }));
+        if (enemy.momentumRamp) enemy.momentumSpd = Math.min(cbEnemyPhaseCfg().momCap ?? 0.6, (enemy.momentumSpd || 0) + (cbEnemyPhaseCfg().momStep ?? 0.03));
+        enemyLoadStats();
+        if (player.inCombat) {
+            setTimeout(() => {
+                if (player.inCombat) {
+                    enemyAttack();
+                }
+            }, nextAtkDelay(1000 / (enemy.stats.atkSpd * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0)))));
+        }
+        return;
     }
 
     // Apply the calculations
@@ -350,7 +397,7 @@ const enemyAttack = () => {
     dungeon.statistics.damageTaken = (dungeon.statistics.damageTaken || 0) + damage;
     // Boss phase effect: Twin Strikes — chance of a follow-up hit
     if (enemy.doubleStrike > 0 && damage > 0 && Math.random() < enemy.doubleStrike) {
-        const bonus = Math.max(1, Math.round(damage * 0.6));
+        const bonus = Math.max(1, Math.round(damage * (cbEnemyPhaseCfg().doubleDmg ?? 0.6)));
         player.stats.hp -= bonus;
         dungeon.statistics.damageTaken += bonus;
         spawnDamageNumber(bonus, false);
@@ -358,7 +405,7 @@ const enemyAttack = () => {
     }
     if (damage > 0) player.momentumStacks = 0;
     // Boss phase effect: Momentum — each attack ramps ATK.SPD
-    if (enemy.momentumRamp) enemy.momentumSpd = Math.min(0.6, (enemy.momentumSpd || 0) + 0.03);
+    if (enemy.momentumRamp) enemy.momentumSpd = Math.min(cbEnemyPhaseCfg().momCap ?? 0.6, (enemy.momentumSpd || 0) + (cbEnemyPhaseCfg().momStep ?? 0.03));
     // Thorns: reflect % of damage taken (level growth + equipment)
     // Blood Oath: below 50% HP, THORN is increased by the affix value
     const oathThorns = player.stats.hp < player.stats.hpMax * 0.5 ? ((player.equippedStats && player.equippedStats.bloodOath) || 0) : 0;
@@ -366,7 +413,7 @@ const enemyAttack = () => {
     if (thornsPct > 0 && damage > 0) {
         // THORN: damage taken × thorns% × (ATK/10) × ATK%
         const thornAtkPct = ((player.equippedStats && player.equippedStats.atkPct) || 0);
-        const refDmg = Math.round(damage * (thornsPct / 100) * (player.stats.atk / 10) * (1 + thornAtkPct / 100));
+        const refDmg = Math.round(damage * (thornsPct / 100) * (player.stats.atk / Math.max(1, cbProcFxCfg().thornAtkDiv ?? 10)) * (1 + thornAtkPct / 100));
         enemy.stats.hp -= refDmg;
         // THORN VIPER: thorns heal a % of max HP; VAMPTHORN: heal a % of reflected damage
         const thornViperPct = (player.equippedStats && player.equippedStats.thornViper) || 0;
@@ -381,15 +428,15 @@ const enemyAttack = () => {
         }
     }
     // Aegis Thorns skill
-    objectValidation();
+    objectValidation(false);
     if (player.skills.includes("Aegis Thorns")) {
-        // Enemies receive 20% of the damage they dealt
-        const aegisDmg = Math.round((20 * damage) / 100);
+        // Enemies receive % of the damage they dealt
+        const aegisDmg = Math.round((((cbSkillsCfg().aegisThorns || {}).ref ?? 20) * damage) / 100);
         enemy.stats.hp -= aegisDmg;
     }
-    // Blood Tithe: taking damage heals 6% of max HP
+    // Blood Tithe: taking damage heals % of max HP
     if (player.skills.includes("Blood Tithe") && damage > 0) {
-        applyPlayerHeal(Math.round(player.stats.hpMax * 0.06));
+        applyPlayerHeal(Math.round(player.stats.hpMax * ((cbSkillsCfg().bloodTithe || {}).heal ?? 6) / 100));
     }
     // Reflect buffs (Paladin abilities): reflect % of damage taken
     const reflectPct = buffAdd(player.combatBuffs, "reflectPct");
@@ -501,6 +548,7 @@ const startCombat = (battleMusic) => {
     player.combatBuffs = [];
     player.shield = 0;
     player.burstStacks = 0;
+    player.hate = hateCfg().base ?? 0;
     player.invulnUntil = 0;
     player.abilityRecs = {};
     _freezeStart = 0;
@@ -509,6 +557,7 @@ const startCombat = (battleMusic) => {
     player.momentumStacks = 0;
     player.secondWindUsed = false;
     player.adrenalineUsed = false;
+    combatSeconds = 0;
     player.invulnTrueUntil = 0;
     player.bladeDanceStacks = 0;
     player.openerReady = true;
@@ -533,9 +582,15 @@ const startCombat = (battleMusic) => {
         delete enemy.dot;
     }
 
+    // Supporter joins the fight at full HP (仮仕様: 死亡はその戦闘限り)
+    supporterSetup();
+
     // Starts the timer for player and enemy attacks along with combat timer
     setTimeout(playerAttack, nextAtkDelay(1000 / player.stats.atkSpd));
     setTimeout(enemyAttack, nextAtkDelay(1000 / enemy.stats.atkSpd));
+    if (supporterAlive()) {
+        setTimeout(supporterAttack, nextAtkDelay(1000 / supporterCurrent().stats.atkSpd));
+    }
     let dimDungeon = document.querySelector('#dungeon-main');
     dimDungeon.style.filter = "brightness(50%)";
 
@@ -563,6 +618,20 @@ const startCombat = (battleMusic) => {
     combatTimer = setInterval(combatCounter, 1000);
 }
 
+// Hard-stops every combat timer — used by endCombat and by run resets
+// (quit/import/death) that bypass it. Phase flags (enemyDead/playerDead/
+// endCombatAction) are deliberately NOT touched: hpValidation assigns the
+// claim action and then calls endCombat, so clearing them here would
+// soft-lock the battle.
+const stopCombatTimers = () => {
+    if (combatTimer) { clearInterval(combatTimer); combatTimer = null; }
+    if (playerRegenTimer) { clearInterval(playerRegenTimer); playerRegenTimer = null; }
+    if (playerRapidTimer) { clearInterval(playerRapidTimer); playerRapidTimer = null; }
+    combatSeconds = 0;
+    // 対象選択モードは戦闘スコープ — quit/import/death等endCombat迂回経路でも必ず解除
+    clearAllyTargeting();
+};
+
 const endCombat = () => {
     bgmBattleMain.stop();
     bgmBattleGuardian.stop();
@@ -578,17 +647,98 @@ const endCombat = () => {
         saveData();
     }
     // Stops every timer in combat
-    clearInterval(combatTimer);
-    if (playerRegenTimer) { clearInterval(playerRegenTimer); playerRegenTimer = null; }
-    if (playerRapidTimer) { clearInterval(playerRapidTimer); playerRapidTimer = null; }
-    combatSeconds = 0;
+    stopCombatTimers();
+    clearAllyTargeting();
     saveData();
 }
+
+// ===== Ally-target ability casting (パネルクリック式対象選択) =====
+// 回復/バフ「のみ」の技(ally:true)は、自分かサポーターかを選んで発動する。
+// 技ボタン→選択モード(対象パネルが光る)→メンバーパネルクリックで確定。
+// Esc/右クリック/パネル外クリック/同じ技再押しでキャンセル。
+let pendingAllyAbility = null; // { side: "player"|"supporter", id }
+
+const clearAllyTargeting = () => {
+    pendingAllyAbility = null;
+    combatPanel.classList.remove("targeting");
+    combatPanel.querySelectorAll(".party-card.targetable, .ability-btn.awaiting").forEach(el => el.classList.remove("targetable", "awaiting"));
+};
+
+const enterAllyTargeting = (side, id) => {
+    pendingAllyAbility = { side, id };
+    combatPanel.classList.add("targeting");
+    const pp = document.querySelector("#playerPanel");
+    if (pp) pp.classList.add("targetable");
+    const sp = document.querySelector("#supporterPanel");
+    if (sp && supporterAlive()) sp.classList.add("targetable");
+    const btn = combatPanel.querySelector(`[data-${side === "player" ? "ab" : "sab"}="${id}"]`);
+    if (btn) btn.classList.add("awaiting");
+    addCombatLog(t("cb.ab.pickTarget"));
+};
+
+// プレイヤー技ボタン入口 — ally技&サポーター生存時は対象選択、それ以外は自分に即発動
+const requestAbilityCast = (id) => {
+    const a = ABILITIES[id];
+    if (!a) return;
+    if (pendingAllyAbility) {
+        const same = pendingAllyAbility.side === "player" && pendingAllyAbility.id === id;
+        clearAllyTargeting();
+        if (same) return; // 同じ技を再押し = キャンセル
+    }
+    if (a.ally && supporterAlive()) {
+        if (!abilityReady(id)) { sfxDeny.play(); return; }
+        enterAllyTargeting("player", id);
+    } else useAbility(id, "player");
+};
+
+// サポーター技ボタン入口 — ally技は常に2択(プレイヤー or 発動者自身)
+const requestSupporterCast = (id) => {
+    const def = supporterDef();
+    const a = def && (def.abilities || []).find(x => x.id === id);
+    if (!a) return;
+    if (pendingAllyAbility) {
+        const same = pendingAllyAbility.side === "supporter" && pendingAllyAbility.id === id;
+        clearAllyTargeting();
+        if (same) return;
+    }
+    if (a.ally) {
+        if (!supporterAlive() || !supporterAbilityReady(id)) { sfxDeny.play(); return; }
+        enterAllyTargeting("supporter", id);
+    } else useSupporterAbility(id);
+};
+
+// メンバーパネルクリックで対象確定(combatPanelは永続div — delegatedで一度だけ)
+combatPanel.addEventListener("click", (e) => {
+    if (!pendingAllyAbility) return;
+    if (e.target.closest(".ability-btn")) return; // ボタン自体のハンドラに任せる
+    const panel = e.target.closest(".party-card");
+    if (panel && panel.classList.contains("targetable")) {
+        const target = panel.id === "supporterPanel" ? "supporter" : "player";
+        if (target === "supporter" && !supporterAlive()) { clearAllyTargeting(); return; }
+        const p = pendingAllyAbility;
+        clearAllyTargeting();
+        if (p.side === "player") useAbility(p.id, target);
+        else useSupporterAbility(p.id, target);
+    } else {
+        clearAllyTargeting(); // パネル外クリック = キャンセル
+    }
+});
+// パネル外(モーダル外)クリックでもキャンセル
+document.addEventListener("click", (e) => {
+    if (pendingAllyAbility && !e.target.closest("#combatPanel")) clearAllyTargeting();
+});
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && pendingAllyAbility) clearAllyTargeting();
+});
+document.addEventListener("contextmenu", (e) => {
+    if (pendingAllyAbility && e.target.closest("#combatPanel")) { e.preventDefault(); clearAllyTargeting(); }
+});
 
 const combatCounter = () => {
     if (combatSpeed() <= 0) return; // combat time frozen: dots/regen/flee timer pause too
     combatSeconds++;
     combatSecondTick();
+    updateSupporterBar();
     if (combatSeconds === 60 && player.inCombat && !enemyDead && !playerDead) {
         addCombatLog(t("combat.fleeReady"));
     }
@@ -705,24 +855,39 @@ const showCombatInfo = () => {
                 </div>
             </div>
         </div>
-        <div class="battle-info-panel primary-panel" id="playerPanel">
-            <p id="player-combat-info"></p>
-            <div class="battle-bar empty-bar bb-hp">
-                <div class="battle-bar dmg bb-hp" id="player-hp-dmg"></div>
-                <div class="battle-bar current bb-hp" id="player-hp-battle"></div>
-                <div class="bar-text" id="player-hp-text">&nbsp;${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)</div>
+        <div id="partyRow">
+            <div class="battle-info-panel primary-panel party-card" id="playerPanel">
+                <div class="pc-head"><p id="player-combat-info"></p><span class="hate-chip" id="player-hate-chip"></span></div>
+                <div class="battle-bar empty-bar bb-hp">
+                    <div class="battle-bar dmg bb-hp" id="player-hp-dmg"></div>
+                    <div class="battle-bar current bb-hp" id="player-hp-battle"></div>
+                    <div class="bar-text" id="player-hp-text">&nbsp;${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)</div>
+                </div>
+                <div class="battle-bar empty-bar bb-xb">
+                    <div class="battle-bar current bb-xb" id="player-exp-bar"></div>
+                </div>
+                <div id="ability-bar"></div>
             </div>
-            <div class="battle-bar empty-bar bb-xb">
-                <div class="battle-bar current bb-xb" id="player-exp-bar"></div>
+            <div class="battle-info-panel primary-panel party-card" id="supporterPanel" style="display:none">
+                <div class="pc-head"><p id="supporter-info"></p><span class="hate-chip" id="supporter-hate-chip"></span></div>
+                <div class="battle-bar empty-bar bb-hp">
+                    <div class="battle-bar dmg bb-hp" id="supporter-hp-dmg"></div>
+                    <div class="battle-bar current bb-hp" id="supporter-hp-battle"></div>
+                    <div class="bar-text" id="supporter-hp-text"></div>
+                </div>
+                <div class="battle-bar empty-bar bb-hate">
+                    <div class="battle-bar current bb-hate" id="supporter-hate-bar"></div>
+                </div>
+                <div id="supporter-ability-bar"></div>
             </div>
         </div>
-        <div id="ability-bar"></div>
         <div class="logBox primary-panel">
             <div id="combatLogBox"></div>
         </div>
     </div>
     `;
     renderAbilityBar();
+    supporterLoadStats();
     const speedSlider = document.querySelector("#battle-speed");
     if (speedSlider) {
         const speedFill = document.querySelector("#speed-fill");
@@ -742,7 +907,11 @@ const showCombatInfo = () => {
     }
     const logBox = document.getElementById("combatLogBox");
     logBox.addEventListener("click", (e) => {
-        if (e.target.closest("#battleButton") && endCombatAction) endCombatAction();
+        if (e.target.closest("#battleButton") && endCombatAction) {
+            const action = endCombatAction;
+            endCombatAction = null;
+            action();
+        }
         if (e.target.closest("#reviveButton") && playerDead) reviveCombat();
         if (e.target.closest("#fleeButton") && player.inCombat && !enemyDead && !playerDead) fleeCombat();
     });

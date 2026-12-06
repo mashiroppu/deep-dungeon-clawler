@@ -55,7 +55,7 @@ global.enemyDead = false;
 global.playerDead = false;
 
 // Load scripts in index.html order (subset needed for the phase system)
-const files = ["i18n.js", "utility.js", "elements.js", "enemy.js", "combat.js", "classes.js"];
+const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "enemy.js", "combat.js", "classes.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
 // expose internals for assertions
 src += `\n;globalThis.__test = { generateRandomEnemy, enemyLoadStats, checkEnemyPhase, enemy: () => enemy, ENEMY_PHASE_EFFECTS, BOSS_PHASE_TABLE, BOSS_PHASE_THRESHOLDS, combatBacklog: () => combatBacklog };`;

@@ -59,7 +59,9 @@ window.addEventListener("load", function () {
                         atkSpd: null,
                         vamp: null,
                         critRate: null,
-                        critDmg: null
+                        critDmg: null,
+                        dodge: null,
+                        acc: null
                     },
                     baseStats: {
                         hp: 500,
@@ -69,7 +71,9 @@ window.addEventListener("load", function () {
                         atkSpd: 0.6,
                         vamp: 0,
                         critRate: 0,
-                        critDmg: 50
+                        critDmg: 50,
+                        dodge: 0,
+                        acc: 0
                     },
                     equippedStats: {
                         hp: 0,
@@ -84,6 +88,8 @@ window.addEventListener("load", function () {
                         atkPct: 0,
                         defPct: 0,
                         penPct: 0,
+                        dodge: 0,
+                        acc: 0,
                     },
                     bonusStats: {
                         hp: 0,
@@ -93,7 +99,9 @@ window.addEventListener("load", function () {
                         vamp: 0,
                         critRate: 0,
                         critDmg: 0,
-                        nAtk: 0
+                        nAtk: 0,
+                        dodge: 0,
+                        acc: 0
                     },
                     exp: {
                         expCurr: 0,
@@ -110,7 +118,6 @@ window.addEventListener("load", function () {
                     equipped: [],
                     gold: 0,
                     crystals: 0,
-                    crystalWard: false,
                     playtime: 0,
                     kills: 0,
                     deaths: 0,
@@ -334,6 +341,8 @@ window.addEventListener("load", function () {
                 runLoad("title-screen", "flex");
                 clearInterval(dungeonTimer);
                 clearInterval(playTimer);
+                // Quitting ends the run like death does — stash warded gear first
+                stashWardedItems();
                 progressReset();
             };
             cancel.onclick = function () {
@@ -614,59 +623,91 @@ const enterDungeon = () => {
     sfxConfirm.play();
     document.querySelector("#title-screen").style.display = "none";
     runLoad("dungeon-main", "flex");
-    if (player.inCombat) {
-        // Restore the in-progress enemy, but only if the save actually contains
-        // a combat-ready enemy — JSON.parse("null") or a partial object would
-        // otherwise null out `enemy` and crash every combat code path.
-        try {
-            const savedEnemy = JSON.parse(localStorage.getItem("enemyData"));
-            const es = savedEnemy && savedEnemy.stats;
-            if (es && typeof es === "object" && savedEnemy.image && typeof savedEnemy.image === "object"
-                && es.hpMax > 0 && es.atkSpd > 0 && es.atk >= 0 && es.def >= 0) {
-                enemy = savedEnemy;
-            }
-        } catch (e) {}
-        showCombatInfo();
-        startCombat(bgmBattleMain);
-    } else {
-        bgmDungeon.play();
-    }
-    if (player.stats.hp == 0) {
+    // Load the dungeon BEFORE restoring combat: startCombat writes
+    // dungeon.status.event, which must land on the freshly loaded object —
+    // and a dead-on-arrival save must reset before any combat restore.
+    initialDungeonLoad();
+    // hp==0 means died-and-reloaded; hp==null is a fresh character whose stats
+    // aren't computed until after enterDungeon — null <= 0 is true in JS, so
+    // the != null guard is required or new runs would wipe themselves.
+    if (player.stats && player.stats.hp != null && player.stats.hp <= 0) {
         // Died and reloaded before clicking through: stash warded gear first
         // so progressReset doesn't drop it
         stashWardedItems();
         progressReset();
+        loadDungeonProgress();
     }
-    initialDungeonLoad();
     // Apply the start floor / floor-replay chosen at run setup (saved dungeon
     // was just loaded, so these writes persist via saveData below)
     if (player.pendingStartFloor != null) {
-        const sf = player.pendingStartFloor;
-        const rf = player.pendingReplayFloor || 0;
+        const sf = Math.floor(Number(player.pendingStartFloor));
+        const rf = Math.floor(Number(player.pendingReplayFloor)) || 0;
         delete player.pendingStartFloor;
         delete player.pendingReplayFloor;
-        dungeon.replayFloor = rf;
-        dungeon.progress.floor = sf;
-        dungeon.progress.room = 1;
-        dungeon.progress.floorLimit = 200;
-        dungeon.curseBand = undefined;
-        dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(sf));
-        dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
-        saveData();
+        if (Number.isFinite(sf)) {
+            dungeon.replayFloor = Math.min(Math.max(rf, 0), dungeon.progress.floorLimit);
+            dungeon.progress.floor = Math.min(Math.max(sf, 1), dungeon.progress.floorLimit);
+            dungeon.progress.room = 1;
+            dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
+            dungeon.curseBand = undefined;
+            dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
+            dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
+            saveData();
+        }
+        loadDungeonProgress();
+        updateReplayButton();
+    }
+    if (player.inCombat) {
+        // Restore the in-progress enemy, but only if the save actually contains
+        // a combat-ready enemy — JSON.parse("null") or a partial object would
+        // otherwise null out `enemy` and crash every combat code path.
+        let restored = false;
+        try {
+            const savedEnemy = JSON.parse(localStorage.getItem("enemyData"));
+            const es = savedEnemy && savedEnemy.stats;
+            const rw = savedEnemy && savedEnemy.rewards;
+            if (es && typeof es === "object" && savedEnemy.image && typeof savedEnemy.image === "object"
+                && typeof savedEnemy.image.name === "string" && savedEnemy.image.name.length > 0
+                && rw && typeof rw === "object"
+                && Number.isFinite(es.hp) && Number.isFinite(es.hpMax) && es.hpMax > 0
+                && es.atkSpd > 0 && es.atk >= 0 && es.def >= 0
+                && Number.isFinite(rw.exp) && Number.isFinite(rw.gold)) {
+                es.hpPercent = Math.round((es.hp / es.hpMax) * 100);
+                // Backfill dodge/acc for enemies saved before the hit/evasion system
+                if (!Number.isFinite(es.dodge)) es.dodge = 0;
+                if (!Number.isFinite(es.acc)) es.acc = 0;
+                enemy = savedEnemy;
+                restored = true;
+            }
+        } catch (e) {}
+        if (restored) {
+            showCombatInfo();
+            startCombat(bgmBattleMain);
+        } else {
+            // Corrupt/missing enemy save: don't leave the run stuck inCombat
+            player.inCombat = false;
+            bgmDungeon.play();
+        }
+    } else {
+        bgmDungeon.play();
     }
     playerLoadStats();
 }
 
 // Save all the data into local storage
 const saveData = () => {
-    const playerData = JSON.stringify(player);
-    const dungeonData = JSON.stringify(dungeon);
-    const enemyData = JSON.stringify(enemy);
-    const volumeData = JSON.stringify(volume);
-    localStorage.setItem("playerData", playerData);
-    localStorage.setItem("dungeonData", dungeonData);
-    localStorage.setItem("enemyData", enemyData);
-    localStorage.setItem("volumeData", volumeData);
+    // localStorage throws on quota/private-mode — a failed save must not
+    // break the game loop (combat, events, level-ups all call this).
+    try {
+        const playerData = JSON.stringify(player);
+        const dungeonData = JSON.stringify(dungeon);
+        const enemyData = JSON.stringify(enemy);
+        const volumeData = JSON.stringify(volume);
+        localStorage.setItem("playerData", playerData);
+        localStorage.setItem("dungeonData", dungeonData);
+        localStorage.setItem("enemyData", enemyData);
+        localStorage.setItem("volumeData", volumeData);
+    } catch (e) {}
 }
 
 // Persist state when the page is hidden/closed — mobile browsers suspend
@@ -688,24 +729,31 @@ const calculateStats = () => {
     const eqHpPct = player.equippedStats.hpPct || 0;
     const eqDefPct = player.equippedStats.defPct || 0;
     player.stats.hpMax = Math.round(playerHpBase * (1 + (player.bonusStats.hp + eqHpPct) / 100) + player.equippedStats.hp);
-    // Glass Cannon: -25% max HP
-    if ((player.skills || []).includes("Glass Cannon")) player.stats.hpMax = Math.round(player.stats.hpMax * 0.75);
+    // Glass Cannon: -25% max HP is baked into baseStats.hp at creation —
+    // applying it again here would double-dip (-44%).
     // Level-up ATK+ raises the ATK stat itself; equipment ATK% stays a combat damage multiplier
     player.stats.atk = Math.round(playerAtkBase * (1 + (player.bonusStats.atk || 0) / 100) + player.equippedStats.atk);
     player.stats.def = Math.round(playerDefBase * (1 + (player.bonusStats.def + eqDefPct) / 100) + player.equippedStats.def);
-    player.stats.atkSpd = (playerAtkSpdBase + playerAtkSpdBase * (player.bonusStats.atkSpd / 100)) + equipmentAtkSpd + (equipmentAtkSpd * (player.equippedStats.atkSpd / 100));
+    player.stats.atkSpd = (playerAtkSpdBase + playerAtkSpdBase * (player.bonusStats.atkSpd / 100)) + equipmentAtkSpd;
     player.stats.vamp = Math.max(0, playerVampBase + player.bonusStats.vamp + player.equippedStats.vamp);
-    player.stats.critRate = Math.min(75, Math.max(0, playerCRateBase + player.bonusStats.critRate + player.equippedStats.critRate));
-    player.stats.critDmg = Math.max(0, playerCDmgBase + player.bonusStats.critDmg + player.equippedStats.critDmg);
-    // Devastator: -30% attack speed
-    if ((player.skills || []).includes("Devastator")) player.stats.atkSpd = player.stats.atkSpd * 0.7;
+    player.stats.critRate = Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 75), Math.max(0, playerCRateBase + player.bonusStats.critRate + player.equippedStats.critRate));
+    // critDmg capped so crits stay the "big hit" layer (~x5 on the 8% hit
+    // band) instead of an unbounded one-shot multiplier
+    player.stats.critDmg = Math.min((((typeof BAL !== "undefined" && BAL.misc) || {}).critDmgCap ?? 400), Math.max(0, playerCDmgBase + player.bonusStats.critDmg + player.equippedStats.critDmg));
+    // Dodge/accuracy: subtractive hit model — dodgeChance = dodge - attacker.acc,
+    // clamped at the roll site (75%), so the raw stat stays unbounded here.
+    player.stats.dodge = Math.max(0, (player.baseStats.dodge || 0) + (player.bonusStats.dodge || 0) + (player.equippedStats.dodge || 0));
+    player.stats.acc = Math.max(0, (player.baseStats.acc || 0) + (player.bonusStats.acc || 0) + (player.equippedStats.acc || 0));
+    // Devastator: attack speed penalty (balance.js: skills.devastator)
+    if ((player.skills || []).includes("Devastator")) player.stats.atkSpd = player.stats.atkSpd * (1 - (((typeof BAL !== "undefined" && BAL.skills) || {}).devastator?.spd ?? 30) / 100);
 
     // Caps attack speed to 3; floors keep corrupted saves from producing
     // non-positive attack intervals (1000/atkSpd -> negative/Infinity timeout)
-    if (player.stats.atkSpd > 3) {
-        player.stats.atkSpd = 3;
+    const _pAtkSpd = ((typeof BAL !== "undefined" && BAL.playerAtkSpd) || {});
+    if (player.stats.atkSpd > (_pAtkSpd.cap ?? 3)) {
+        player.stats.atkSpd = (_pAtkSpd.cap ?? 3);
     }
-    player.stats.atkSpd = Math.max(0.1, player.stats.atkSpd);
+    player.stats.atkSpd = Math.max(Math.max(0.01, _pAtkSpd.floor ?? 0.1), player.stats.atkSpd);
     // Non-negative floors for stats feeding damage/heal formulas
     player.stats.hpMax = Math.max(1, player.stats.hpMax || 0);
     player.stats.atk = Math.max(0, player.stats.atk || 0);
@@ -746,6 +794,8 @@ const progressReset = () => {
     player.combatBuffs = [];
     player.shield = 0;
     player.inCombat = false;
+    // Supporter runtime combat state is battle-scoped — the chosen id stays
+    delete player.supporter;
     // Crystal Ward stash: warded gear returns to the inventory at run start
     player.wardedItems = player.wardedItems || [];
     player.reviveUsedBands = {};
@@ -759,7 +809,7 @@ const progressReset = () => {
     player.ngPlus = 0;
     // New run starts at the selected difficulty's band head (NORMAL=1 ... OMEGA=181)
     dungeon.progress.floor = diffStartFloor(playerDiffTier());
-    dungeon.progress.floorLimit = 200;
+    dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
     dungeon.progress.room = 1;
     dungeon.replayFloor = 0;
     delete dungeon.preReplayFloor;
@@ -787,6 +837,12 @@ const progressReset = () => {
     dungeon.action = 0;
     dungeon.statistics.runtime = 0;
     combatBacklog.length = 0;
+    // Quit/import can reach here without endCombat — stop live combat timers
+    // and clear phase flags so nothing leaks into the next run.
+    if (typeof stopCombatTimers === "function") stopCombatTimers();
+    enemyDead = false;
+    playerDead = false;
+    endCombatAction = null;
     saveData();
 }
 
@@ -896,6 +952,8 @@ const importData = (importedData) => {
                 runLoad("title-screen", "flex");
                 clearInterval(dungeonTimer);
                 clearInterval(playTimer);
+                // Fresh run after import: keep warded gear like a normal run start
+                stashWardedItems();
                 progressReset();
             }
             cancel.onclick = function () {
@@ -920,16 +978,17 @@ const allocationPopup = () => {
         def: 5,
         atkSpd: 5
     }
+    const _init = ((typeof BAL !== "undefined" && BAL.init) || {});
     const updateStats = () => {
         stats = {
-            hp: 50 * allocation.hp,
-            atk: 10 * allocation.atk,
-            def: 10 * allocation.def,
-            atkSpd: 0.4 + (0.02 * allocation.atkSpd)
+            hp: (_init.hpPer ?? 50) * allocation.hp,
+            atk: (_init.atkPer ?? 10) * allocation.atk,
+            def: (_init.defPer ?? 10) * allocation.def,
+            atkSpd: (_init.atkSpdBase ?? 0.4) + ((_init.atkSpdPer ?? 0.02) * allocation.atkSpd)
         }
     }
     updateStats();
-    let points = 20;
+    let points = _init.points ?? 20;
     const loadContent = function () {
         defaultModalElement.innerHTML = `
         <div class="content" id="allocate-stats">
@@ -1009,13 +1068,24 @@ const allocationPopup = () => {
                 <p id="skill-desc">${skillDescText("Remnant Razor")}</p>
             </div>
             <div class="row">
+                <p>${t("cc.supporter")}</p>
+                <select id="select-supporter">
+                    <option value="none">${t("sup.none")}</option>
+                    ${typeof SUPPORTERS !== "undefined" ? Object.keys(SUPPORTERS).map(k =>
+                        `<option value="${k}">${t("sup." + k)}</option>`).join("") : ""}
+                </select>
+            </div>
+            <div class="row primary-panel pad">
+                <p id="supporter-desc">${t("cc.supdesc.none")}</p>
+            </div>
+            <div class="row">
                 <p>${t("cc.difficulty")}</p>
                 <select id="select-difficulty">
                     ${DIFFICULTY_TIERS.map((d, i) => i <= maxDiffTier() ? `<option value="${d.key}">${diffTierLabel(i)}</option>` : "").join("")}
                 </select>
             </div>
             <div class="row primary-panel pad">
-                <p id="diff-desc">${t("cc.diffdesc.normal")}</p>
+                <p id="diff-desc">${diffDescText("normal")}</p>
             </div>
             <div class="row">
                 <p>${t("run.replay")}</p>
@@ -1109,16 +1179,26 @@ const allocationPopup = () => {
         sfxConfirm.play();
         classDesc.innerHTML = t(`cc.classdesc.${selectClass.value}`);
     }
+    let selectSup = document.querySelector("#select-supporter");
+    let supDesc = document.querySelector("#supporter-desc");
+    if (selectSup && supDesc) {
+        selectSup.value = (typeof SUPPORTERS !== "undefined" && SUPPORTERS[player.supporterId]) ? player.supporterId : "none";
+        supDesc.innerHTML = t(`cc.supdesc.${selectSup.value}`);
+        selectSup.onchange = function () {
+            sfxConfirm.play();
+            supDesc.innerHTML = t(`cc.supdesc.${selectSup.value}`);
+        }
+    }
     let selectDiff = document.querySelector("#select-difficulty");
     let diffDesc = document.querySelector("#diff-desc");
     if (selectDiff && diffDesc) {
         const unlocked = DIFFICULTY_TIERS.filter((d, i) => i <= maxDiffTier());
         const curKey = DIFFICULTY_TIERS[playerDiffTier()] ? player.difficulty : "normal";
         selectDiff.value = unlocked.some(d => d.key === curKey) ? curKey : unlocked[unlocked.length - 1].key;
-        diffDesc.innerHTML = t(`cc.diffdesc.${selectDiff.value}`);
+        diffDesc.innerHTML = diffDescText(selectDiff.value);
         selectDiff.onchange = function () {
             sfxConfirm.play();
-            diffDesc.innerHTML = t(`cc.diffdesc.${selectDiff.value}`);
+            diffDesc.innerHTML = diffDescText(selectDiff.value);
         };
     }
 
@@ -1147,7 +1227,7 @@ const allocationPopup = () => {
                 const curKey = home || (DIFFICULTY_TIERS[playerDiffTier()] ? player.difficulty : "normal");
                 selectDiff.value = unlocked.some(d => d.key === curKey) ? curKey : unlocked[unlocked.length - 1].key;
             }
-            diffDesc.innerHTML = t(`cc.diffdesc.${selectDiff.value}`);
+            diffDesc.innerHTML = diffDescText(selectDiff.value);
         };
         selectReplay.onchange = () => { sfxConfirm.play(); syncReplayDiff(); };
         syncReplayDiff();
@@ -1201,6 +1281,14 @@ const allocationPopup = () => {
         player.pendingReplayFloor = replayVal;
         player.pendingStartFloor = replayVal > 0 ? replayVal : diffStartFloor(playerDiffTier());
 
+        // Supporter choice (party member for this run). "none" clears the slot.
+        const supVal = selectSup ? selectSup.value : "none";
+        if (supVal !== "none" && typeof SUPPORTERS !== "undefined" && SUPPORTERS[supVal]) {
+            player.supporterId = supVal;
+        } else {
+            delete player.supporterId;
+        }
+
         // Set player skill
         objectValidation();
         if (selectSkill.value == "Remnant Razor") {
@@ -1239,8 +1327,7 @@ const allocationPopup = () => {
         }
         if (selectSkill.value == "Glass Cannon") {
             player.skills.push("Glass Cannon");
-            player.baseStats.atk = Math.round(player.baseStats.atk * 1.35);
-            player.baseStats.hp = Math.round(player.baseStats.hp * 0.75);
+            player.baseStats.hp = Math.round(player.baseStats.hp * (1 - (((typeof BAL !== "undefined" && BAL.skills) || {}).glassCannon?.hp ?? 25) / 100));
         }
         if (selectSkill.value == "Iron Will") {
             player.skills.push("Iron Will");
@@ -1291,7 +1378,7 @@ const allocationPopup = () => {
     }
 }
 
-const objectValidation = () => {
+const objectValidation = (persist = true) => {
     if (player.skills == undefined) {
         player.skills = [];
     }
@@ -1309,10 +1396,10 @@ const objectValidation = () => {
     player.tempStats.atkSpd = player.tempStats.atkSpd || 0;
     // Defaults for fields dereferenced unconditionally elsewhere (old/imported saves)
     if (!player.bonusStats || typeof player.bonusStats !== "object") {
-        player.bonusStats = { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0 };
+        player.bonusStats = { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0, dodge: 0, acc: 0 };
     }
     // Partial bonusStats (old saves) would NaN-poison stats on the next level-up
-    for (const k of ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns", "nAtk"]) {
+    for (const k of ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns", "nAtk", "dodge", "acc"]) {
         if (!Number.isFinite(player.bonusStats[k])) player.bonusStats[k] = 0;
     }
     if (!player.exp || typeof player.exp !== "object") {
@@ -1324,7 +1411,10 @@ const objectValidation = () => {
     if (player.exp.expMax <= 0) player.exp.expMax = 100;
     if (player.exp.expMaxLvl <= 0) player.exp.expMaxLvl = 100;
     if (!player.baseStats || typeof player.baseStats !== "object") {
-        player.baseStats = { hp: 100, atk: 10, def: 5, atkSpd: 1, critRate: 5, critDmg: 150, vamp: 0 };
+        player.baseStats = { hp: 100, atk: 10, def: 5, atkSpd: 1, critRate: 5, critDmg: 150, vamp: 0, dodge: 0, acc: 0 };
+    }
+    for (const k of ["dodge", "acc"]) {
+        if (!Number.isFinite(player.baseStats[k])) player.baseStats[k] = 0;
     }
     if (!player.stats || typeof player.stats !== "object") {
         player.stats = {};
@@ -1347,10 +1437,22 @@ const objectValidation = () => {
     if (player.cls == undefined) {
         player.cls = "warrior";
     }
+    // Supporter: keep only a known string id — the combat state object can
+    // leak into mid-combat saves, so validate its shape before combat reuses it
+    if (player.supporterId != undefined && (typeof player.supporterId !== "string" || typeof SUPPORTERS === "undefined" || !SUPPORTERS[player.supporterId])) {
+        delete player.supporterId;
+    }
+    if (player.supporter != undefined && (typeof player.supporter !== "object" || typeof player.supporter.stats !== "object" || typeof player.supporter.abilityCds !== "object")) {
+        delete player.supporter;
+    }
     // Numeric fields that NaN-poison on old/imported saves
     player.playtime = Number(player.playtime) || 0;
     player.gold = Math.max(0, Number(player.gold) || 0);
+    // Combat-scoped hate — saved mid-battle; reset at each startCombat anyway
+    player.hate = Math.max(0, Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0));
     player.crystals = Math.max(0, Number(player.crystals) || 0);
     player.lvl = Math.max(1, Math.floor(Number(player.lvl) || 1));
-    saveData();
+    // persist=false for per-tick combat callers: they run several times a
+    // second and a full localStorage write each time thrashes mobile main threads.
+    if (persist) saveData();
 }

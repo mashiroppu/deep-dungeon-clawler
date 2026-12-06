@@ -11,8 +11,7 @@ No build step required — just open `index.html`.
 > heavy on battery and can feel laggy. For the best experience use a PC.
 >
 > ☁️ **Cloud save** (Menu → Cloud Save) requires an HTTP(S) host such as
-> GitHub Pages — `file://` double-click play works, but cloud features and
-> Effekseer effects need a server.
+> GitHub Pages — `file://` double-click play works, but cloud features need a server.
 
 > 日本語版: [README.ja.md](README.ja.md)
 

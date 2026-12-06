@@ -1,6 +1,6 @@
 # Dungeon Crawler RPG OD
 
-https://mashiroppu.github.io/dungeon-crawler-rpg-od/
+https://mashiroppu.github.io/deep-dungeon-clawler/
 
 A browser-based roguelite dungeon crawler. Climb 200+ floors of procedurally
 generated dungeons across 10 difficulty tiers, loot Diablo-style equipment,

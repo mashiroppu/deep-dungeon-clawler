@@ -1,0 +1,110 @@
+{
+  "UserPromptSubmit": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/quality-gate.js", "timeout": 10 },
+        { "type": "command", "command": "node .devin/hooks/skill-router.js", "timeout": 5 },
+        { "type": "command", "command": "node .devin/hooks/lesson-watch.js", "timeout": 5 },
+        { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/session-context.js", "timeout": 10 },
+        { "type": "command", "command": "node .devin/hooks/env-watch.js", "timeout": 10 },
+        { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 }
+      ]
+    }
+  ],
+  "SessionEnd": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/session-end.js", "timeout": 10 },
+        { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 }
+      ]
+    }
+  ],
+  "PostCompaction": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/reinject-rules.js", "timeout": 10 },
+        { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 }
+      ]
+    }
+  ],
+  "PreToolUse": [
+    {
+      "matcher": "exec",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/command-guard.js", "timeout": 10 }
+      ]
+    },
+    {
+      "matcher": "edit|write|notebook_edit",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/snapshot.js", "timeout": 10 }
+      ]
+    },
+    {
+      "matcher": "read|edit|write|notebook_edit",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/bigfile-guard.js", "timeout": 5 }
+      ]
+    },
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 }
+      ]
+    }
+  ],
+  "PermissionRequest": [
+    {
+      "matcher": "exec",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/permission-gate.js", "timeout": 5 }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "matcher": "edit|write|notebook_edit",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/auto-check.js", "timeout": 30 },
+        { "type": "command", "command": "node .devin/hooks/i18n-guard.js", "timeout": 10 },
+        { "type": "command", "command": "node .devin/hooks/save-guard.js", "timeout": 10 },
+        { "type": "command", "command": "node .devin/hooks/script-order-guard.js", "timeout": 10 }
+      ]
+    },
+    {
+      "matcher": "^exec$",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/exec-watch.js", "timeout": 10 }
+      ]
+    },
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 },
+        { "type": "command", "command": "node .devin/hooks/tool-fail-watch.js", "timeout": 5 },
+        { "type": "command", "command": "node .devin/hooks/cost-watch.js", "timeout": 5 },
+        { "type": "command", "command": "node .devin/hooks/secret-guard.js", "timeout": 10 }
+      ]
+    }
+  ],
+  "Stop": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "node .devin/hooks/stop-verify.js", "timeout": 120 },
+        { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 }
+      ]
+    }
+  ]
+}

@@ -2,3 +2,8 @@ node_modules
 dungeon-crawler-rpg-od-main/
 save_new.*
 *.bak
+nul
+server.log
+.devin/logs/
+.devin/snapshots/
+.devin/.*-*

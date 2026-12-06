@@ -1,0 +1,24 @@
+- 2026-12-02 [webfetch失敗] : HTTP request failed with status: 403
+- 2026-12-02 [browser_tab失敗] : The browser did not answer in time.
+- 2026-12-02 [browser_tab失敗] : TypeError: Cannot read properties of null (reading 'exists')
+- 2026-12-02 [browser_tab失敗] : Page preview:79077f9c-9554-427c-b365-dc44376f079e has no guest The page is closed. Use tabs to list the pages.
+- 2026-12-02 [browser_tab失敗] : TypeError: Cannot read properties of null (reading 'setSpeed')
+- 2026-12-02 [browser_tab失敗] : Page preview:2fbdbf44-7fcd-4ea2-be56-2e93d494f7a9 has no guest The page is closed. Use tabs to list the pages.
+- 2026-12-03 [browser_tab失敗] : capability_unavailable: accessibility provider request failed
+- 2026-12-03 [bug] 探索中に周回ボタンが開けない: イベント決定パネル中はshowReplayModalが無言拒否し、イベント高頻度で実質使用不可→combat中のみブロックに緩和、確定時に保留イベントを破棄
+- 2026-12-03 [browser_tab失敗] : Page preview:1d9ea49f-b12e-49a8-90a4-8b80ac133d84 has no guest The page is closed. Use tabs to list the pages.
+- 2026-12-04 [bug] ワード品が残らない: stashWardedItemsが死亡時のみ呼ばれ、Quit Run/セーブインポート時はprogressResetがinventoryごと消去→2箇所にstashWardedItems追加
+- 2026-12-03 [run_subagent失敗] : Subagent error: Client error: Protocol error (not_found): This model is no longer available for your account. Please switch to a different model.
+- 2026-12-04 [監査] パワー監査16件を一括修正: guardianBattleのstageBoss判定off-by-one(guardFloor化)、enterDungeon順序+pendingStartFloorクランプ+HUD更新、objectValidationにpersist引数で戦闘tick時のsaveData抑制、stopCombatTimers追加、cloudLoad全キー置換、salvage/loadoutモーダルのexploring整備、EFKキャンバス再親付け(reattach)。詳細はgit diff参照
+- 2026-12-04 [browser_tab失敗] : TypeError: Cannot set properties of null (setting 'supporterId')
+- 2026-12-04 [browser_tab失敗] : TypeError: Cannot read properties of undefined (reading 's_provoke')
+- 2026-12-04 [browser_tab失敗] : TypeError: Failed to execute 'getComputedStyle' on 'Window': parameter 1 is not of type 'Element'.
+- 2026-12-04 [browser_tab失敗] : ReferenceError: player is not defined
+- 2026-12-04 [browser_tab失敗] : TypeError: Cannot read properties of undefined (reading 'pause')
+- 2026-12-04 [browser_tab失敗] : TypeError: Cannot read properties of null (reading 'stats')
+- 2026-12-04 [browser_tab失敗] : TypeError: Cannot read properties of null (reading 'stats')
+- 2026-12-04 [browser_tab失敗] : TypeError: Cannot read properties of null (reading 'stats')
+- 2026-12-05 [browser_tab失敗] : Page preview:d9df8eb0-2ebd-4ccf-843c-3747a0d2384a has no guest The page is closed. Use tabs to list the pages.
+- 2026-12-05 [read失敗] : Failed to read file 'C:\Users\aduka\Temp\devin.exe-overflows\433b3b94\content.txt': Internal error: Failed to read ACP file file:///c%3A/Users/aduka/Temp/devin.exe-overflows/433b3b94/content.txt: Unab
+- 2026-12-05 [bug] ゴールド強化が詳細画面に反映されない → 強化は装備集計時のみ乗算でitem.stats未変更が原因。formatStatLineにitem引数で強化値+金色表示を追加。破損saveのgoldStats非iterableでnew Setクラッシュも同時硬化
+- 2026-12-06 [bug] ヘイト100%でもプレイヤーが被ダメに見える → 実態はBlood Tithe自傷コスト(攻撃毎-2%HP、ヘイト非適用)。バグではなく仕様。自傷系(BLEEDER/Blood Tithe/反射/volatile/warded75)は敵攻撃に見えやすい注意点

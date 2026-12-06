@@ -1,0 +1,100 @@
+// Item-import contract: editor-emitted JSON survives normalizeImportedItem
+// and applies correctly via applyEquipmentStats (incl. affix-tail alignment
+// and cross-item special-affix dedup).
+const fs = require("fs");
+const path = require("path");
+function fakeEl() {
+    return { innerHTML: "", textContent: "", className: "", style: {}, dataset: {}, value: "", disabled: false,
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        appendChild() {}, remove() {}, addEventListener() {},
+        querySelector: () => fakeEl(), querySelectorAll: () => [], scrollTop: 0, scrollHeight: 0, parentNode: null, onclick: null };
+}
+const elements = new Map();
+const getEl = (s) => { if (!elements.has(s)) elements.set(s, fakeEl()); return elements.get(s); };
+global.document = { querySelector: (s) => getEl(s), querySelectorAll: () => [], getElementById: (s) => getEl("#" + s), createElement: () => fakeEl(), body: fakeEl(), addEventListener() {} };
+global.localStorage = { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
+global.window = global;
+global.performance = { now: () => Date.now() };
+global.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+global.Howl = class { play() { return 0; } pause() {} stop() {} unload() {} on() {} volume() { return this; } rate() { return this; } seek() { return this; } playing() { return false; } };
+global.player = { lvl: 20, cls: "warrior",
+    stats: { hp: 80000, hpMax: 100000, atk: 5000, def: 500, atkSpd: 1.5, vamp: 0, critRate: 20, critDmg: 50, dodge: 0, acc: 0 },
+    baseStats: { hp: 100, atk: 10, def: 5, atkSpd: 1, critRate: 5, critDmg: 150, vamp: 0, dodge: 0, acc: 0 },
+    bonusStats: { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, thorns: 0, nAtk: 0, dodge: 0, acc: 0 },
+    equippedStats: {}, skills: [], combatBuffs: [],
+    equipped: [], inventory: { equipment: [] },
+    exp: { expCurr: 0, expMax: 100, expCurrLvl: 0, expMaxLvl: 100, lvlGained: 0 },
+    gold: 0, crystals: 0, difficulty: "normal", supporter: null, hate: 0 };
+global.dungeon = { settings: { enemyScaling: 1, enemyLvlGap: 5, enemyBaseLvl: 1 }, progress: { floor: 1 }, statistics: {}, status: { paused: false }, backlog: [] };
+
+const read = (f) => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8");
+const stubs = `
+const saveData = () => {}; const playerLoadStats = () => {}; const calculateStats = () => {};
+var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
+`;
+const files = ["i18n.js", "utility.js", "elements.js", "balance.js", "eq_icons.js", "equipment.js"];
+const expose = `;globalThis.__t = { AFFIXES, SPECIAL_AFFIX_KEYS, ENHANCEABLE_STATS, normalizeImportedItem,
+    importItemData, applyEquipmentStats, formatStatLine, itemName, itemIcon, goldEnhancePct };`;
+eval(stubs + files.map(read).join("\n;\n") + expose);
+const T = globalThis.__t;
+let pass = 0, fail = 0;
+const check = (c, n, x = "") => { if (c) { pass++; console.log("  ok  " + n); } else { fail++; console.log(`  FAIL ${n} ${x}`); } };
+
+// ===== 1. editor-canonical JSON round-trips through normalizeImportedItem =====
+const editorJson = JSON.stringify({
+    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Heirloom",
+    lvl: 100, tier: 10, value: 999999,
+    customName: "断罪の剣", nameColor: 0, iconColor: 6,
+    stats: [{ atk: 99999 }, { critRate: 30 }, { critDmg: 100 }, { vampThorns: 25 }, { hpTradeDmg: 20, hpRegen: 2 }],
+    affixes: [{ key: "vampThorns", value: 25 }, { key: "hpTradeDmg", value: 20, pairKey: "hpRegen", pairValue: 2 }],
+    tags: ["god"], goldStats: ["atk", "critDmg"], goldTier: 3, lvUps: 2, lvBase: 98, warded: true,
+});
+const item = T.normalizeImportedItem(JSON.parse(editorJson));
+check(item !== null, "normalizeImportedItem accepts editor JSON");
+check(item.stats.length === 5 && item.affixes.length === 2, "stats+affixes survive", JSON.stringify(item.stats));
+check(item.affixes[1].pairKey === "hpRegen" && item.affixes[1].pairValue === 2, "pair affix survives");
+check(item.gift === true && typeof item.uid === "string", "gift flag + uid assigned");
+check(item.nameColor === 0 && item.iconColor === 6 && item.goldTier === 3, "colors/goldTier survive");
+check(item.warded === true && item.lvUps === 2 && item.lvBase === 98, "warded/lvUps/lvBase survive");
+check(item.goldStats.length === 2, "goldStats survive (present in stats)");
+
+// ===== 2. importItemData pushes into inventory =====
+const inv0 = player.inventory.equipment.length;
+const got = T.importItemData(editorJson);
+check(got !== null && player.inventory.equipment.length === inv0 + 1, "importItemData pushes to inventory");
+check(typeof player.inventory.equipment[inv0] === "string", "inventory entry is JSON string");
+
+// ===== 3. applyEquipmentStats applies stats incl. affix tail =====
+player.equipped = [item];
+T.applyEquipmentStats();
+const es = player.equippedStats;
+const goldMult = 1 + T.goldEnhancePct(item); // goldStats keys get gold enhance multiplier
+check(Math.abs(es.atk - 99999 * 1.25 * goldMult) < 0.01, "atk applied w/ wProf x1.25 + goldMult", `${es.atk} vs ${99999*1.25*goldMult}`);
+check(es.vampThorns === 25 * 1.25, "affix stat applied (also scaled)", es.vampThorns);
+check(es.critDmg === 100 * 1.25 * goldMult, "goldStats stat boosted", es.critDmg);
+check(es.hpRegen === 2 * 1.25, "pair stat applied", es.hpRegen);
+check(es.hpTradeDmg === 20 * 1.25, "special affix applied", es.hpTradeDmg);
+check(es.goldTier === undefined, "goldTier is not a stat");
+
+// ===== 4. special-affix dedup across two equipped items =====
+const item2 = JSON.parse(JSON.stringify(item));
+item2.affixes = [{ key: "hpTradeDmg", value: 99, pairKey: "hpRegen", pairValue: 9 }];
+item2.stats = [{ hpTradeDmg: 99, hpRegen: 9 }];
+player.equipped = [item, item2];
+T.applyEquipmentStats();
+check(player.equippedStats.hpTradeDmg === 20 * 1.25, "dup special: first item wins", player.equippedStats.hpTradeDmg);
+player.equipped = [];
+
+// ===== 5. malformed input rejected =====
+check(T.normalizeImportedItem(null) === null, "null rejected");
+check(T.normalizeImportedItem({ type: "Weapon", rarity: "Rare", stats: [] }) === null, "empty stats rejected");
+check(T.importItemData("not json") === null, "non-JSON rejected");
+check(T.importItemData('{"stats":[{}]}') === null, "empty-stat-item rejected");
+
+// ===== 6. dangerous keys stripped =====
+const dirty = T.normalizeImportedItem(JSON.parse('{"type":"Weapon","rarity":"Rare","stats":[{"atk":10,"__proto__":5,"constructor":1}]}'));
+check(dirty !== null && dirty.stats[0].atk === 10 && !Object.prototype.hasOwnProperty.call(dirty.stats[0], "__proto__"), "__proto__ key stripped");
+check(dirty !== null && !Object.prototype.hasOwnProperty.call(dirty.stats[0], "constructor"), "constructor key stripped");
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

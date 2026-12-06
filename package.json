@@ -7,7 +7,7 @@
   "description": "Browser roguelite dungeon crawler: 4 classes, abilities, affixes, sets, elites",
   "license": "GPL-3.0-only",
   "scripts": {
-    "test": "node test_phases.js && node test_bosses.js && node test_smoke.js && node test_hate.js && node test_targeting.js",
+    "test": "node test_phases.js && node test_bosses.js && node test_smoke.js && node test_hate.js && node test_targeting.js && node test_itemimport.js",
     "test:phases": "node test_phases.js",
     "test:bosses": "node test_bosses.js",
     "test:smoke": "node test_smoke.js",

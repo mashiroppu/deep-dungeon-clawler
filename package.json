@@ -11,6 +11,10 @@
     "test:phases": "node test_phases.js",
     "test:bosses": "node test_bosses.js",
     "test:smoke": "node test_smoke.js",
-    "test:hate": "node test_hate.js"
+    "test:hate": "node test_hate.js",
+    "build": "node tools/build-dist.js"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "^5.11.0"
   }
 }

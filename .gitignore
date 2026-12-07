@@ -7,3 +7,4 @@ server.log
 .devin/logs/
 .devin/snapshots/
 .devin/.*-*
+dist/

@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+/**
+ * build-dist.js — produce dist/, the publishable (obfuscated) build.
+ *
+ * Source files are never modified. dist/ contains:
+ *   - assets/js/bundle.js  : all game scripts concatenated + obfuscated
+ *   - index.html           : game <script> tags replaced by the bundle tag
+ *   - everything else needed at runtime, copied as-is
+ *
+ * Kept raw on purpose:
+ *   - howler.min.js        : vendor library, already minified
+ *   - balance.js / balance-override.js : balance-editor.html loads them directly
+ *
+ * renameGlobals stays false: index.html uses inline onclick handlers
+ * (openInventory, showTips, ...) that must keep resolving to globals.
+ */
+
+const fs = require("fs");
+const path = require("path");
+const JavaScriptObfuscator = require("javascript-obfuscator");
+
+const ROOT = path.resolve(__dirname, "..");
+const DIST = path.join(ROOT, "dist");
+const JS_DIR = path.join(ROOT, "assets", "js");
+
+// Game scripts bundled into bundle.js, in index.html load order.
+const BUNDLE_FILES = [
+    "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js",
+    "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js",
+    "combat.js", "dungeon.js", "enemy.js", "main.js", "tips.js", "ambience.js",
+];
+
+// Paths never copied into dist (dev-only dirs / unreferenced material packs).
+const EXCLUDE_DIRS = new Set([
+    "node_modules", ".git", ".devin", "dist", "tools", "svgdraw",
+    "assets/effects/png_sprite",
+    "assets/effects/sprites",
+    "assets/sprites/orig",
+]);
+const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$/;
+// Raw JS files copied alongside bundle.js (not obfuscated).
+const KEEP_RAW_JS = new Set(["howler.min.js", "balance.js", "balance-override.js"]);
+
+const OBFUSCATOR_OPTIONS = {
+    target: "browser",
+    compact: true,
+    simplify: true,
+    numbersToExpressions: true,
+    controlFlowFlattening: true,
+    controlFlowFlatteningThreshold: 0.75,
+    deadCodeInjection: false,
+    debugProtection: false,
+    disableConsoleOutput: false,
+    identifierNamesGenerator: "hexadecimal",
+    log: false,
+    renameGlobals: false,
+    selfDefending: false,
+    sourceMap: false,
+    splitStrings: false,
+    stringArray: true,
+    stringArrayEncoding: ["rc4"],
+    stringArrayThreshold: 0.75,
+    transformObjectKeys: false,
+    unicodeEscapeSequence: false,
+};
+
+const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
+
+function shouldCopy(src) {
+    const r = rel(src);
+    if (r === "") return true; // repo root itself
+    const parts = r.split("/");
+    for (const ex of EXCLUDE_DIRS) {
+        const exParts = ex.split("/");
+        if (exParts.every((seg, i) => parts[i] === seg)) return false;
+    }
+    if (EXCLUDE_FILE_RE.test(parts[parts.length - 1])) return false;
+    if (parts[0] === "assets" && parts[1] === "js" && parts.length === 3) {
+        const base = parts[2];
+        if (base.endsWith(".js") && !KEEP_RAW_JS.has(base)) return false;
+    }
+    return true;
+}
+
+function build() {
+    if (fs.existsSync(DIST)) fs.rmSync(DIST, { recursive: true, force: true });
+    fs.mkdirSync(DIST, { recursive: true });
+
+    // 1. Concatenate game scripts in load order.
+    const chunks = BUNDLE_FILES.map((f) => {
+        const p = path.join(JS_DIR, f);
+        if (!fs.existsSync(p)) throw new Error(`missing script: ${f}`);
+        return `// ==== ${f} ====\n${fs.readFileSync(p, "utf8")}`;
+    });
+    const bundleSrc = chunks.join("\n;\n");
+
+    // 2. Obfuscate.
+    console.log(`Obfuscating ${BUNDLE_FILES.length} files (${(bundleSrc.length / 1024).toFixed(0)} KB src)...`);
+    const result = JavaScriptObfuscator.obfuscate(bundleSrc, OBFUSCATOR_OPTIONS);
+    const bundleCode = result.getObfuscatedCode();
+    console.log(`bundle.js: ${(bundleCode.length / 1024).toFixed(0)} KB`);
+
+    // 3. Copy everything needed at runtime, entry by entry (cpSync refuses
+    //    copying a dir into its own subdirectory, so we can't pass ROOT).
+    for (const entry of fs.readdirSync(ROOT)) {
+        const src = path.join(ROOT, entry);
+        if (!shouldCopy(src)) continue;
+        fs.cpSync(src, path.join(DIST, entry), {
+            recursive: true,
+            filter: (child) => shouldCopy(child),
+        });
+    }
+
+    // 4. Write generated files.
+    fs.mkdirSync(path.join(DIST, "assets", "js"), { recursive: true });
+    fs.writeFileSync(path.join(DIST, "assets", "js", "bundle.js"), bundleCode);
+
+    // 5. Rewrite index.html: drop bundle-file tags, insert bundle.js tag
+    //    right after balance-override.js (preserves load order).
+    const indexPath = path.join(ROOT, "index.html");
+    const bundleSet = new Set(BUNDLE_FILES);
+    const lines = fs.readFileSync(indexPath, "utf8").split("\n");
+    const out = [];
+    let inserted = false;
+    for (const line of lines) {
+        const m = line.match(/<script src="\.\/assets\/js\/([^"]+)"><\/script>/);
+        if (m && bundleSet.has(m[1])) continue; // bundled -> drop
+        out.push(line);
+        if (!inserted && m && m[1] === "balance-override.js") {
+            out.push('    <script src="./assets/js/bundle.js"></script>');
+            inserted = true;
+        }
+    }
+    if (!inserted) throw new Error("balance-override.js script tag not found in index.html");
+    fs.writeFileSync(path.join(DIST, "index.html"), out.join("\n"));
+
+    console.log(`dist/ built at ${DIST}`);
+}
+
+build();

@@ -514,7 +514,6 @@ const showItemInfo = (item, icon, type, i) => {
                     <button id="sell-equip" ${item.locked ? "disabled" : ""}><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
                     <button id="rename-equip"><i class="fas fa-pen"></i>${t("eq.rename")}</button>
                     <button id="tag-equip"><i class="fas fa-tag"></i>${t("eq.tag")}</button>
-                    <button id="share-equip"><i class="fas fa-share-nodes"></i>${t("eq.share")}</button>
                     <button id="lock-equip"><i class="fas fa-${item.locked ? "lock-open" : "lock"}"></i><span class="lock-label">${item.locked ? t("eq.unlock") : t("eq.lock")}</span></button>
                     <button id="close-item-info">${t("eq.close")}</button>
                 </div>
@@ -721,44 +720,6 @@ const showItemInfo = (item, icon, type, i) => {
             document.querySelector("#tag-back").onclick = () => { sfxDecline.play(); showItemInfo(item, icon, type, i); };
         };
         renderTags();
-    };
-
-    // Share: hand this item over — copy its JSON and remove it from your gear
-    let share = document.querySelector("#share-equip");
-    share.onclick = function () {
-        sfxOpen.play();
-        itemInfo.innerHTML = `
-            <div class="content">
-                <h3 class="${item.rarity}">${icon}${itemName(item)}</h3>
-                <input type="text" id="share-output" readonly autocomplete="off">
-                <p class="legacy-hint">${t("eq.shareHint")}</p>
-                <div class="button-container">
-                    <button id="share-copy">${t("eq.shareBtn")}</button>
-                    <button id="share-back">${t("common.back")}</button>
-                </div>
-            </div>`;
-        const output = document.querySelector("#share-output");
-        output.value = JSON.stringify(item);
-        output.focus();
-        output.setSelectionRange(0, output.value.length);
-        document.querySelector("#share-copy").onclick = function () {
-            sfxConfirm.play();
-            navigator.clipboard.writeText(output.value).catch(() => {});
-            // The item is given away: remove it from inventory or equipped slots
-            if (type === "Equip") player.inventory.equipment.splice(i, 1);
-            else if (type === "Unequip") player.equipped.splice(i, 1);
-            itemInfo.style.display = "none";
-            dimContainer.style.filter = "brightness(100%)";
-            playerLoadStats();
-            saveData();
-            showInventory();
-            showEquipment();
-            continueExploring();
-        };
-        document.querySelector("#share-back").onclick = function () {
-            sfxDecline.play();
-            showItemInfo(item, icon, type, i);
-        };
     };
 
     // Lock: prevents selling and auto-salvage for this item
@@ -1133,26 +1094,40 @@ const showSalvageModal = () => {
     render();
 };
 
-// ===== Item import: receive gear data shared by other players =====
+// ===== Item normalization for player-to-player transfers =====
+// Items arriving through the transfer system (transfer.js) are untrusted
+// input: validate and rebuild them here before they enter the inventory.
 const IMPORT_DANGER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+// Whitelists: anything outside these is attacker-controlled noise. Enum fields
+// (rarity/type/attribute) land in class attributes and stat keys land raw in
+// innerHTML via formatStatLine — charset/enum validation is what stands
+// between a crafted transfer item and stored XSS.
+const IMPORT_RARITIES = new Set(["Common", "Uncommon", "Rare", "Epic", "Legendary", "Heirloom"]);
+const IMPORT_TYPES = new Set(["Weapon", "Armor", "Shield", "Helmet", "Legs", "Hands", "Charm", "MagicStone"]);
+const IMPORT_ATTRIBUTES = new Set(["Damage", "Defense", "Arcane"]);
+const IMPORT_KEY_RE = /^[a-zA-Z][a-zA-Z0-9]*$/;
 const normalizeImportedItem = (raw) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     if (typeof raw.type !== "string" || typeof raw.rarity !== "string" || !Array.isArray(raw.stats)) return null;
+    if (!IMPORT_RARITIES.has(raw.rarity) || !IMPORT_TYPES.has(raw.type)) return null;
     const item = { stats: [], affixes: [], uid: genItemUid() };
     for (const k of ["category", "attribute", "type", "rarity", "customName"]) {
-        if (raw[k] != null) item[k] = String(raw[k]).slice(0, 60).replace(/[<>]/g, "");
+        if (raw[k] != null) item[k] = String(raw[k]).slice(0, 60).replace(/[<>"]/g, "");
     }
+    if (item.attribute != null && !IMPORT_ATTRIBUTES.has(item.attribute)) delete item.attribute;
     for (const k of ["lvl", "tier", "value", "nameColor", "iconColor", "goldTier", "lvUps", "lvBase"]) {
         const v = Number(raw[k]);
         if (Number.isFinite(v)) item[k] = v;
     }
     if (typeof raw.warded === "boolean") item.warded = raw.warded;
-    // stats: keep only {key: finiteNumber} entries, skip dangerous keys
+    // stats: keep only {key: finiteNumber} entries with identifier-safe keys —
+    // unknown keys render raw into innerHTML, so anything that isn't a plain
+    // ascii identifier is an injection attempt, not a stat
     for (const s of raw.stats) {
         if (!s || typeof s !== "object") continue;
         const o = {};
         for (const k in s) {
-            if (IMPORT_DANGER_KEYS.has(k)) continue;
+            if (IMPORT_DANGER_KEYS.has(k) || !IMPORT_KEY_RE.test(k)) continue;
             const v = Number(s[k]);
             if (Number.isFinite(v)) o[k] = v;
         }
@@ -1160,15 +1135,15 @@ const normalizeImportedItem = (raw) => {
     }
     if (!item.stats.length) return null;
     if (Array.isArray(raw.affixes)) {
-        item.affixes = raw.affixes.filter(a => a && typeof a.key === "string").map(a => {
+        item.affixes = raw.affixes.filter(a => a && typeof a.key === "string" && IMPORT_KEY_RE.test(a.key)).map(a => {
             const o = { key: String(a.key).slice(0, 40) };
             for (const k of ["value", "pairValue"]) { const v = Number(a[k]); if (Number.isFinite(v)) o[k] = v; }
-            if (typeof a.pairKey === "string") o.pairKey = a.pairKey.slice(0, 40);
+            if (typeof a.pairKey === "string" && IMPORT_KEY_RE.test(a.pairKey)) o.pairKey = a.pairKey.slice(0, 40);
             return o;
         });
     }
     if (Array.isArray(raw.tags)) {
-        const tags = raw.tags.filter(tg => typeof tg === "string").map(tg => tg.slice(0, 9).replace(/[<>]/g, "")).filter(Boolean).slice(0, 3);
+        const tags = raw.tags.filter(tg => typeof tg === "string").map(tg => tg.slice(0, 9).replace(/[<>"]/g, "")).filter(Boolean).slice(0, 3);
         if (tags.length) item.tags = tags;
     }
     // goldStats: chosen enhance stats must be enhanceable and actually exist on the item
@@ -1184,7 +1159,9 @@ const normalizeImportedItem = (raw) => {
     item.gift = true;
     return item;
 };
-// Returns the imported item on success, null on invalid data
+// Dev-console import path (no player-facing UI ships in the game): the item
+// editor's JSON output is pasted here by hand, e.g. importItemData('{...}').
+// normalizeImportedItem validates everything before it touches the inventory.
 const importItemData = (text) => {
     let raw;
     try { raw = JSON.parse(text); } catch (e) { return null; }

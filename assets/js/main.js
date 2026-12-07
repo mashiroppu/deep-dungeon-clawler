@@ -34,9 +34,15 @@ window.addEventListener("load", function () {
     }
 
     // Submit Name
-    document.querySelector("#name-submit").addEventListener("submit", function (e) {
+    let nameSubmitting = false;
+    document.querySelector("#name-submit").addEventListener("submit", async function (e) {
         e.preventDefault();
+        // The transfer ID registration await inside makes this handler slow —
+        // without a guard, double-clicks/Enter-mashes run creation twice
+        if (nameSubmitting) return;
+        nameSubmitting = true;
         let playerName = document.querySelector("#name-input").value;
+        let transferIdInput = document.querySelector("#transfer-id-input").value.trim().toLowerCase();
 
         var format = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]+/;
         if (format.test(playerName)) {
@@ -47,6 +53,14 @@ window.addEventListener("load", function () {
             } else if (!isValidNameWidth(playerName)) {
                 document.querySelector("#alert").innerHTML = tParams("name.err.long", { w: NAME_MAX_WIDTH });
             } else {
+                // Optional player ID for item transfer: format errors and
+                // already-taken IDs block creation so the player can fix them
+                // right away — but a network failure must not stop a new game.
+                if (transferIdInput && !transferIdValid(transferIdInput)) {
+                    document.querySelector("#alert").innerHTML = t("tr.errInvalid");
+                    nameSubmitting = false;
+                    return;
+                }
                 player = {
                     name: playerName,
                     lvl: 1,
@@ -124,11 +138,30 @@ window.addEventListener("load", function () {
                 };
                 calculateStats();
                 player.stats.hp = player.stats.hpMax;
+                // Register the transfer ID before first save so it is part of
+                // the very first cloud snapshot. "taken"/"invalid" block here;
+                // a network failure leaves a pending registration that the
+                // boot retry will finish later.
+                if (transferIdInput) {
+                    document.querySelector("#alert").innerHTML = t("tr.registering");
+                    const result = await transferClaimId(transferIdInput);
+                    if (result === "taken") {
+                        // Roll the half-created character back completely, or
+                        // the next reload would resume it without an ID
+                        player = null;
+                        try { localStorage.removeItem("playerData"); } catch (e) {}
+                        document.querySelector("#alert").innerHTML = t("tr.errTaken");
+                        nameSubmitting = false;
+                        return;
+                    }
+                    document.querySelector("#alert").innerHTML = "";
+                }
                 saveData();
                 document.querySelector("#character-creation").style.display = "none";
                 runLoad("title-screen", "flex");
             }
         }
+        nameSubmitting = false;
     });
 
     // Unequip all items
@@ -185,7 +218,7 @@ window.addEventListener("load", function () {
             <button id="player-menu"><i class="fas fa-user"></i>${player.name}</button>
             <button id="stats">${t("menu.run")}</button>
             <button id="volume-btn">${t("menu.settings")}</button>
-            <button id="export-import">${t("menu.ei")}</button>
+            <button id="transfer-btn">${t("menu.transfer")}</button>
             <button id="cloud-btn">${t("menu.cloud")}</button>
             <button id="lang-btn">${t("menu.lang")}: ${LANG === "ja" ? "日本語" : "English"}</button>
             <button id="quit-run">${t("menu.quit")}</button>
@@ -195,7 +228,7 @@ window.addEventListener("load", function () {
         let playerMenu = document.querySelector('#player-menu');
         let runMenu = document.querySelector('#stats');
         let quitRun = document.querySelector('#quit-run');
-        let exportImport = document.querySelector('#export-import');
+        let transferBtn = document.querySelector('#transfer-btn');
         let cloudBtn = document.querySelector('#cloud-btn');
         let volumeSettings = document.querySelector('#volume-btn');
         let langBtn = document.querySelector('#lang-btn');
@@ -425,116 +458,9 @@ window.addEventListener("load", function () {
             };
         };
 
-        // Export/Import Save Data
-        exportImport.onclick = function () {
-            sfxOpen.play();
-            let exportedData = exportData();
-            menuModalElement.style.display = "none";
-            defaultModalElement.style.display = "flex";
-            defaultModalElement.innerHTML = `
-            <div class="content" id="ei-tab">
-                <div class="content-head">
-                    <h3>${t("ei.title")}</h3>
-                    <p id="ei-close"><i class="fa fa-xmark"></i></p>
-                </div>
-                <h4>${t("ei.export")}</h4>
-                <input type="text" id="export-input" autocomplete="off" value="${exportedData}" readonly>
-                <button id="copy-export">${t("common.copy")}</button>
-                <h4>${t("ei.import")}</h4>
-                <input type="text" id="import-input" autocomplete="off">
-                <button id="data-import">${t("ei.doImport")}</button>
-                <h4>${t("ei.itemTitle")}</h4>
-                <input type="text" id="item-import-input" autocomplete="off">
-                <button id="item-import">${t("ei.doItemImport")}</button>
-                <label class="ei-noreturn"><input type="checkbox" id="ei-no-return">${t("ei.noReturn")}</label>
-                <p id="item-import-msg"></p>
-                <div id="ei-return"></div>
-            </div>`;
-            let eiTab = document.querySelector('#ei-tab');
-            eiTab.style.width = "15rem";
-            let eiClose = document.querySelector('#ei-close');
-            let copyExport = document.querySelector('#copy-export')
-            let dataImport = document.querySelector('#data-import');
-            let importInput = document.querySelector('#import-input');
-            copyExport.onclick = function () {
-                sfxConfirm.play();
-                let copyText = document.querySelector('#export-input');
-                copyText.select();
-                copyText.setSelectionRange(0, 99999);
-                navigator.clipboard.writeText(copyText.value);
-                copyExport.innerHTML = t("common.copied");
-            }
-            dataImport.onclick = function () {
-                importData(importInput.value);
-            };
-            let itemImport = document.querySelector('#item-import');
-            let itemImportInput = document.querySelector('#item-import-input');
-            let itemImportMsg = document.querySelector('#item-import-msg');
-            let noReturnBox = document.querySelector('#ei-no-return');
-            noReturnBox.checked = localStorage.getItem("eiNoReturn") === "1";
-            noReturnBox.onchange = () => localStorage.setItem("eiNoReturn", noReturnBox.checked ? "1" : "0");
-            // Return gift: after importing, optionally give one of your own items back
-            const renderReturnGift = () => {
-                const box = document.querySelector('#ei-return');
-                if (!box) return;
-                const items = [];
-                player.inventory.equipment.forEach((s, idx) => {
-                    try { const o = JSON.parse(s); if (o && typeof o === "object") items.push({ src: "inv", idx, obj: o, raw: s }); } catch (e) {}
-                });
-                (player.equipped || []).forEach((o, idx) => {
-                    if (o && typeof o === "object") items.push({ src: "eq", idx, obj: o, raw: JSON.stringify(o) });
-                });
-                if (!items.length) { box.innerHTML = ""; return; }
-                box.innerHTML = `
-                    <h4>${t("ei.returnTitle")}</h4>
-                    <p class="legacy-hint">${t("ei.returnHint")}</p>
-                    <select id="ei-return-select">
-                        <option value="">${t("ei.returnPh")}</option>
-                        ${items.map((it, k) => `<option value="${k}">${it.obj.customName || `${it.obj.rarity} ${it.obj.category || ""}`} · Lv.${it.obj.lvl || 1}</option>`).join("")}
-                    </select>
-                    <button id="ei-return-btn">${t("ei.returnBtn")}</button>
-                    <p id="ei-return-msg"></p>`;
-                document.querySelector('#ei-return-btn').onclick = function () {
-                    const sel = document.querySelector('#ei-return-select');
-                    const k = sel.value === "" ? NaN : Number(sel.value);
-                    const it = items[k];
-                    const msg = document.querySelector('#ei-return-msg');
-                    if (!it) { sfxDeny.play(); return; }
-                    navigator.clipboard.writeText(it.raw).catch(() => {});
-                    if (it.src === "inv") player.inventory.equipment.splice(it.idx, 1);
-                    else player.equipped.splice(it.idx, 1);
-                    playerLoadStats();
-                    saveData();
-                    showInventory();
-                    sfxConfirm.play();
-                    msg.textContent = t("ei.returnDone");
-                    renderReturnGift();
-                };
-            };
-            itemImport.onclick = function () {
-                const ok = importItemData(itemImportInput.value);
-                if (ok) {
-                    sfxConfirm.play();
-                    itemImportMsg.textContent = t("ei.itemOk");
-                    itemImportInput.value = "";
-                    showInventory();
-                    if (noReturnBox.checked) {
-                        const box = document.querySelector('#ei-return');
-                        if (box) box.innerHTML = "";
-                    } else {
-                        renderReturnGift();
-                    }
-                } else {
-                    sfxDeny.play();
-                    itemImportMsg.textContent = t("ei.itemFail");
-                }
-            };
-            eiClose.onclick = function () {
-                sfxDecline.play();
-                defaultModalElement.style.display = "none";
-                defaultModalElement.innerHTML = "";
-                menuModalElement.style.display = "flex";
-            };
+        // Item transfer: player-to-player gifting via Supabase (transfer.js)
+        transferBtn.onclick = function () {
+            showTransferModal();
         };
 
         cloudBtn.onclick = function () {
@@ -881,86 +807,6 @@ const showDeathResult = () => {
         defaultModalElement.innerHTML = "";
     };
 };
-
-// Export and Import Save Data
-// UTF-8 safe base64: btoa/atob alone throw on non-Latin1 chars (e.g. Japanese names)
-const encodeSaveData = (obj) => {
-    const bytes = new TextEncoder().encode(JSON.stringify(obj));
-    let bin = "";
-    bytes.forEach(b => { bin += String.fromCharCode(b); });
-    return btoa(bin);
-};
-const decodeSaveData = (data) => {
-    const bin = atob(data.trim());
-    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
-};
-
-const exportData = () => {
-    // v2 format: player + dungeon (clearedTiers/clearedFloors/progress live on dungeon)
-    return encodeSaveData({ player, dungeon });
-}
-
-const importData = (importedData) => {
-    try {
-        let decoded = decodeSaveData(importedData);
-        // Legacy exports contain the player object directly; v2 wraps it
-        let playerImport = decoded.player || decoded;
-        let dungeonImport = decoded.dungeon || null;
-        if (playerImport.inventory !== undefined) {
-            sfxOpen.play();
-            defaultModalElement.style.display = "none";
-            confirmationModalElement.style.display = "flex";
-            confirmationModalElement.innerHTML = `
-            <div class="content">
-                <p>${t("import.warn")}</p>
-                <div class="button-container">
-                    <button id="import-btn">${t("ei.doImport")}</button>
-                    <button id="cancel-btn">${t("common.cancel")}</button>
-                </div>
-            </div>`;
-            let confirm = document.querySelector("#import-btn");
-            let cancel = document.querySelector("#cancel-btn");
-            confirm.onclick = function () {
-                sfxConfirm.play();
-                player = playerImport;
-                // v2 exports carry dungeon meta (clearedTiers, clearedFloors, etc.)
-                // — legacy player-only imports keep the existing dungeon
-                if (dungeonImport && typeof dungeonImport === "object") {
-                    dungeon = dungeonImport;
-                }
-                if (typeof enforceEquipRules === "function") enforceEquipRules();
-                saveData();
-                bgmDungeon.stop();
-                let dimDungeon = document.querySelector('#dungeon-main');
-                dimDungeon.style.filter = "brightness(100%)";
-                dimDungeon.style.display = "none";
-                menuModalElement.style.display = "none";
-                menuModalElement.innerHTML = "";
-                confirmationModalElement.style.display = "none";
-                confirmationModalElement.innerHTML = "";
-                defaultModalElement.style.display = "none";
-                defaultModalElement.innerHTML = "";
-                runLoad("title-screen", "flex");
-                clearInterval(dungeonTimer);
-                clearInterval(playTimer);
-                // Fresh run after import: keep warded gear like a normal run start
-                stashWardedItems();
-                progressReset();
-            }
-            cancel.onclick = function () {
-                sfxDecline.play();
-                confirmationModalElement.style.display = "none";
-                confirmationModalElement.innerHTML = "";
-                defaultModalElement.style.display = "flex";
-            }
-        } else {
-            sfxDeny.play();
-        }
-    } catch (err) {
-        sfxDeny.play();
-    }
-}
 
 // Player Stat Allocation
 const allocationPopup = () => {
@@ -1426,6 +1272,23 @@ const objectValidation = (persist = true) => {
     }
     if (player.cls == undefined) {
         player.cls = "warrior";
+    }
+    // Transfer ID: the secret is the only proof of ownership, so never wipe
+    // the object wholesale — sanitize field by field instead
+    if (player.transfer != undefined) {
+        if (typeof player.transfer !== "object" || player.transfer === null) {
+            delete player.transfer;
+        } else {
+            if (player.transfer.id != null && (typeof player.transfer.id !== "string" || !/^[a-z0-9_-]{3,16}$/.test(player.transfer.id))) {
+                player.transfer.id = null;
+                player.transfer.registered = false;
+            }
+            if (player.transfer.secret != null && typeof player.transfer.secret !== "string") {
+                player.transfer.secret = null;
+                player.transfer.registered = false;
+            }
+            player.transfer.registered = player.transfer.registered === true;
+        }
     }
     // Supporter: keep only a known string id — the combat state object can
     // leak into mid-combat saves, so validate its shape before combat reuses it

@@ -27,17 +27,17 @@ const JS_DIR = path.join(ROOT, "assets", "js");
 const BUNDLE_FILES = [
     "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js",
     "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js",
-    "combat.js", "dungeon.js", "enemy.js", "main.js", "tips.js", "ambience.js",
+    "combat.js", "dungeon.js", "enemy.js", "transfer.js", "main.js", "tips.js", "ambience.js",
 ];
 
 // Paths never copied into dist (dev-only dirs / unreferenced material packs).
 const EXCLUDE_DIRS = new Set([
-    "node_modules", ".git", ".devin", "dist", "tools", "svgdraw",
+    "node_modules", ".git", ".devin", "dist", "tools", "svgdraw", "supabase",
     "assets/effects/png_sprite",
     "assets/effects/sprites",
     "assets/sprites/orig",
 ]);
-const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$/;
+const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$|^AGENTS\.md$|^ROADMAP(\.ja)?\.md$|^(fx_test|dev-effects|balance-editor)\.html$/;
 // Raw JS files copied alongside bundle.js (not obfuscated).
 const KEEP_RAW_JS = new Set(["howler.min.js", "balance.js", "balance-override.js"]);
 

@@ -2388,4 +2388,18 @@ button:not(.ability-btn):hover::after {
     z-index: 2;
 }
 
-
+/* ===== Item transfer ===== */
+#transfer-tab { width: 16rem; }
+#transfer-tab input[type="text"] { width: 100%; box-sizing: border-box; margin: 0.25rem 0; }
+#transfer-tab select { width: 100%; margin: 0.25rem 0; }
+.tr-your-id { margin: 0.2rem 0; font-size: 0.9rem; }
+.tr-tabs { margin-bottom: 0.4rem; }
+.tr-tabs button:disabled { opacity: 0.5; cursor: default; }
+.tr-search-row { display: flex; gap: 0.3rem; align-items: center; }
+.tr-search-row input[type="text"] { flex: 1; }
+.tr-result { margin: 0.15rem 0; padding: 0.25rem 0.35rem; border: 1px solid #4a4034; border-radius: 4px; cursor: pointer; }
+.tr-result:hover { background: rgba(255, 255, 255, 0.06); }
+.tr-inbox-row { border: 1px solid #4a4034; border-radius: 4px; padding: 0.3rem 0.4rem; margin: 0.3rem 0; }
+.tr-inbox-row p { margin: 0.15rem 0; }
+#tr-reg-msg, #tr-send-msg, #tr-send-msg2 { font-size: 0.8rem; color: #d8b36c; min-height: 1em; }
+.cc-tr-label { margin: 0.6rem 0 0.2rem; font-size: 0.85rem; }

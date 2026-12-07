@@ -37,7 +37,7 @@ const EXCLUDE_DIRS = new Set([
     "assets/effects/sprites",
     "assets/sprites/orig",
 ]);
-const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$|^AGENTS\.md$|^ROADMAP(\.ja)?\.md$|^(fx_test|dev-effects|balance-editor)\.html$/;
+const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$|^AGENTS\.md$|^ROADMAP(\.ja)?\.md$|^(fx_test|dev-effects|balance-editor|dev|item-editor)\.html$/;
 // Raw JS files copied alongside bundle.js (not obfuscated).
 const KEEP_RAW_JS = new Set(["howler.min.js", "balance.js", "balance-override.js"]);
 

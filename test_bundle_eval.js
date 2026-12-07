@@ -72,17 +72,22 @@ global.Howler = { volume() {}, mute() {} };
 const read = (f) => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8");
 const bundle = fs.readFileSync(path.join(__dirname, "dist/assets/js/bundle.js"), "utf8");
 
+// disableConsoleOutput replaces console.* with noops inside the bundle, which
+// would also silence our own reporting — keep real references
+const realLog = console.log.bind(console);
+const realErr = console.error.bind(console);
+
 try {
     // Mirror dist/index.html load order: balance -> override -> bundle
     eval(read("balance.js") + "\n;\n" + read("balance-override.js") + "\n;\n" + bundle);
-    console.log("ok - bundle eval completed, no top-level exceptions");
+    realLog("ok - bundle eval completed, no top-level exceptions");
     // The 4 buttons that used to be inline onclick must be bound by the bundle
     for (const sel of ["#btn-open-inventory", "#btn-loadout", "#btn-tips", "#btn-close-inventory"]) {
         if (typeof getEl(sel).onclick !== "function") throw new Error(`${sel} not bound`);
     }
-    console.log("ok - 4 id-bound button handlers present");
+    realLog("ok - 4 id-bound button handlers present");
 } catch (e) {
-    console.error(`FAIL - bundle eval threw: ${e && e.stack ? e.stack.split("\n").slice(0, 4).join("\n") : e}`);
+    realErr(`FAIL - bundle eval threw: ${e && e.stack ? e.stack.split("\n").slice(0, 4).join("\n") : e}`);
     process.exit(1);
 }
 // The bundle registers game timers; without this the process never exits

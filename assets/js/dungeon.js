@@ -11,7 +11,7 @@ let dungeon = {
     progress: {
         floor: 1,
         room: 1,
-        floorLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200),
+        floorLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 100),
         roomLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).roomLimit ?? 20),
     },
     clearedFloors: {},
@@ -166,9 +166,21 @@ const initialDungeonLoad = () => {
         // Coerce to finite numbers — imported/corrupt saves could carry strings
         const numOr = (v, dflt) => (typeof v === "number" && isFinite(v)) ? v : dflt;
         dungeon.progress.floor = Math.max(1, Math.floor(numOr(dungeon.progress.floor, 1)));
-        dungeon.progress.floorLimit = Math.max(dungeon.progress.floor, Math.floor(numOr(dungeon.progress.floorLimit, (limitsCfg().floorLimit ?? 200))));
-        // roomLimit follows the live balance value (it never changes mid-run);
-        // floorLimit stays saved — it grows +10 per NG+ cycle
+        // floorLimit migrates stale caps: the pre-change 200 default (a save
+        // can only hold it before any NG+ kill — each one extends the cap, so
+        // ngPlus>0 with a saved 200 is a legit grown cap), or corrupt/misaligned
+        // values. The cap must stay aligned to bossEvery boundaries or the
+        // cap-boss check floor===floorLimit can never fire (permanent stall).
+        const savedFloorLimit = Math.floor(numOr(dungeon.progress.floorLimit, (limitsCfg().floorLimit ?? 100)));
+        const _be = Math.max(1, limitsCfg().bossEvery ?? 10);
+        // During replay progress.floor is pinned to the replayed floor —
+        // base the cap on the real floor kept in preReplayFloor
+        const capFloor = Math.max(dungeon.progress.floor, Math.floor(numOr(dungeon.preReplayFloor, 0)));
+        const boundaryCap = Math.max(limitsCfg().floorLimit ?? 100, Math.ceil(capFloor / _be) * _be);
+        const ngPlus = (typeof player !== "undefined" && player) ? (player.ngPlus || 0) : 0;
+        const staleCap = (savedFloorLimit === 200 && ngPlus === 0) || savedFloorLimit < (limitsCfg().floorLimit ?? 100) || savedFloorLimit % _be !== 0;
+        dungeon.progress.floorLimit = staleCap ? boundaryCap : Math.max(savedFloorLimit, boundaryCap);
+        // roomLimit follows the live balance value (it never changes mid-run)
         dungeon.progress.roomLimit = Math.max(1, Math.floor(numOr(limitsCfg().roomLimit, 20)));
         dungeon.progress.room = Math.min(dungeon.progress.roomLimit, Math.max(1, Math.floor(numOr(dungeon.progress.room, 1))));
         if (!dungeon.settings || typeof dungeon.settings !== "object") {

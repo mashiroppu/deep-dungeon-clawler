@@ -201,7 +201,7 @@ const STRINGS = {
     "dgn.log.guardian":     { en: "Floor Guardian {name} is blocking your way.", ja: "フロアガーディアン {name} が行く手を阻んでいる。" },
     "dgn.log.monarch":      { en: "Dungeon Monarch {name} has awoken.", ja: "ダンジョンモナーク {name} が目覚めた。" },
     "dgn.log.challenge":    { en: '<span class="Heirloom">A silent door stands where no door should be. Beyond it, something far stronger than a monarch stirs.</span>', ja: '<span class="Heirloom">扉のはずのない場所に、静かな扉が立っている。その先で、モナークより遥かに強い何かが蠢いている。</span>' },
-    "dgn.log.challengeClear": { en: "The challenge is conquered! You advance {n} floors.", ja: "挑戦を制覇した！{n}フロア進んだ。" },
+    "dgn.log.challengeClear": { en: "The challenge is conquered! You advance {n} rooms.", ja: "挑戦を制覇した！{n}部屋進んだ。" },
     "dgn.log.fleeOk":       { en: "You managed to flee.", ja: "うまく逃げ切れた。" },
     "dgn.log.fleeFail":     { en: "You failed to escape!", ja: "逃走に失敗した！" },
     "dgn.log.chestEmpty":   { en: "The chest is empty.", ja: "宝箱は空だった。" },

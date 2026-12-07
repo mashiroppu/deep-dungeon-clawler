@@ -39,7 +39,7 @@ global.player = {
     playtime: 0, blessing: 1, inCombat: false, supporter: null,
 };
 global.dungeon = {
-    progress: { floor: 20, floorLimit: 200, room: 1, roomLimit: 5 },
+    progress: { floor: 20, floorLimit: 100, room: 1, roomLimit: 5 },
     settings: { enemyScaling: 1, enemyBaseLvl: 1, enemyLvlGap: 5 },
     statistics: { damageDealt: 0, damageTaken: 0, kills: 0, deaths: 0, runtime: 0 },
     status: { exploring: false, event: false, paused: false },

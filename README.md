@@ -2,7 +2,7 @@
 
 https://mashiroppu.github.io/deep-dungeon-clawler/
 
-A browser-based roguelite dungeon crawler. Climb 200+ floors of procedurally
+A browser-based roguelite dungeon crawler. Climb 100+ floors of procedurally
 generated dungeons across 10 difficulty tiers, loot Diablo-style equipment,
 and build your perfect run.
 No build step required — just open `index.html`.
@@ -55,12 +55,12 @@ and heals. Up to 3 abilities can be slotted in the loadout.
   Their tags appear in red at the encounter, before battle starts
 
 ### Progression
-- **200 floors / 10 difficulty tiers** — NORMAL, HARD, TERROR, ABYSS,
+- **100 floors / 10 difficulty tiers** — NORMAL, HARD, TERROR, ABYSS,
   INFERNO, ECLIPSE, OBLIVION, GENESIS, APOCALYPSE, OMEGA. Difficulty rises
-  every 20 floors; defeat the band-end Guardian to unlock the next tier.
-  Each difficulty starts at its band's first floor (e.g. HARD = floor 21).
-  Clearing OMEGA (floor 200) extends the dungeon by 20 floors per NG+
-  cycle (NG+1 cap = floor 220, NG+2 = 240, ...) — enemies and rewards
+  every 10 floors; defeat the band-end Guardian to unlock the next tier.
+  Each difficulty starts at its band's first floor (e.g. HARD = floor 11).
+  From OMEGA (floor 100) each cap boss extends the dungeon by 10 floors per NG+
+  cycle (NG+1 cap = floor 110, NG+2 = 120, ...) — enemies and rewards
   scale up each cycle, endlessly
 - **Enemies**: rare **Crystal** monsters always drop bonus crystals.
   Enemy stats dynamically counter your build — if your attack could
@@ -71,13 +71,13 @@ and heals. Up to 3 abilities can be slotted in the loadout.
 - **Monarchs**: exceptionally powerful bosses that can appear mid-dungeon,
   plus a hidden **Challenge Room** door (~1% per floor) leading to an even
   stronger boss variant
-- Level cap 500. Level up by choosing 1 of 3 stat boosts
+- Level cap 150. Level up by choosing 1 of 3 stat boosts
   (with rerolls); rare picks include **N.ATK** (+6% normal attack damage,
   ~20% drop rate, cap 300%) and **THORN** (damage reflect, cap 10%)
 - **Floor replay**: floors you've cleared can be farmed forever — use the
   Replay button next to pause mid-run (or Menu → Current Run → Floor Replay
   at run start) to loop the current or any cleared floor
-- **Revive**: once per 100-floor band, spend your entire gold purse
+- **Revive**: once per difficulty band, spend your entire gold purse
   (minimum 500,000) to revive mid-battle — the enemy is finished
 - **Warehouse**: wayside caches every 5 floors let you take stored
   items back (unlimited retrieval). During Floor Replay the cache also

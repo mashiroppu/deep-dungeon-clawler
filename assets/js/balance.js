@@ -301,10 +301,10 @@ const BALANCE = {
     spawn: { elite: 0.12, crystal: 0.04 },
 
     // ===== 構造・上限 =====
-    //   ※floorLimitのみ既存セーブは保存値を使う(NG+で伸長)。roomLimitは毎ロードでこの値に同期
-    //   floorLimit : 1週のフロア数(200=OMEGAまで) / roomLimit : 1Fの部屋数
+    //   ※floorLimitはNG+サイクル(10階毎)で伸長。旧セーブの初期値200のみロード時に再計算される
+    //   floorLimit : NG+開始フロア(100=OMEGA到達点。以降10階毎にNG+1) / roomLimit : 1Fの部屋数
     //   bossEvery  : N階毎のステージボス(10の倍数のみ) / levelCap : プレイヤーlv上限
-    limits: { floorLimit: 200, roomLimit: 20, bossEvery: 10, levelCap: 150 },
+    limits: { floorLimit: 100, roomLimit: 20, bossEvery: 10, levelCap: 150 },
 
     // ===== 処理間隔 =====
     //   eventMs : 探索イベント抽選の間隔ms / abilityMs : アビリティCD回復tick

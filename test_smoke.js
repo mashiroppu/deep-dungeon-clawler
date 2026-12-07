@@ -163,5 +163,73 @@ T.fleeCombat();
 global.player.inCombat = false;
 T.stopTimers();
 
+// ---------- Test 4: floorLimit migration ----------
+console.log("Test 4: floorLimit migration (pre-change saves)");
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 150, floorLimit: 200, room: 1, roomLimit: 20 },
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 150, `old save floor=150 (on boundary) caps at 150 (got ${d.progress.floorLimit})`);
+
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 50, floorLimit: 200, room: 1, roomLimit: 20 },
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 100, `old save floor=50 migrates cap to 100 (got ${d.progress.floorLimit})`);
+
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 100, floorLimit: 110, room: 1, roomLimit: 20 },
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 110, `legit NG+ grown limit 110 is preserved (got ${d.progress.floorLimit})`);
+
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 100, floorLimit: 200, room: 1, roomLimit: 20 },
+    preReplayFloor: 150,
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 150, `mid-replay save migrates on real floor (got ${d.progress.floorLimit})`);
+
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 153, floorLimit: 200, room: 1, roomLimit: 20 },
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 160, `old save floor=153 (mid-band) migrates to 160 (got ${d.progress.floorLimit})`);
+
+// New-code legit state: killed the floor-190 cap boss (limit grew 190→200,
+// floor not yet advanced). ngPlus>0 marks it as a grown cap — must NOT snap
+// back or the same boss would re-grant NG+ on every reload.
+const _ngPlusSave = global.player.ngPlus;
+global.player.ngPlus = 10;
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 190, floorLimit: 200, room: 1, roomLimit: 20 },
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 200, `grown cap floor=190 limit=200 preserved (got ${d.progress.floorLimit})`);
+global.player.ngPlus = 0;
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 190, floorLimit: 200, room: 1, roomLimit: 20 },
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 190, `pre-change floor=190 migrates cap to 190 (got ${d.progress.floorLimit})`);
+global.player.ngPlus = _ngPlusSave;
+
+// Corrupt floor>limit: heals up to the next boss boundary instead of stalling
+localStorage.setItem("dungeonData", JSON.stringify({
+    progress: { floor: 205, floorLimit: 150, room: 1, roomLimit: 20 },
+}));
+T.initialDungeonLoad();
+d = T.dungeon;
+ok(d.progress.floorLimit === 210, `floor>limit save heals to 210 (got ${d.progress.floorLimit})`);
+T.stopTimers();
+localStorage.removeItem("dungeonData");
+
 console.log(`\nALL SMOKE TESTS PASSED (${passed} assertions)`);
 process.exit(0);

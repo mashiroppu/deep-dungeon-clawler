@@ -1,4 +1,4 @@
-// ===== Difficulty Tiers (10 bands of 20 floors, floors 1-200; NG+ scales beyond) =====
+// ===== Difficulty Tiers (10 bands of 10 floors, floors 1-100; NG+ scales beyond) =====
 // Columns: enemy HP / ATK.SPD / ATK / DEF bonuses vs NORMAL. Each band = one tier.
 const DIFFICULTY_TIERS = [
     { key: "normal",     label: "NORMAL",     hp: 1.00, atkSpd: 1.00, atk: 1.00, def: 1.00, reward: 1.00, dropRoll: 3, critRate: 0,  critDmg: 1.00 },

@@ -137,16 +137,14 @@ const hpValidation = () => {
             saveData();
         }
 
-        // Challenge Room: victory advances the run by the skipped floors
+        // Challenge Room: victory skips ahead by rooms within the floor —
+        // clamped one short of the cap so a boss-door room is never landed on
         if (enemy.challengeSkip > 0) {
-            const startFloor = dungeon.progress.floor;
-            const target = Math.min(startFloor + enemy.challengeSkip, dungeon.progress.floorLimit);
-            dungeon.clearedFloors = dungeon.clearedFloors || {};
-            for (let f = startFloor; f < target; f++) dungeon.clearedFloors[f] = true;
-            if (target > startFloor) {
-                dungeon.progress.floor = target;
-                dungeon.progress.room = 1;
-                const advanced = target - startFloor;
+            const startRoom = dungeon.progress.room;
+            const target = Math.min(startRoom + enemy.challengeSkip, dungeon.progress.roomLimit - 1);
+            if (target > startRoom) {
+                dungeon.progress.room = target;
+                const advanced = target - startRoom;
                 addCombatLog(tParams("dgn.log.challengeClear", { n: advanced }));
                 addDungeonLog(tParams("dgn.log.challengeClear", { n: advanced }));
                 loadDungeonProgress();
@@ -176,11 +174,11 @@ const hpValidation = () => {
             dungeon.clearedTiers = dungeon.clearedTiers || {};
             if (tier >= DIFFICULTY_TIERS.length - 1 && dungeon.progress.floor === dungeon.progress.floorLimit && !(dungeon.replayFloor > 0)) {
                 // Cap boss down: NG+ cycle — the floor limit extends by one
-                // 10-floor band every cycle, endlessly. Enemies/rewards scale
-                // with ngPlus.
+                // bossEvery-floor band every cycle, endlessly. Enemies/rewards
+                // scale with ngPlus.
                 dungeon.clearedTiers[tier] = true;
                 player.ngPlus = (player.ngPlus || 0) + 1;
-                dungeon.progress.floorLimit += 10;
+                dungeon.progress.floorLimit += Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).bossEvery ?? 10);
                 addCombatLog(tParams("cb.ngPlus", { n: player.ngPlus, floor: dungeon.progress.floorLimit }));
                 saveData();
             } else if (!dungeon.clearedTiers[tier]) {

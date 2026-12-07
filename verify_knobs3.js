@@ -37,7 +37,7 @@ global.__playerStub = {
     playtime: 0, blessing: 1, inCombat: false, supporter: null,
 };
 global.dungeon = {
-    progress: { floor: 20, floorLimit: 200, room: 1, roomLimit: 5 },
+    progress: { floor: 20, floorLimit: 100, room: 1, roomLimit: 5 },
     settings: { enemyScaling: 1, enemyBaseLvl: 1, enemyLvlGap: 5 },
     statistics: { damageDealt: 0, damageTaken: 0, kills: 0, deaths: 0, runtime: 0 },
     status: { exploring: false, event: false, paused: false },
@@ -124,9 +124,9 @@ check(momDesc.includes("231"), "skillDescText: Momentum maxDmg = 7*33 = 231", mo
 const swDesc = T.skillDescText("Second Wind");
 check(swDesc.includes("22"), "skillDescText: Second Wind uses invuln.secondWindSec=22", swDesc);
 const omegaDesc = T.diffDescText("omega");
-check(omegaDesc.includes("899") && omegaDesc.includes("181-200"), "diffDescText: omega uses diffTiers hp=9.99", omegaDesc);
+check(omegaDesc.includes("899") && omegaDesc.includes("91-100"), "diffDescText: omega uses diffTiers hp=9.99", omegaDesc);
 const normDesc = T.diffDescText("normal");
-check(normDesc.includes("1-20"), "diffDescText: normal range", normDesc);
+check(normDesc.includes("1-10"), "diffDescText: normal range", normDesc);
 const slamDesc = T.supAbDescText("s_slam");
 check(slamDesc.includes("999"), "supAbDescText: s_slam uses slamPct=999", slamDesc);
 const bulDesc = T.supAbDescText("s_bulwark");

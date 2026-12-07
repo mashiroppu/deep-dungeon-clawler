@@ -598,7 +598,11 @@ const enterDungeon = () => {
             dungeon.replayFloor = Math.min(Math.max(rf, 0), dungeon.progress.floorLimit);
             dungeon.progress.floor = Math.min(Math.max(sf, 1), dungeon.progress.floorLimit);
             dungeon.progress.room = 1;
-            dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
+            // Cap derives from position (next bossEvery boundary, min 100) —
+            // starting above the NG+ threshold must not stall the floor
+            const _lim = ((typeof BAL !== "undefined" && BAL.limits) || {});
+            const _be = _lim.bossEvery ?? 10;
+            dungeon.progress.floorLimit = Math.max(_lim.floorLimit ?? 100, Math.ceil(dungeon.progress.floor / _be) * _be);
             dungeon.curseBand = undefined;
             dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
             dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
@@ -756,7 +760,9 @@ const progressReset = () => {
     player.ngPlus = 0;
     // New run starts at the selected difficulty's band head (NORMAL=1 ... OMEGA=91)
     dungeon.progress.floor = diffStartFloor(playerDiffTier());
-    dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
+    const _lim = ((typeof BAL !== "undefined" && BAL.limits) || {});
+    const _be = _lim.bossEvery ?? 10;
+    dungeon.progress.floorLimit = Math.max(1, _lim.floorLimit ?? 100, Math.ceil(dungeon.progress.floor / _be) * _be);
     dungeon.progress.room = 1;
     dungeon.replayFloor = 0;
     delete dungeon.preReplayFloor;

@@ -142,6 +142,116 @@ begin
 end;
 $$;
 
+-- Item plausibility check. The client rebuilds received items with
+-- normalizeImportedItem, which validates shape but trusts numeric magnitudes —
+-- so this is the only place a fabricated god-item ({atk: 1e9}) can be stopped.
+-- Bounds are deliberately generous, far above anything the generator produces.
+create or replace function public.item_shape_ok(p_item jsonb)
+returns boolean
+language plpgsql
+immutable
+as $$
+declare
+    v_stats jsonb;
+    v_entry jsonb;
+    v_key text;
+    v_val jsonb;
+begin
+    if p_item is null or jsonb_typeof(p_item) <> 'object' then
+        return false;
+    end if;
+    -- stats: required, 1-12 entries of {identifier: finite number}.
+    -- Bounds must stay above what balance.js knobs (loot.statRollCaps etc.)
+    -- can produce — raise them if those knobs grow.
+    v_stats := p_item -> 'stats';
+    if v_stats is null or jsonb_typeof(v_stats) <> 'array' then
+        return false;
+    end if;
+    if jsonb_array_length(v_stats) < 1 or jsonb_array_length(v_stats) > 12 then
+        return false;
+    end if;
+    for v_entry in select * from jsonb_array_elements(v_stats) loop
+        if jsonb_typeof(v_entry) <> 'object' then
+            return false;
+        end if;
+        for v_key, v_val in select * from jsonb_each(v_entry) loop
+            if v_key !~ '^[a-zA-Z][a-zA-Z0-9_]{0,23}$' then
+                return false;
+            end if;
+            if jsonb_typeof(v_val) <> 'number' then
+                return false;
+            end if;
+            if abs((v_val #>> '{}')::numeric) > 10000000 then
+                return false;
+            end if;
+        end loop;
+    end loop;
+    -- affixes: optional, <=8 entries; values are percents/multipliers, kept small.
+    -- Generated items serialize unused pair fields as JSON null — ->> returns
+    -- NULL for both absent keys and JSON null, so "is not null" treats them
+    -- identically (key existence via ? would wrongly reject nulls)
+    if p_item ? 'affixes' and jsonb_typeof(p_item -> 'affixes') <> 'null' then
+        if jsonb_typeof(p_item -> 'affixes') <> 'array' then
+            return false;
+        end if;
+        if jsonb_array_length(p_item -> 'affixes') > 8 then
+            return false;
+        end if;
+        for v_entry in select * from jsonb_array_elements(p_item -> 'affixes') loop
+            if jsonb_typeof(v_entry) <> 'object' then
+                return false;
+            end if;
+            if jsonb_typeof(v_entry -> 'key') <> 'string'
+               or (v_entry ->> 'key') !~ '^[a-zA-Z][a-zA-Z0-9_]{0,39}$' then
+                return false;
+            end if;
+            foreach v_key in array array['value', 'pairValue'] loop
+                if (v_entry ->> v_key) is not null
+                   and (jsonb_typeof(v_entry -> v_key) <> 'number'
+                        or abs((v_entry ->> v_key)::numeric) > 10000) then
+                    return false;
+                end if;
+            end loop;
+            if (v_entry ->> 'pairKey') is not null
+               and (jsonb_typeof(v_entry -> 'pairKey') <> 'string'
+                    or (v_entry ->> 'pairKey') !~ '^[a-zA-Z][a-zA-Z0-9_]{0,39}$') then
+                return false;
+            end if;
+        end loop;
+    end if;
+    -- tags: <=3 short strings
+    if p_item ? 'tags' and jsonb_typeof(p_item -> 'tags') <> 'null' then
+        if jsonb_typeof(p_item -> 'tags') <> 'array' then
+            return false;
+        end if;
+        if jsonb_array_length(p_item -> 'tags') > 3 then
+            return false;
+        end if;
+        for v_entry in select * from jsonb_array_elements(p_item -> 'tags') loop
+            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 9 then
+                return false;
+            end if;
+        end loop;
+    end if;
+    -- string fields: bounded length (NULL = absent, skipped)
+    foreach v_key in array array['type', 'rarity', 'category', 'attribute', 'customName'] loop
+        if (p_item ->> v_key) is not null
+           and (jsonb_typeof(p_item -> v_key) <> 'string' or length(p_item ->> v_key) > 60) then
+            return false;
+        end if;
+    end loop;
+    -- numeric fields: bounded magnitude (NULL = absent, skipped)
+    foreach v_key in array array['lvl', 'tier', 'value', 'nameColor', 'iconColor', 'goldTier', 'lvUps', 'lvBase'] loop
+        if (p_item ->> v_key) is not null
+           and (jsonb_typeof(p_item -> v_key) <> 'number'
+                or abs((p_item ->> v_key)::numeric) > 10000000) then
+            return false;
+        end if;
+    end loop;
+    return true;
+end;
+$$;
+
 -- Send an item. Secret-gated, rate-limited, size-capped.
 create or replace function public.send_item(p_from text, p_secret text, p_to text, p_item jsonb)
 returns json
@@ -177,8 +287,9 @@ begin
     if (select count(*) from public.transfers where to_id = v_to and claimed_at is null) >= 50 then
         return json_build_object('ok', false, 'error', 'inbox_full');
     end if;
-    -- Payload cap: items are small JSON; reject bloat/abuse
-    if p_item is null or length(p_item::text) > 8000 then
+    -- Payload cap + plausibility: reject bloat, malformed shapes, and
+    -- fabricated magnitudes (see item_shape_ok)
+    if p_item is null or length(p_item::text) > 8000 or not public.item_shape_ok(p_item) then
         return json_build_object('ok', false, 'error', 'bad_item');
     end if;
 

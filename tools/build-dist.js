@@ -11,8 +11,9 @@
  *   - howler.min.js        : vendor library, already minified
  *   - balance.js / balance-override.js : balance-editor.html loads them directly
  *
- * renameGlobals stays false: index.html uses inline onclick handlers
- * (openInventory, showTips, ...) that must keep resolving to globals.
+ * renameGlobals is enabled: index.html binds buttons by id in JS, so no
+ * inline handlers need global names. Nothing outside the bundle may
+ * reference bundle globals — keep it that way.
  */
 
 const fs = require("fs");
@@ -32,12 +33,12 @@ const BUNDLE_FILES = [
 
 // Paths never copied into dist (dev-only dirs / unreferenced material packs).
 const EXCLUDE_DIRS = new Set([
-    "node_modules", ".git", ".devin", "dist", "tools", "svgdraw", "supabase",
+    "node_modules", ".git", ".github", ".devin", "dist", "tools", "svgdraw", "supabase",
     "assets/effects/png_sprite",
     "assets/effects/sprites",
     "assets/sprites/orig",
 ]);
-const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$|^AGENTS\.md$|^ROADMAP(\.ja)?\.md$|^(fx_test|dev-effects|balance-editor|dev|item-editor)\.html$/;
+const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$|^AGENTS\.md$|^ROADMAP(\.ja)?\.md$|^(fx_test|dev-effects|balance-editor|dev|item-editor)\.html$|^\.git.*$|^start-server\.bat$/;
 // Raw JS files copied alongside bundle.js (not obfuscated).
 const KEEP_RAW_JS = new Set(["howler.min.js", "balance.js", "balance-override.js"]);
 
@@ -53,7 +54,7 @@ const OBFUSCATOR_OPTIONS = {
     disableConsoleOutput: false,
     identifierNamesGenerator: "hexadecimal",
     log: false,
-    renameGlobals: false,
+    renameGlobals: true,
     selfDefending: false,
     sourceMap: false,
     splitStrings: false,

@@ -38,6 +38,10 @@ if (salvageCfgElement) salvageCfgElement.onclick = function () {
     sfxOpen.play();
     showSalvageModal();
 };
+if (openInventoryElement) openInventoryElement.onclick = function () { openInventory(); };
+if (closeInventoryElement) closeInventoryElement.onclick = function () { closeInventory(); };
+if (loadoutElement) loadoutElement.onclick = function () { showLoadoutModal(); };
+if (tipsElement) tipsElement.onclick = function () { showTips(); };
 const lvlupSelect = document.querySelector("#lvlupSelect");
 const lvlupPanel = document.querySelector("#lvlupPanel");
 

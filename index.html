@@ -64,10 +64,10 @@
             <header>
                 <p id="player-name"></p>
                 <div class="header-btns">
-                    <button onclick="openInventory()"><i class="fas fa-bars"></i></button>
+                    <button id="btn-open-inventory"><i class="fas fa-bars"></i></button>
                     <button id="salvage-cfg" data-i18n-title="salvage.title" title="Auto-salvage"><i class="fas fa-trash"></i></button>
-                    <button onclick="showLoadoutModal()" data-i18n-title="loadout.title" title="Ability Loadout"><i class="fas fa-sliders"></i></button>
-                    <button onclick="showTips()" title="Tips"><i class="fas fa-lightbulb"></i></button>
+                    <button id="btn-loadout" data-i18n-title="loadout.title" title="Ability Loadout"><i class="fas fa-sliders"></i></button>
+                    <button id="btn-tips" title="Tips"><i class="fas fa-lightbulb"></i></button>
                 </div>
             </header>
             <div class="stat-panel">
@@ -111,7 +111,7 @@
             <div class="content">
                 <div class="content-head">
                     <h3 data-i18n="inv.title">Inventory</h3>
-                    <p onclick="closeInventory()"><i class="fa fa-xmark"></i></p>
+                    <p id="btn-close-inventory"><i class="fa fa-xmark"></i></p>
                 </div>
                 <div class="content-head">
                     <button id="sell-all" data-i18n="inv.sell">Sell</button>

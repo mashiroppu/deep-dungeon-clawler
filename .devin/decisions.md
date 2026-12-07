@@ -22,3 +22,4 @@
 - 2026-12-07 [設計] アイテム譲渡=Supabase拡張(players/transfers表+RLS+秘密鍵RPC)。カラフルボックスPHP案は不採用。エクスポート/インポート(文字列セーブ共有)はチート対策で廃止し、代わりにオートクラウドセーブ(10分毎+タブクローズ時)を導入
 - 2026-12-07 [セキュリティ] saves表がanon keyで全件列挙可能だった重大な穴を発見。RLS+save_game/load_game RPC化で列挙を封殺(UUID=能力モデル維持)。譲渡secretはplayerData内=クラウドセーブに含まれるためこの対策が必須だった
 - 2026-12-07 [セキュリティ] 受信アイテム検証の方針: rarity/type/attributeはenumホワイトリスト、stat/affixキーは英数識別子のみ、文字列は<>"除去。チート対策の限界(クライアント改変は防げない)はユーザー承認済み
+- 2026-12-07 [運用] deep-dungeon-clawler が本流リポジトリ。旧 dungeon-crawler-rpg-od は過去のもの(譲渡実装を誤って旧へpushした経緯あり→cherry-pickでdeepに移植済)。今後の作業・pushはすべて deep 基準

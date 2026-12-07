@@ -27,6 +27,8 @@ const STRINGS = {
     "dgn.exploring":        { en: "Exploring...", ja: "探索中..." },
     "dgn.floor":            { en: "Floor", ja: "フロア" },
     "dgn.room":             { en: "Room", ja: "ルーム" },
+    "dgn.battles":          { en: "Battles", ja: "戦闘" },
+    "dgn.dayTime":          { en: "Day {d} {t}", ja: "{d}日 {t}" },
     "dgn.replayBtn":        { en: "Replay", ja: "周回" },
     "dgn.replayTitle":      { en: "Floor Replay", ja: "階層周回" },
     "dgn.replayCurrent":    { en: "This floor ({floor})", ja: "現在のフロア（{floor}）" },
@@ -43,6 +45,11 @@ const STRINGS = {
     "inv.sellAllQ":         { en: "Sell all of your equipment?", ja: "装備をすべて売却しますか？" },
     "inv.sellRarityQ":      { en: "Sell all {r} equipment?", ja: "{r}装備をすべて売却しますか？" },
     "inv.sellAll":          { en: "Sell All", ja: "すべて売却" },
+    "inv.select":           { en: "Select", ja: "選択" },
+    "inv.sellSel":          { en: "Sell Sel.", ja: "選択売却" },
+    "inv.sellSelQ":         { en: "Sell the {n} selected items?", ja: "選択した{n}個のアイテムを売却しますか？" },
+    "inv.equipBest":        { en: "Equip Best", ja: "最強装備" },
+    "inv.selectOn":         { en: "Selecting...", ja: "選択中..." },
 
     // ---- Menu modal ----
     "menu.title":           { en: "Menu", ja: "メニュー" },
@@ -530,8 +537,8 @@ const tParams = (key, params) => {
 const diffDescText = (key) => {
     const d = (typeof DIFFICULTY_MODES !== "undefined" && DIFFICULTY_MODES[key]) || null;
     const tier = (typeof DIFFICULTY_TIERS !== "undefined") ? DIFFICULTY_TIERS.findIndex(x => x.key === key) : -1;
-    const lo = tier >= 0 ? tier * 20 + 1 : 1;
-    const hi = lo + 19;
+    const lo = tier >= 0 ? tier * 10 + 1 : 1;
+    const hi = lo + 9;
     const pct = (v) => Math.round(((d && d[v]) || 1) * 100 - 100);
     return tParams(`cc.diffdesc.${key}`, { range: `${lo}-${hi}`, hp: pct("hp"), spd: pct("atkSpd"), atk: pct("atk"), def: pct("def") });
 };

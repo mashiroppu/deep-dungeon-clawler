@@ -13,6 +13,7 @@ let dungeon = {
         room: 1,
         floorLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200),
         roomLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).roomLimit ?? 5),
+        battles: 0,
     },
     clearedFloors: {},
     replayFloor: 0,
@@ -113,12 +114,14 @@ const applyReplayFloor = (v) => {
         dungeon.replayFloor = v;
         dungeon.progress.floor = v;
         dungeon.progress.room = 1;
+        dungeon.progress.battles = 0;
         addDungeonLog(tParams("dgn.log.replayOn", { floor: v }));
     } else {
         dungeon.replayFloor = 0;
         if (dungeon.preReplayFloor != null) {
             dungeon.progress.floor = dungeon.preReplayFloor;
             dungeon.progress.room = 1;
+            dungeon.progress.battles = 0;
             delete dungeon.preReplayFloor;
             addDungeonLog(tParams("dgn.log.replayOffResume", { floor: dungeon.progress.floor }));
         } else {
@@ -169,6 +172,7 @@ const initialDungeonLoad = () => {
         dungeon.progress.floorLimit = Math.max(dungeon.progress.floor, Math.floor(numOr(dungeon.progress.floorLimit, (limitsCfg().floorLimit ?? 200))));
         dungeon.progress.roomLimit = Math.max(1, Math.floor(numOr(dungeon.progress.roomLimit, (limitsCfg().roomLimit ?? 5))));
         dungeon.progress.room = Math.min(dungeon.progress.roomLimit, Math.max(1, Math.floor(numOr(dungeon.progress.room, 1))));
+        dungeon.progress.battles = Math.max(0, Math.floor(numOr(dungeon.progress.battles, 0)));
         if (!dungeon.settings || typeof dungeon.settings !== "object") {
             dungeon.settings = {};
         }
@@ -205,7 +209,7 @@ const initialDungeonLoad = () => {
     loadDungeonProgress();
     dungeonAction.innerHTML = t("dgn.resting");
     dungeonActivity.innerHTML = t("dgn.explore");
-    dungeonTime.innerHTML = "00:00:00";
+    dungeonTime.innerHTML = formatDayTime(dungeon.statistics.runtime);
     dungeonTimer = setInterval(dungeonEvent, (((typeof BAL !== "undefined" && BAL.tick) || {}).eventMs ?? 667));
     playTimer = setInterval(dungeonCounter, (((typeof BAL !== "undefined" && BAL.tick) || {}).counterMs ?? 1000));
 }
@@ -233,16 +237,21 @@ const dungeonStartPause = () => {
 const dungeonCounter = () => {
     player.playtime++;
     dungeon.statistics.runtime++;
-    dungeonTime.innerHTML = new Date(dungeon.statistics.runtime * 1000).toISOString().slice(11, 19);
+    dungeonTime.innerHTML = formatDayTime(dungeon.statistics.runtime);
     // Throttle the full-state save: localStorage writes are synchronous and
     // costly on mobile. Everything else calls saveData() on change anyway.
     if (dungeon.statistics.runtime % 5 === 0) saveData();
 }
 
+// Battles required on a floor before the boss door opens (balance.js: limits.battleLimit)
+// 0 disables the quota via balance-override (door opens at the cap room as before)
+const battleLimit = () => Math.max(0, (limitsCfg().battleLimit ?? 20));
+
 // Loads the floor and room count
 const loadDungeonProgress = () => {
     if (dungeon.progress.room > dungeon.progress.roomLimit) {
         dungeon.progress.room = 1;
+        dungeon.progress.battles = 0;
         const rf = dungeon.replayFloor || 0;
         if (rf > 0) {
             // Floor replay: loop the chosen cleared floor forever
@@ -276,7 +285,7 @@ const loadDungeonProgress = () => {
     }
     dungeon.curseBand = band;
     floorCount.innerHTML = `${t("dgn.floor")} ${dungeon.progress.floor}`;
-    roomCount.innerHTML = `${t("dgn.room")} ${dungeon.progress.room}`;
+    roomCount.innerHTML = `${t("dgn.room")} ${dungeon.progress.room} · ${t("dgn.battles")} ${dungeon.progress.battles || 0}/${battleLimit()}`;
     updateReplayButton();
 }
 
@@ -313,14 +322,23 @@ const dungeonEvent = () => {
                         <button id="choice1">${t("dgn.c.enter")}</button>
                         <button id="choice2">${t("dgn.c.ignore")}</button>
                     </div>`;
-                if (dungeon.progress.room == dungeon.progress.roomLimit) {
+                // The boss door opens only once the floor's battle quota is met;
+                // before that, doors at the cap room behave like normal doors
+                // and cannot push room past the limit (no early floor advance)
+                const bossReady = dungeon.progress.room == dungeon.progress.roomLimit
+                    && (dungeon.progress.battles || 0) >= battleLimit();
+                const advanceRoom = () => {
+                    if (dungeon.progress.room < dungeon.progress.roomLimit) incrementRoom();
+                    else dungeon.action = 0;
+                };
+                if (bossReady) {
                     addDungeonLog(t("dgn.log.bossDoor"), choices);
                 } else {
                     addDungeonLog(t("dgn.log.door"), choices);
                 }
                 document.querySelector("#choice1").onclick = function () {
                     sfxConfirm.play();
-                    if (dungeon.progress.room == dungeon.progress.roomLimit) {
+                    if (bossReady) {
                         guardianBattle();
                     } else {
                         const _door = (dungeonEventsCfg().door) || {};
@@ -332,11 +350,12 @@ const dungeonEvent = () => {
                             for (const d of _doorPool) { _dr -= Math.max(0, d[1]); if (_dr <= 0) { eventRoll = d[0]; break; } }
                         }
                         if (eventRoll == "mimic") {
-                            incrementRoom();
+                            const _adv = dungeon.progress.room < dungeon.progress.roomLimit;
+                            advanceRoom();
                             mimicBattle("door");
-                            addDungeonLog(t("dgn.log.advance"));
+                            if (_adv) addDungeonLog(t("dgn.log.advance"));
                         } else if (eventRoll == "chest") {
-                            incrementRoom();
+                            advanceRoom();
                             choices = `
                                 <div class="decision-panel">
                                     <button id="choice1">${t("dgn.c.openChest")}</button>
@@ -352,8 +371,9 @@ const dungeonEvent = () => {
                             };
                         } else {
                             dungeon.status.event = false;
-                            incrementRoom();
-                            addDungeonLog(t("dgn.log.nextRoom"));
+                            const _adv = dungeon.progress.room < dungeon.progress.roomLimit;
+                            advanceRoom();
+                            if (_adv) addDungeonLog(t("dgn.log.nextRoom"));
                         }
                     }
                 };
@@ -504,13 +524,13 @@ const mimicBattle = (type) => {
 const guardianBattle = () => {
     // incrementRoom advances the floor counter BEFORE the fight, so the
     // guardian's own floor must be captured first — otherwise the stage-boss
-    // check runs one floor late (floor 19's exit guardian would count as the
-    // floor-20 band boss).
+    // check runs one floor late (floor 9's exit guardian would count as the
+    // floor-10 band boss).
     const guardFloor = dungeon.progress.floor;
     incrementRoom();
     generateRandomEnemy("guardian");
-    // Guardian on a band-end floor is the stage boss; NG+ bands past 200 also run 20 floors each
-    enemy.stageBoss = guardFloor % Math.max(1, limitsCfg().bossEvery ?? 20) === 0;
+    // Guardian on a band-end floor is the stage boss; NG+ bands past the cap also run 10 floors each
+    enemy.stageBoss = guardFloor % Math.max(1, limitsCfg().bossEvery ?? 10) === 0;
     enemy.guardFloor = guardFloor;
     showCombatInfo();
     startCombat(bgmBattleGuardian);

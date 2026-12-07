@@ -38,3 +38,16 @@ const nameWidth = (name) => {
     return w;
 }
 const isValidNameWidth = (name) => nameWidth(name) <= NAME_MAX_WIDTH;
+// Day clock: 1 in-game day = 6000 seconds (100 minutes). Displays as
+// "Day N, MM:SS" / "N日 MM:SS" and freezes at day 99.
+const DAY_SECONDS = 6000;
+const DAY_CAP = 99;
+const formatDayTime = (sec) => {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    let day = Math.floor(sec / DAY_SECONDS);
+    let rem = sec % DAY_SECONDS;
+    if (day >= DAY_CAP) { day = DAY_CAP; rem = DAY_SECONDS - 1; }
+    const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+    const ss = String(rem % 60).padStart(2, "0");
+    return tParams("dgn.dayTime", { d: day, t: `${mm}:${ss}` });
+};

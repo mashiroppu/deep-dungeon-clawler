@@ -250,7 +250,7 @@ const buffAdd = (list, type) => {
     (list || []).forEach(b => { if (b.type === type && b.expire > now) s += b.add || 0; });
     return s;
 };
-const playerCritRate = () => Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 75), player.stats.critRate + buffAdd(player.combatBuffs, "critRateAdd"));
+const playerCritRate = () => Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 100), player.stats.critRate + buffAdd(player.combatBuffs, "critRateAdd"));
 // VAMP lifesteal: effective heal rate = vamp/div percent, capped at cap%
 // (vamp 100 -> 5%, vamp 500 -> 25%, vamp 600+ still 25%; balance.js: vamp)
 const vampLifestealPct = () => {

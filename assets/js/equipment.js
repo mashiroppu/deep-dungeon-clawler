@@ -1,9 +1,9 @@
 // ===== Equipment slots & class weapon proficiency =====
-// Each equipment type fills exactly one slot. MagicStone shares the off-hand
-// slot with Shield (equip one or the other). Only one Weapon may be equipped.
+// Each equipment type fills exactly one slot. MagicStone has its own Stone
+// slot — Shield and a stone can be worn together.
 const equipSlotOf = (item) => {
     if (!item || typeof item !== "object") return null;
-    return item.type === "MagicStone" ? "Shield" : item.type;
+    return item.type === "MagicStone" ? "Stone" : item.type;
 };
 const equipSlotTaken = (slot) => (player.equipped || []).some(it => equipSlotOf(it) === slot);
 
@@ -20,7 +20,7 @@ const isProficientWeapon = (item) =>
     !!item && item.type === "Weapon" && (CLASS_WEAPONS[player.cls] || []).includes(item.category);
 
 // One-time migration for old saves: equipped items that violate the slot
-// rules (duplicates, Shield+MagicStone together) are moved back to inventory.
+// rules (duplicates) are moved back to inventory.
 const enforceEquipRules = () => {
     if (!player || !Array.isArray(player.equipped)) return;
     const seen = new Set();
@@ -48,7 +48,7 @@ const AFFIXES = [
     { key: "defPct",    label: "DEF",    min: 5,  max: 12, w: 2 },
     { key: "atkSpd",    label: "ATK.SPD",min: 3,  max: 8,  w: 2 },
     { key: "vamp",      label: "VAMP",   min: 1,  max: 3,  w: 2 },
-    { key: "critRate",  label: "C.RATE", min: 1,  max: 4,  w: 2 },
+    { key: "critRate",  label: "C.RATE", min: 1,  max: 6,  w: 2 },
     { key: "critDmg",   label: "C.DMG",  min: 5,  max: 15, w: 2 },
     { key: "penPct",    label: "PEN",    min: 1,  max: 5,  w: 1 },
     { key: "thorns",    label: "THORN",  min: 0.1,max: 0.3, w: 1 },
@@ -523,7 +523,7 @@ const showItemInfo = (item, icon, type, i) => {
     let unEquip = document.querySelector("#un-equip");
     unEquip.onclick = function () {
         if (type == "Equip") {
-            // Equipment slots: one item per type; MagicStone shares the Shield slot
+            // Equipment slots: one item per type; MagicStone has its own Stone slot
             const slot = equipSlotOf(item);
             if (slot && equipSlotTaken(slot)) {
                 showEquipDeny(t("eq.slotTaken"));
@@ -766,6 +766,26 @@ const refreshTagFilter = () => {
 };
 
 // Show inventory
+// Multi-select sell mode: toggled from the inventory header. Selection is by
+// item uid (stable across re-renders and splices)
+let sellSelectMode = false;
+const sellSelectedUids = new Set();
+// Count of selected items actually sellable (in inventory, has uid, unlocked)
+const sellSelectedCount = () => {
+    let n = 0, gold = 0;
+    for (const s of player.inventory.equipment || []) {
+        const it = parseItemSafe(s);
+        if (it && sellSelectedUids.has(it.uid) && !it.locked) { n++; gold += itemGold(it); }
+    }
+    return { n, gold };
+};
+const updateSellSelectedLabel = () => {
+    const btn = document.getElementById("sell-selected-btn");
+    if (!btn) return;
+    const { n, gold } = sellSelectedCount();
+    btn.innerHTML = n > 0 ? `${t("inv.sellSel")} (${n}) ${nFormatter(gold)}<i class="fas fa-coins" style="color: #FFD700;"></i>` : t("inv.sellSel");
+};
+
 const showInventory = () => {
     // Skip the costly re-render while the modal is closed — playerLoadStats()
     // calls this on every combat tick. openInventory() refreshes on open.
@@ -790,8 +810,17 @@ const showInventory = () => {
         let itemDiv = document.createElement('div');
         let icon = itemIcon(item);
         itemDiv.className = "items";
+        if (sellSelectMode && item.uid && sellSelectedUids.has(item.uid)) itemDiv.classList.add("sell-marked");
         itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${tagBadgesHtml(item)}</p>`;
         itemDiv.addEventListener('click', function () {
+            if (sellSelectMode) {
+                if (item.locked || !item.uid) { sfxDeny.play(); return; }
+                if (sellSelectedUids.has(item.uid)) sellSelectedUids.delete(item.uid);
+                else sellSelectedUids.add(item.uid);
+                updateSellSelectedLabel();
+                showInventory();
+                return;
+            }
             let type = "Equip";
             showItemInfo(item, icon, type, idx);
         });
@@ -1013,6 +1042,73 @@ const sellAll = (rarity) => {
         }
     }
 }
+
+// Sell the items whose uids are in the given set. Locked items are skipped.
+// Iterates backwards so splices can't shift unmatched indices.
+const sellSelected = (uids) => {
+    let sold = 0;
+    for (let i = player.inventory.equipment.length - 1; i >= 0; i--) {
+        const it = parseItemSafe(player.inventory.equipment[i]);
+        if (it && uids.has(it.uid) && !it.locked) {
+            player.gold += itemGold(it);
+            player.inventory.equipment.splice(i, 1);
+            sold++;
+        }
+    }
+    if (sold) {
+        sfxSell.play();
+        playerLoadStats();
+        saveData();
+    }
+    return sold;
+};
+
+// ===== One-click "equip the best" =====
+// Scores every item by sell value (aggregates base stats + affixes), gives a
+// discount to weapons the class isn't proficient with, then fills each slot
+// with the highest-scoring candidate. Locked items are never moved.
+const equipBest = () => {
+    const inv = player.inventory.equipment || [];
+    const scoreOf = (it) => itemGold(it) * ((it.type === "Weapon" && !isProficientWeapon(it)) ? 0.8 : 1);
+    const candidates = [];
+    (player.equipped || []).forEach(item => candidates.push({ item, from: "eq" }));
+    inv.forEach((s, i) => { const it = parseItemSafe(s); if (it) candidates.push({ item: it, from: "inv", idx: i }); });
+    candidates.sort((a, b) => scoreOf(b.item) - scoreOf(a.item));
+
+    const taken = new Set();
+    const picked = new Set();
+    const newEquipped = [];
+    // Locked equipped items reserve their slots first — they stay exactly
+    // where they are even when a higher-scoring candidate exists
+    for (const c of candidates) {
+        if (!c.item.locked || c.from !== "eq") continue;
+        const slot = equipSlotOf(c.item);
+        if (!slot || taken.has(slot)) continue;
+        taken.add(slot);
+        newEquipped.push(c.item);
+    }
+    for (const c of candidates) {
+        const slot = equipSlotOf(c.item);
+        if (!slot || taken.has(slot) || c.item.locked) continue;
+        taken.add(slot);
+        newEquipped.push(c.item);
+        picked.add(c);
+    }
+    if (!picked.size) { sfxDeny.play(); return; }
+
+    const pickedInv = new Set([...picked].filter(c => c.from === "inv").map(c => c.idx));
+    const restInv = inv.filter((s, i) => !pickedInv.has(i));
+    for (const it of player.equipped) {
+        if (!newEquipped.includes(it)) restInv.push(JSON.stringify(it));
+    }
+    player.equipped = newEquipped;
+    player.inventory.equipment = restInv;
+    sfxEquip.play();
+    playerLoadStats();
+    saveData();
+    showInventory();
+    showEquipment();
+};
 
 // ===== Auto-salvage settings modal (inventory ⚙ button) =====
 const showSalvageModal = () => {

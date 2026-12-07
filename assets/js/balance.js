@@ -34,7 +34,7 @@ const BALANCE = {
 
     // ===== 回避・命中 =====
     dodgeCap: 75,    // 回避率の実効上限%(プレイヤー・サポーター。敵に命中/回避ステータスは無い)
-    critRateCap: 75, // クリティカル率の実効上限%(プレイヤー・サポーター)
+    critRateCap: 100, // クリティカル率の実効上限%(プレイヤー・サポーター)
 
     // ===== サポーター =====
     // 装備不可・カスタマイズ不可の代わりに素の性能が高い設計。
@@ -109,8 +109,8 @@ const BALANCE = {
     //   expDiv   : 敵ステータス合計→EXPの圧縮率(小さいほどEXPが多い)
     //   lvlBonus : 敵lv毎のEXP加算率
     //   expCap   : 1匹のEXP上限
-    //   goldMult : ゴールド = EXP×この値
-    economy: { expDiv: 20, lvlBonus: 0.1, expCap: 1000000, goldMult: 1.5 },
+    //   goldMult : ゴールド = EXP×この値(expDivとセットで調整すること)
+    economy: { expDiv: 200, lvlBonus: 0.1, expCap: 1000000, goldMult: 15 },
 
     // ===== レベルアップ =====
     //   picks        : 3択それぞれの上昇値
@@ -119,7 +119,7 @@ const BALANCE = {
     //   nAtkChance   : nAtkが3択に混ざる確率(0-1) / nAtkCap : 累積上限
     //   thornsCap    : thorns累積上限 / rerollBase : リロール費用(回数毎に加算)
     levelUp: {
-        picks: { hp: 10, atk: 8, def: 8, atkSpd: 3, vamp: 0.5, critRate: 0.5, critDmg: 6, thorns: 0.1, nAtk: 4 },
+        picks: { hp: 12, atk: 10, def: 10, atkSpd: 3.5, vamp: 0.7, critDmg: 8, thorns: 0.15, nAtk: 5 },
         defIronWill: 10,
         healPct: 20,
         nAtkChance: 0.2, nAtkCap: 200,
@@ -210,7 +210,7 @@ const BALANCE = {
     //   attributeRoll : 属性確率 damage=武器率 / defense=防具の累積閾値(damage以上必須) / 残り=MagicStone
     //     例 {damage:0.4, defense:0.85} → 武器40%・防具45%・MS15%
     loot: {
-        lvlPerFloor: 5, lvlBase: 0, lvlSpread: 4,
+        lvlPerFloor: 1, lvlBase: 3, lvlSpread: 3,
         rarity: { Common: 0.7, Uncommon: 0.2, Rare: 0.04, Epic: 0.03, Legendary: 0.02, Heirloom: 0.01 },
         statRolls: { Common: 2, Uncommon: 3, Rare: 4, Epic: 5, Legendary: 6, Heirloom: 8 },
         statRollCaps: { Common: 3, Uncommon: 4, Rare: 5, Epic: 6, Legendary: 7, Heirloom: 9 },
@@ -238,7 +238,7 @@ const BALANCE = {
     //   scalingDiv : (enemyScaling-1)/この値 ×敵lv が atkSpd/crit 系の伸び
     //   atkSpdBase/critDmgBase : 敵atkSpd・critDmgの基礎値
     enemyGrowth: {
-        lvlPerFloor: 5, lvlBase: 0, lvlSpread: 4,
+        lvlPerFloor: 1, lvlBase: 3, lvlSpread: 3,
         scalingDiv: { atkSpd: 4, critRate: 4, critDmg: 4 },
         atkSpdBase: 0.4, critDmgBase: 50,
     },
@@ -303,13 +303,14 @@ const BALANCE = {
     // ===== 構造・上限 =====
     //   ※floorLimit/roomLimitは新規ラン生成時のみ適用(既存セーブは保存値を使う)
     //   floorLimit : 1週のフロア数(200=OMEGAまで) / roomLimit : 1Fの部屋数
-    //   bossEvery  : N階毎のステージボス(20の倍数のみ) / levelCap : プレイヤーlv上限
-    limits: { floorLimit: 200, roomLimit: 5, bossEvery: 20, levelCap: 500 },
+    //   bossEvery  : N階毎のステージボス(10の倍数のみ) / levelCap : プレイヤーlv上限
+    //   battleLimit: ボスドアが開くまでに必要なフロア毎の撃破数
+    limits: { floorLimit: 200, roomLimit: 5, bossEvery: 10, battleLimit: 20, levelCap: 150 },
 
     // ===== 処理間隔 =====
     //   eventMs : 探索イベント抽選の間隔ms / abilityMs : アビリティCD回復tick
     //   counterMs : プレイ時間カウンタ
-    tick: { eventMs: 667, abilityMs: 200, counterMs: 1000 },
+    tick: { eventMs: 500, abilityMs: 200, counterMs: 1000 },
 
     // ===== 経験値曲線 =====
     //   次レベル必要量 += floor(expMax*growth + flat - expMax)。capLv到達後はincCap固定

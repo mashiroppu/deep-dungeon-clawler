@@ -119,6 +119,9 @@ const hpValidation = () => {
         }
         player.kills++;
         dungeon.statistics.kills++;
+        // Floor battle quota: feeds the boss-door gate (reset on floor change;
+        // boss kills don't count — the quota is about clearing regular fights)
+        if (!enemy.isBoss) dungeon.progress.battles = (dungeon.progress.battles || 0) + 1;
         addCombatLog(tParams("cb.enemyDied", { name: enemy.name, time: new Date(combatSeconds * 1000).toISOString().substring(14, 19) }));
         addCombatLog(tParams("cb.earnedExp", { exp: nFormatter(enemy.rewards.exp) }))
         playerExpGain();
@@ -146,6 +149,7 @@ const hpValidation = () => {
             if (target > startFloor) {
                 dungeon.progress.floor = target;
                 dungeon.progress.room = 1;
+                dungeon.progress.battles = 0;
                 const advanced = target - startFloor;
                 addCombatLog(tParams("dgn.log.challengeClear", { n: advanced }));
                 addDungeonLog(tParams("dgn.log.challengeClear", { n: advanced }));
@@ -175,11 +179,12 @@ const hpValidation = () => {
             const tier = diffTierOfFloor(enemy.guardFloor > 0 ? enemy.guardFloor : dungeon.progress.floor);
             dungeon.clearedTiers = dungeon.clearedTiers || {};
             if (tier >= DIFFICULTY_TIERS.length - 1 && dungeon.progress.floor === dungeon.progress.floorLimit && !(dungeon.replayFloor > 0)) {
-                // Cap boss down: NG+ cycle — the floor limit extends by 20 floors
-                // every cycle, endlessly. Enemies/rewards scale with ngPlus.
+                // Cap boss down: NG+ cycle — the floor limit extends by one
+                // 10-floor band every cycle, endlessly. Enemies/rewards scale
+                // with ngPlus.
                 dungeon.clearedTiers[tier] = true;
                 player.ngPlus = (player.ngPlus || 0) + 1;
-                dungeon.progress.floorLimit += 20;
+                dungeon.progress.floorLimit += 10;
                 addCombatLog(tParams("cb.ngPlus", { n: player.ngPlus, floor: dungeon.progress.floorLimit }));
                 saveData();
             } else if (!dungeon.clearedTiers[tier]) {

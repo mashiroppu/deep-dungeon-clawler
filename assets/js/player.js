@@ -28,7 +28,7 @@ if (player) {
     }
 }
 // Level cap (balance.js: limits.levelCap); levelCapUpgrades is kept for save compatibility
-const levelCap = () => (((typeof BAL !== "undefined" && BAL.limits) || {}).levelCap ?? 500);
+const levelCap = () => (((typeof BAL !== "undefined" && BAL.limits) || {}).levelCap ?? 150);
 let inventoryOpen = false;
 let leveled = false;
 // Salvage settings live in the dungeon header (always visible) — bind once at
@@ -254,6 +254,49 @@ const openInventory = () => {
     if (tagFilterElement) tagFilterElement.onchange = function () {
         showInventory();
     };
+    // Multi-select sell: toggle marks the mode; item clicks then collect uids
+    if (sellSelectModeElement) sellSelectModeElement.onclick = function () {
+        sfxOpen.play();
+        sellSelectMode = !sellSelectMode;
+        if (!sellSelectMode) sellSelectedUids.clear();
+        sellSelectModeElement.innerHTML = sellSelectMode ? t("inv.selectOn") : t("inv.select");
+        showInventory();
+    };
+    if (sellSelectedBtnElement) sellSelectedBtnElement.onclick = function () {
+        const _sel = sellSelectedCount();
+        if (!_sel.n) { sfxDeny.play(); return; }
+        sfxOpen.play();
+        openInv.style.filter = "brightness(50%)";
+        defaultModalElement.style.display = "flex";
+        defaultModalElement.innerHTML = `
+        <div class="content">
+            <p>${tParams("inv.sellSelQ", { n: _sel.n })}</p>
+            <div class="button-container">
+                <button id="sell-confirm">${t("inv.sellSel")}</button>
+                <button id="sell-cancel">${t("common.cancel")}</button>
+            </div>
+        </div>`;
+        document.querySelector('#sell-confirm').onclick = function () {
+            sellSelected(sellSelectedUids);
+            sellSelectedUids.clear();
+            updateSellSelectedLabel();
+            defaultModalElement.style.display = "none";
+            defaultModalElement.innerHTML = "";
+            openInv.style.filter = "brightness(100%)";
+            showInventory();
+        };
+        document.querySelector('#sell-cancel').onclick = function () {
+            sfxDecline.play();
+            defaultModalElement.style.display = "none";
+            defaultModalElement.innerHTML = "";
+            openInv.style.filter = "brightness(100%)";
+        };
+    };
+    if (equipBestElement) equipBestElement.onclick = function () {
+        equipBest();
+        updateSellSelectedLabel();
+    };
+    updateSellSelectedLabel();
     // The modal was hidden during prior playerLoadStats() calls, so its
     // lists are stale — render them now that it is open.
     showInventory();
@@ -301,7 +344,6 @@ const lvlupPopup = () => {
         "def": player.skills.includes("Iron Will") ? (_lu.defIronWill ?? 10) : (_pk.def ?? 8),
         "atkSpd": _pk.atkSpd ?? 3,
         "vamp": _pk.vamp ?? 0.5,
-        "critRate": _pk.critRate ?? 0.5,
         "critDmg": _pk.critDmg ?? 6,
         "thorns": _pk.thorns ?? 0.1,
         "nAtk": _pk.nAtk ?? 4,
@@ -318,7 +360,7 @@ const lvlRerollCost = () => (((typeof BAL !== "undefined" && BAL.levelUp) || {})
 const generateLvlStats = (percentages) => {
     lvlupLockUntil = performance.now() + 500;
     let selectedStats = [];
-    let stats = ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg", "thorns"];
+    let stats = ["hp", "atk", "def", "atkSpd", "vamp", "critDmg", "thorns"];
     while (selectedStats.length < 3) {
         let randomIndex = Math.floor(Math.random() * stats.length);
         if (!selectedStats.includes(stats[randomIndex])) {

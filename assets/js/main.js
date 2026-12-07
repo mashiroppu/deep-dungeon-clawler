@@ -247,7 +247,7 @@ window.addEventListener("load", function () {
         // Player profile click function
         playerMenu.onclick = function () {
             sfxOpen.play();
-            let playTime = new Date(player.playtime * 1000).toISOString().slice(11, 19);
+            let playTime = formatDayTime(player.playtime);
             menuModalElement.style.display = "none";
             defaultModalElement.style.display = "flex";
             defaultModalElement.innerHTML = `
@@ -570,6 +570,7 @@ const enterDungeon = () => {
             dungeon.replayFloor = Math.min(Math.max(rf, 0), dungeon.progress.floorLimit);
             dungeon.progress.floor = Math.min(Math.max(sf, 1), dungeon.progress.floorLimit);
             dungeon.progress.room = 1;
+            dungeon.progress.battles = 0;
             dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
             dungeon.curseBand = undefined;
             dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
@@ -655,7 +656,7 @@ const calculateStats = () => {
     player.stats.def = Math.round(playerDefBase * (1 + (player.bonusStats.def + eqDefPct) / 100) + player.equippedStats.def);
     player.stats.atkSpd = (playerAtkSpdBase + playerAtkSpdBase * (player.bonusStats.atkSpd / 100)) + equipmentAtkSpd;
     player.stats.vamp = Math.max(0, playerVampBase + player.bonusStats.vamp + player.equippedStats.vamp);
-    player.stats.critRate = Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 75), Math.max(0, playerCRateBase + player.bonusStats.critRate + player.equippedStats.critRate));
+    player.stats.critRate = Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 100), Math.max(0, playerCRateBase + player.bonusStats.critRate + player.equippedStats.critRate));
     // critDmg capped so crits stay the "big hit" layer (~x5 on the 8% hit
     // band) instead of an unbounded one-shot multiplier
     player.stats.critDmg = Math.min((((typeof BAL !== "undefined" && BAL.misc) || {}).critDmgCap ?? 400), Math.max(0, playerCDmgBase + player.bonusStats.critDmg + player.equippedStats.critDmg));
@@ -725,10 +726,11 @@ const progressReset = () => {
     player.stats.hp = player.stats.hpMax;
     // NG+ cycle count is per-run: a new run starts back at NORMAL+ progression
     player.ngPlus = 0;
-    // New run starts at the selected difficulty's band head (NORMAL=1 ... OMEGA=181)
+    // New run starts at the selected difficulty's band head (NORMAL=1 ... OMEGA=91)
     dungeon.progress.floor = diffStartFloor(playerDiffTier());
     dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
     dungeon.progress.room = 1;
+    dungeon.progress.battles = 0;
     dungeon.replayFloor = 0;
     delete dungeon.preReplayFloor;
     dungeon.loopCycle = 0;

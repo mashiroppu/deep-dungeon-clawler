@@ -19,10 +19,10 @@ for (const _d of DIFFICULTY_TIERS) {
     if (_o) Object.assign(_d, _o);
 }
 const DIFFICULTY_MODES = Object.fromEntries(DIFFICULTY_TIERS.map(d => [d.key, d]));
-// Tier index for a floor: floors 1-20 -> 0, 21-40 -> 1, ... 181-200 -> 9
-const diffTierOfFloor = (floor) => Math.max(0, Math.min(DIFFICULTY_TIERS.length - 1, Math.floor((floor - 1) / 20)));
-// First floor of each difficulty's band (NORMAL=1, HARD=21, ... OMEGA=181)
-const diffStartFloor = (tier) => tier * 20 + 1;
+// Tier index for a floor: floors 1-10 -> 0, 11-20 -> 1, ... 91-100 -> 9
+const diffTierOfFloor = (floor) => Math.max(0, Math.min(DIFFICULTY_TIERS.length - 1, Math.floor((floor - 1) / 10)));
+// First floor of each difficulty's band (NORMAL=1, HARD=11, ... OMEGA=91)
+const diffStartFloor = (tier) => tier * 10 + 1;
 // Tier label with NG+ suffix (NG+1 -> "OMEGA+", NG+2 -> "OMEGA+2", ...)
 const diffTierLabel = (tier) => {
     const d = DIFFICULTY_TIERS[tier];

@@ -1818,6 +1818,13 @@ html, body {
     white-space: nowrap;
 }
 
+/* Marked-for-sale highlight (inventory multi-select mode) */
+.items.sell-marked p {
+    outline: 2px solid #FFD700;
+    outline-offset: -2px;
+    opacity: 0.85;
+}
+
 /* Warehouse bar (inventory footer) */
 .warehouse-bar {
     display: flex;

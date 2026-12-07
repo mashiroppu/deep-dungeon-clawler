@@ -98,9 +98,16 @@ check(T.enemy.stats.hp === eHp0 - 40, "supporter reflect 40% -> enemy -40", eHp0
 player.supporter.buffs = player.supporter.buffs.filter(b => b.type !== "reflectPct");
 
 // 7. atkMult buff scales supporter damage
+// Two independent damage rolls each carry ±10% variance and a crit flip, so
+// comparing raw rolls flakes (~3%: high unbuffed roll vs low buffed roll).
+// Pin Math.random for both rolls — variance constant, crit outcome identical
+// for both — making the ratio exactly the atkMult multiplier.
+const _rand7 = Math.random;
+Math.random = () => 0.5;
 const d0 = T.dealSupporterDamage(1);
 T.pushSupporterBuff("atkMult", 1.5, 10);
 const d1 = T.dealSupporterDamage(1);
+Math.random = _rand7;
 check(d1.damage > d0.damage * 1.3, "atkMult x1.5 boosts sup damage", `${d0.damage} -> ${d1.damage}`);
 check(close(T.supporterBuffMult("atkMult"), 1.5), "supporterBuffMult reads buff");
 player.supporter.buffs = [];

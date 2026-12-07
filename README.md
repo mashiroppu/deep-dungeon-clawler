@@ -63,9 +63,9 @@ and heals. Up to 3 abilities can be slotted in the loadout.
   cycle (NG+1 cap = floor 110, NG+2 = 120, ...) — enemies and rewards
   scale up each cycle, endlessly
 - **Enemies**: rare **Crystal** monsters always drop bonus crystals.
-  Enemy stats dynamically counter your build — if your attack could
-  one-shot a foe its DEF rises (max 5 stages), and if your DEF makes
-  enemies harmless their ATK rises instead
+  Combat is raw-stat driven — high ATK one-shots weak foes, high HP/DEF
+  shrugs off small hits. Enemy crit rate/dmg and passive regen are capped
+  per difficulty tier so the "big hit" layer stays bounded
 - **Warhorn**: a rare event lets you empower upcoming enemies (HP/ATK/DEF)
   in exchange for boosted loot
 - **Monarchs**: exceptionally powerful bosses that can appear mid-dungeon,

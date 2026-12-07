@@ -99,27 +99,26 @@ function report(list, label) {
 report(seen, "MONARCHS");
 report(guardians, "GUARDIANS");
 
-// ===== BAND CHECK (v1.2.1) =====
-// Verifies the MonHun-style hit bands produced by applyDynamicCounters:
-//   player -> enemy baseline hit  ~8-13% hpMax  (hitsToKill ~8-13)
-//   enemy -> player baseline hit  ~10-21% hpMax (hitsToDie ~5-10)
-//   enemy crit (the "big hit")    ~40-65% hpMax
-// PEN is shown separately: penetration is the designed breakthrough lever,
-// so pen-effective hits legitimately land above the baseline band.
-// Builds are calibrated to a "reasonably geared" player per floor so the
-// band holds; `weak` marks a deliberately undergeared stress case where the
-// low-side flag is EXPECTED (documents the 25% HP floor keeping fights finite).
+// ===== HIT-RATIO REPORT =====
+// Prints the raw hit ratios produced by generated enemy stats vs sample builds.
+// (The MonHun-style DEF/ATK counter solves were removed — raw stats decide
+// combat now, so these are informational, not band assertions.)
+//   player -> enemy baseline hit  share of enemy hpMax per hit
+//   enemy -> player baseline hit  share of player hpMax per hit
+//   enemy crit                    share of player hpMax on a crit
+// PEN is shown separately: penetration multiplies through the real formula.
+// Builds are calibrated to a "reasonably geared" player per floor.
 const BUILDS = {
     early:    { stats: { hp: 1700,  hpMax: 1700,  atk: 500,   def: 200,   atkSpd: 1, critDmg: 50 }, eq: {}, bonus: {} },
     mid:      { stats: { hp: 5e5,   hpMax: 5e5,   atk: 5e4,   def: 2e4,   atkSpd: 1.5, critDmg: 150 }, eq: { atkPct: 30 }, bonus: {} },
     midhi:    { stats: { hp: 2e6,   hpMax: 2e6,   atk: 1e5,   def: 4e4,   atkSpd: 1.5, critDmg: 200 }, eq: { atkPct: 40 }, bonus: {} },
     late:     { stats: { hp: 5e6,   hpMax: 5e6,   atk: 3e5,   def: 1e5,   atkSpd: 2, critDmg: 300 }, eq: { atkPct: 60, normAtkPct: 40 }, bonus: { nAtk: 30 } },
     endgame:  { stats: { hp: 5e7,   hpMax: 5e7,   atk: 1e7,   def: 1e6,   atkSpd: 2.5, critDmg: 400 }, eq: { atkPct: 100, normAtkPct: 60, penPct: 40 }, bonus: { nAtk: 80 } },
-    weak:     { stats: { hp: 5e4,   hpMax: 5e4,   atk: 2e3,   def: 1e3,   atkSpd: 1, critDmg: 80 }, eq: {}, bonus: {}, weak: true },
-    tank:     { stats: { hp: 5e6,   hpMax: 5e6,   atk: 5e4,   def: 2.5e6, atkSpd: 1.5, critDmg: 100 }, eq: { atkPct: 20 }, bonus: {}, lowDps: true },
+    weak:     { stats: { hp: 5e4,   hpMax: 5e4,   atk: 2e3,   def: 1e3,   atkSpd: 1, critDmg: 80 }, eq: {}, bonus: {} },
+    tank:     { stats: { hp: 5e6,   hpMax: 5e6,   atk: 5e4,   def: 2.5e6, atkSpd: 1.5, critDmg: 100 }, eq: { atkPct: 20 }, bonus: {} },
 };
 
-function bandCheck(floor, buildName) {
+function hitCheck(floor, buildName) {
     const b = BUILDS[buildName];
     dungeon.progress.floor = floor;
     Object.assign(player.stats, b.stats);
@@ -157,21 +156,15 @@ function bandCheck(floor, buildName) {
     };
     const fmt = (s) => `${(s.min * 100).toFixed(1)}-${(s.max * 100).toFixed(1)}% (med ${(s.med * 100).toFixed(1)}%)`;
     const p = stats("pRatio"), pp = stats("pRatioPen"), eh = stats("eRatio"), ec = stats("eCritRatio");
-    const flags = [];
-    if (p.max > 0.20) flags.push("player-hit too high");
-    if (p.min < 0.04) flags.push((b.weak || b.lowDps) ? "player-hit low (expected: undergeared/low-dps)" : "player-hit too low");
-    if (eh.max > 0.30) flags.push("enemy-hit too high");
-    if (ec.max > 0.80) flags.push("enemy-crit too high");
-    console.log(`\n[band] floor ${String(floor).padEnd(4)} build ${buildName.padEnd(8)} (${rows.length} samples)`);
+    console.log(`\n[hits] floor ${String(floor).padEnd(4)} build ${buildName.padEnd(8)} (${rows.length} samples)`);
     console.log(`  P->E base hit : ${fmt(p)}   hitsToKill ~${(1 / p.med).toFixed(1)}`);
     console.log(`  P->E w/ PEN   : ${fmt(pp)}   (breakthrough lever)`);
     console.log(`  E->P base hit : ${fmt(eh)}   hitsToDie ~${(1 / eh.med).toFixed(1)}`);
     console.log(`  E->P crit hit : ${fmt(ec)}   critRate med ${stats("cr").med.toFixed(0)}%`);
-    if (flags.length) console.log(`  !! OUT OF BAND: ${flags.join(", ")}`);
 }
 
 for (const [floor, build] of [[5, "early"], [45, "mid"], [105, "midhi"], [145, "late"], [185, "endgame"], [950, "endgame"], [105, "weak"], [105, "tank"], [950, "tank"]]) {
-    bandCheck(floor, build);
+    hitCheck(floor, build);
 }
 
 process.exit(0);

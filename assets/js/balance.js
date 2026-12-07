@@ -7,21 +7,6 @@
 // ============================================================
 const BALANCE = {
 
-    // ===== 一撃の重さ =====
-    // 敵→プレイヤーの一撃(プレイヤー最大HPに対する割合)。
-    //   大きいほど敵の攻撃が痛い。0.20 = 一撃20% ≈ 5発で死亡。
-    //   perTier は難易度ティア毎の加算(高難易度ほど痛い)。
-    enemyHit: { base: 0.20, perTier: 0.005 },
-
-    // プレイヤー→敵の一撃(敵最大HPに対する割合)。
-    //   大きいほど敵が早く溶ける。0.08 = 一撃8% ≈ 12発で撃破。
-    playerHit: { base: 0.08, perTier: 0.005 },
-
-    // 敵ATK解決の参照DEF(プレイヤー最大HPに対する割合)。
-    //   敵のatkは「このDEFを持つ相手に enemyHit% 出る」強さに解かれる。
-    //   上げる = 固いビルド前提で解かれる = 実際の被弾は全体に軽くなる。
-    defRefPct: 0.05,
-
     // ===== 敵クリティカルの上限 =====
     //   crit率 = rateBase + tier*ratePerTier %、crit倍率 = dmgBase + tier*dmgPerTier %
     enemyCrit: { rateBase: 15, ratePerTier: 2, dmgBase: 150, dmgPerTier: 7 },

@@ -26,3 +26,4 @@
 - 2026-12-07 [テスト] test_targeting atkMult検証がflake(約3%): 独立2回のダメージロール(±10%分散+crit有無)を直接比較していた。Math.randomを固定して決定論化
 - 2026-12-07 [grep失敗] : unable to access path: C:\Users\aduka\Downloads\dungeon-clawler\dungeon-crawler-rpg-od-main\tests
 - 2026-12-07 [bug] 「リロール金が高い/装備レベルが仕様と違う」→ balance.jsだけ見て判断不可。balance-override.js(ユーザー生成差分)が rerollBase=1000・loot.lvlPerFloor=4 で黙って上書きしていた。バランス系の調査・計測は必ずoverride込みで行うこと(tools系も読み込みに追加済み)
+- 2026-12-07 [バグ→設計] 譲渡atk+50000装備でfloor6ワンパン不可=バグでなくapplyDynamicCounters(enemy.js)がヒットを敵HP8%帯に収めるMonHun式カウンター設計。装備適用確認済

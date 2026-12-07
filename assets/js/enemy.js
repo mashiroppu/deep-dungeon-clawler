@@ -462,95 +462,26 @@ const generateRandomEnemy = (condition) => {
         enemy.name = "Crystal " + enemy.name;
     }
     applyEnemyModifiers(condition);
-    // Dynamic counters run LAST so elite/modifier multipliers are included
-    applyDynamicCounters();
+    // Burst caps run LAST so elite/modifier multipliers are included
+    capEnemyBurst();
 }
 
-// Dynamic counters: solves enemy DEF/ATK so combat lands in the designed
-// "MonHun-style" hit bands instead of binary one-shot/being-one-shot.
-// Runs LAST in generateEnemy so every prior multiplier is already applied.
-//
-// Bands (share of the DEFENDER's max HP per hit):
-//   player -> enemy : baseline realistic hit ~8% (+0.5%/tier) — crits, timed
-//                     buffs, PEN and DEF-debuffs are the ~30% burst layer and
-//                     are deliberately NOT baked into the DEF solve.
-//   enemy -> player : baseline hit ~20% (+0.5%/tier, ÷√atkSpd normalised) vs
-//                     a REFERENCE DEF (~5% of hpMax), so real DEF stays a live
-//                     stat — tanks land below the band, squishy builds above.
-//   enemy crits     : clamped to ~15-33% rate / ~150-213% dmg so a crit is the
-//                     designed "big hit" (~38-61% max HP at reference DEF,
-//                     higher on light builds), not every-hit death.
-const applyDynamicCounters = () => {
-    const p = (player && player.stats) || {};
+// Enemy burst caps: clamp enemy crit rate/dmg and passive regen so the "big
+// hit" layer stays bounded. Runs LAST in generateEnemy so every prior
+// multiplier is already applied.
+// (The former DEF/ATK hit-band solves were removed — raw stats decide combat,
+// so player ATK/HP gear applies literally.)
+const capEnemyBurst = () => {
     const e = enemy.stats || {};
-    const eq = (player && player.equippedStats) || {};
-    const bs = (player && player.bonusStats) || {};
     const bal = (typeof BAL !== "undefined" && BAL) || {};
-
     const tier = diffTierOfFloor(dungeon.progress.floor);
-    // ---- Crit/regen clamps apply even when solves are skipped ----
     const crit = bal.enemyCrit || {};
     if (e.critRate != null) e.critRate = Math.min(e.critRate, (crit.rateBase ?? 15) + tier * (crit.ratePerTier ?? 2));
     if (e.critDmg != null) e.critDmg = Math.min(e.critDmg, (crit.dmgBase ?? 150) + tier * (crit.dmgPerTier ?? 7));
     // regenPerSec lives on `enemy`, NOT enemy.stats — regen can otherwise
-    // outpace the banded hit rate on long fights
+    // outpace the hit rate on long fights
     const regenCapPct = bal.enemyRegenCapPct ?? 0.02;
     enemy.regenPerSec = Math.min(enemy.regenPerSec || 0, Math.round((e.hpMax || 0) * regenCapPct));
-    if (!e.hpMax || !e.atk || !p.atk || !p.hpMax) return;
-    const P_TARGET = ((bal.playerHit || {}).base ?? 0.08) + tier * ((bal.playerHit || {}).perTier ?? 0.005);   // ~8% .. ~12.5%
-    const E_TARGET = ((bal.enemyHit || {}).base ?? 0.20) + tier * ((bal.enemyHit || {}).perTier ?? 0.005);   // ~20% .. ~24.5%
-
-    // ---- DEF side: keep the player's baseline hit inside the band ----
-    // Baseline estimate = permanent damage modifiers only (equipment ATK% +
-    // normal-attack%). Solve def from dmg = atk * (1+pct) * atk/(atk+def).
-    const atkPct = (eq.atkPct || 0)
-        + Math.min(200, (bs.nAtk || 0) + (eq.normAtkPct || 0) + (eq.secretAtk || 0));
-    const pHit = p.atk * (1 + atkPct / 100);
-    const pRatio = (pHit * (p.atk / (p.atk + (e.def || 0)))) / e.hpMax;
-    const needDef = Math.round((p.atk * pHit) / (P_TARGET * e.hpMax) - p.atk);
-    if (pRatio > P_TARGET * 1.3 && needDef > e.def) e.def = needDef;
-    else if (pRatio < P_TARGET * 0.5 && needDef < e.def) e.def = Math.max(0, needDef);
-
-    // ---- HP side: DEF=0 saturates the formula (hit can't exceed pHit), so
-    // when the enemy's HP is so inflated that even a clean hit lands <4%,
-    // shrink hpMax — bounded at 25% of generated value so a gross stat
-    // mismatch shortens the fight but never hands out a free kill.
-    // Kill rewards scale down with the HP cut.
-    if (pHit / e.hpMax < P_TARGET * 0.5) {
-        const solved = Math.round(pHit / P_TARGET);
-        const newMax = Math.max(Math.round(e.hpMax * 0.25), solved);
-        if (newMax < e.hpMax) {
-            const ratio = newMax / e.hpMax;
-            e.hpMax = newMax;
-            e.hp = newMax;
-            if (enemy.rewards) {
-                enemy.rewards.exp = Math.round(enemy.rewards.exp * ratio);
-                enemy.rewards.gold = Math.round(enemy.rewards.gold * ratio);
-            }
-        }
-    }
-    // Re-clamp regen against the (possibly shrunk) final hpMax
-    enemy.regenPerSec = Math.min(enemy.regenPerSec || 0, Math.round((e.hpMax || 0) * regenCapPct));
-
-    // ---- ATK side: solve vs a REFERENCE defense, not the player's real DEF.
-    // Stacking DEF then genuinely reduces incoming hits (tanks drop below the
-    // band, glass builds sit above it) instead of the solver neutralising it.
-    // defRef = 5% of hpMax approximates a typical build's DEF; a naked build
-    // (~0 DEF) tops out around ~20-25% per hit (never a one-shot), while a
-    // heavy tank (~0.5×hpMax DEF) drops to ~5-8%.
-    const defRef = p.hpMax * (bal.defRefPct ?? 0.05);
-    // atkSpd normalisation: solve the per-hit target ÷ √atkSpd so slow
-    // enemies hit hard and fast enemies chip — real DPS stays within ~2x
-    // instead of the ~7x spread the raw atkSpd range (0.35-2.5/s) would give.
-    const spdF = 1 / Math.sqrt(Math.max(0.5, Math.min(2, e.atkSpd || 1)));
-    const eTarget = E_TARGET * spdF;
-    const eRatio = (e.atk * (e.atk / (e.atk + defRef))) / p.hpMax;
-    if (eRatio > eTarget * 1.3 || eRatio < eTarget * 0.65) {
-        const dmgNeed = p.hpMax * eTarget;
-        const atkNeed = (dmgNeed + Math.sqrt(dmgNeed * dmgNeed + 4 * dmgNeed * defRef)) / 2;
-        e.atk = Math.max(1, Math.round(atkNeed));
-    }
-
 };
 
 // Set a randomly generated stat for the enemy

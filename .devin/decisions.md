@@ -24,3 +24,4 @@
 - 2026-12-07 [セキュリティ] 受信アイテム検証の方針: rarity/type/attributeはenumホワイトリスト、stat/affixキーは英数識別子のみ、文字列は<>"除去。チート対策の限界(クライアント改変は防げない)はユーザー承認済み
 - 2026-12-07 [運用] deep-dungeon-clawler が本流リポジトリ。旧 dungeon-crawler-rpg-od は過去のもの(譲渡実装を誤って旧へpushした経緯あり→cherry-pickでdeepに移植済)。今後の作業・pushはすべて deep 基準
 - 2026-12-08 [security] 転送アイテムにサーバー側形状+値域検証(send_item/item_shape_ok)。Pagesはdist難読化buildをActions配信に切替(renameGlobals=true、inline onclick撤去済)。コンソール改ざんは原理的に残るため、守備対象は『他者への影響』に限定
+- 2026-12-08 [バランス] ユーザー指示でapplyDynamicCountersのDEF解決・HP縮退・ATK解決を全撤廃(現capEnemyBurst=敵crit/regenクランプのみ残存)。生ステータス勝負に転換—ワンパン可・HP装備有効。帯設計(decisions 12-04)はこの判断で上書き

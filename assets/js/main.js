@@ -689,8 +689,8 @@ const calculateStats = () => {
     player.stats.atkSpd = (playerAtkSpdBase + playerAtkSpdBase * (player.bonusStats.atkSpd / 100)) + equipmentAtkSpd;
     player.stats.vamp = Math.max(0, playerVampBase + player.bonusStats.vamp + player.equippedStats.vamp);
     player.stats.critRate = Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 100), Math.max(0, playerCRateBase + player.bonusStats.critRate + player.equippedStats.critRate));
-    // critDmg capped so crits stay the "big hit" layer (~x5 on the 8% hit
-    // band) instead of an unbounded one-shot multiplier
+    // critDmg capped so crits stay the "big hit" layer
+    // instead of an unbounded one-shot multiplier
     player.stats.critDmg = Math.min((((typeof BAL !== "undefined" && BAL.misc) || {}).critDmgCap ?? 400), Math.max(0, playerCDmgBase + player.bonusStats.critDmg + player.equippedStats.critDmg));
     // Dodge: player-only stat — enemies have no dodge/accuracy, so player
     // dodge rolls raw at the roll site (75% cap).

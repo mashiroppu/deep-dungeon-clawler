@@ -23,3 +23,4 @@
 - 2026-12-05 [bug] ゴールド強化が詳細画面に反映されない → 強化は装備集計時のみ乗算でitem.stats未変更が原因。formatStatLineにitem引数で強化値+金色表示を追加。破損saveのgoldStats非iterableでnew Setクラッシュも同時硬化
 - 2026-12-06 [bug] ヘイト100%でもプレイヤーが被ダメに見える → 実態はBlood Tithe自傷コスト(攻撃毎-2%HP、ヘイト非適用)。バグではなく仕様。自傷系(BLEEDER/Blood Tithe/反射/volatile/warded75)は敵攻撃に見えやすい注意点
 - 2026-12-07 [運用] 複数リポジトリが存在する時は作業開始前にpush先を確認すること。deep-dungeon-clawler(本流)とdungeon-crawler-rpg-od(旧)の分岐に気づかず2コミットを旧へpushし移植作業が必要になった
+- 2026-12-07 [テスト] test_targeting atkMult検証がflake(約3%): 独立2回のダメージロール(±10%分散+crit有無)を直接比較していた。Math.randomを固定して決定論化

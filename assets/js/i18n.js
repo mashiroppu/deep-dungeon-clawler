@@ -27,7 +27,6 @@ const STRINGS = {
     "dgn.exploring":        { en: "Exploring...", ja: "探索中..." },
     "dgn.floor":            { en: "Floor", ja: "フロア" },
     "dgn.room":             { en: "Room", ja: "ルーム" },
-    "dgn.battles":          { en: "Battles", ja: "戦闘" },
     "dgn.dayTime":          { en: "Day {d} {t}", ja: "{d}日 {t}" },
     "dgn.replayBtn":        { en: "Replay", ja: "周回" },
     "dgn.replayTitle":      { en: "Floor Replay", ja: "階層周回" },

@@ -570,7 +570,6 @@ const enterDungeon = () => {
             dungeon.replayFloor = Math.min(Math.max(rf, 0), dungeon.progress.floorLimit);
             dungeon.progress.floor = Math.min(Math.max(sf, 1), dungeon.progress.floorLimit);
             dungeon.progress.room = 1;
-            dungeon.progress.battles = 0;
             dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
             dungeon.curseBand = undefined;
             dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
@@ -730,7 +729,6 @@ const progressReset = () => {
     dungeon.progress.floor = diffStartFloor(playerDiffTier());
     dungeon.progress.floorLimit = Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 200);
     dungeon.progress.room = 1;
-    dungeon.progress.battles = 0;
     dungeon.replayFloor = 0;
     delete dungeon.preReplayFloor;
     dungeon.loopCycle = 0;

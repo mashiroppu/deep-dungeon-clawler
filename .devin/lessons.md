@@ -24,3 +24,4 @@
 - 2026-12-06 [bug] ヘイト100%でもプレイヤーが被ダメに見える → 実態はBlood Tithe自傷コスト(攻撃毎-2%HP、ヘイト非適用)。バグではなく仕様。自傷系(BLEEDER/Blood Tithe/反射/volatile/warded75)は敵攻撃に見えやすい注意点
 - 2026-12-07 [運用] 複数リポジトリが存在する時は作業開始前にpush先を確認すること。deep-dungeon-clawler(本流)とdungeon-crawler-rpg-od(旧)の分岐に気づかず2コミットを旧へpushし移植作業が必要になった
 - 2026-12-07 [テスト] test_targeting atkMult検証がflake(約3%): 独立2回のダメージロール(±10%分散+crit有無)を直接比較していた。Math.randomを固定して決定論化
+- 2026-12-07 [grep失敗] : unable to access path: C:\Users\aduka\Downloads\dungeon-clawler\dungeon-crawler-rpg-od-main\tests

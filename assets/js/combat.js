@@ -119,9 +119,6 @@ const hpValidation = () => {
         }
         player.kills++;
         dungeon.statistics.kills++;
-        // Floor battle quota: feeds the boss-door gate (reset on floor change;
-        // boss kills don't count — the quota is about clearing regular fights)
-        if (!enemy.isBoss) dungeon.progress.battles = (dungeon.progress.battles || 0) + 1;
         addCombatLog(tParams("cb.enemyDied", { name: enemy.name, time: new Date(combatSeconds * 1000).toISOString().substring(14, 19) }));
         addCombatLog(tParams("cb.earnedExp", { exp: nFormatter(enemy.rewards.exp) }))
         playerExpGain();
@@ -149,7 +146,6 @@ const hpValidation = () => {
             if (target > startFloor) {
                 dungeon.progress.floor = target;
                 dungeon.progress.room = 1;
-                dungeon.progress.battles = 0;
                 const advanced = target - startFloor;
                 addCombatLog(tParams("dgn.log.challengeClear", { n: advanced }));
                 addDungeonLog(tParams("dgn.log.challengeClear", { n: advanced }));

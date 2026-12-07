@@ -301,11 +301,10 @@ const BALANCE = {
     spawn: { elite: 0.12, crystal: 0.04 },
 
     // ===== 構造・上限 =====
-    //   ※floorLimit/roomLimitは新規ラン生成時のみ適用(既存セーブは保存値を使う)
+    //   ※floorLimitのみ既存セーブは保存値を使う(NG+で伸長)。roomLimitは毎ロードでこの値に同期
     //   floorLimit : 1週のフロア数(200=OMEGAまで) / roomLimit : 1Fの部屋数
     //   bossEvery  : N階毎のステージボス(10の倍数のみ) / levelCap : プレイヤーlv上限
-    //   battleLimit: ボスドアが開くまでに必要なフロア毎の撃破数
-    limits: { floorLimit: 200, roomLimit: 5, bossEvery: 10, battleLimit: 20, levelCap: 150 },
+    limits: { floorLimit: 200, roomLimit: 20, bossEvery: 10, levelCap: 150 },
 
     // ===== 処理間隔 =====
     //   eventMs : 探索イベント抽選の間隔ms / abilityMs : アビリティCD回復tick

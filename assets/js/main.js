@@ -261,6 +261,7 @@ window.addEventListener("load", function () {
                 <p>${t("profile.deaths")} ${nFormatter(player.deaths)}</p>
                 <p>${t("profile.playtime")} ${playTime}</p>
                 <button id="rename-btn">${t("profile.rename")}</button>
+                <button id="wipe-btn" style="border-color: #8a2020; color: #ff6b6b;">${t("profile.wipe")}</button>
             </div>`;
             let profileTab = document.querySelector('#profile-tab');
             profileTab.style.width = "15rem";
@@ -307,6 +308,33 @@ window.addEventListener("load", function () {
                         defaultModalElement.innerHTML = "";
                     }
                 };
+            };
+            document.querySelector('#wipe-btn').onclick = function () {
+                sfxOpen.play();
+                defaultModalElement.innerHTML = `
+                <div class="content" id="wipe-tab">
+                    <div class="content-head">
+                        <h3>${t("profile.wipe")}</h3>
+                        <p id="wipe-close"><i class="fa fa-xmark"></i></p>
+                    </div>
+                    <p>${t("profile.wipeQ")}</p>
+                    <div class="button-container">
+                        <button id="wipe-confirm" style="border-color: #8a2020; color: #ff6b6b;">${t("profile.wipeGo")}</button>
+                        <button id="wipe-cancel">${t("common.cancel")}</button>
+                    </div>
+                </div>`;
+                document.querySelector('#wipe-tab').style.width = "15rem";
+                document.querySelector('#wipe-confirm').onclick = function () {
+                    this.disabled = true;
+                    sfxConfirm.play();
+                    wipeAllData();
+                };
+                const _wipeBack = function () {
+                    sfxDecline.play();
+                    playerMenu.onclick();
+                };
+                document.querySelector('#wipe-cancel').onclick = _wipeBack;
+                document.querySelector('#wipe-close').onclick = _wipeBack;
             };
         };
 
@@ -615,6 +643,7 @@ const enterDungeon = () => {
 
 // Save all the data into local storage
 const saveData = () => {
+    if (window.__wiping) return;
     // localStorage throws on quota/private-mode — a failed save must not
     // break the game loop (combat, events, level-ups all call this).
     try {

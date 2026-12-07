@@ -124,7 +124,7 @@ const BALANCE = {
         healPct: 20,
         nAtkChance: 0.2, nAtkCap: 200,
         thornsCap: 10,
-        rerollBase: 100,
+        rerollBase: 50,
     },
 
     // ===== クラス基礎倍率 =====

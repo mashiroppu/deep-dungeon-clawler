@@ -26,6 +26,7 @@ const cloudHeaders = () => ({
 });
 
 const cloudSave = async () => {
+    if (window.__wiping) return;
     const data = {};
     CLOUD_KEYS.forEach(k => {
         try { const v = localStorage.getItem(k); if (v !== null) data[k] = v; } catch (e) {}
@@ -51,6 +52,9 @@ const cloudLoad = async () => {
     });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const r = await res.json();
+    // A wipe confirmed while this fetch was in flight must win — writing the
+    // loaded snapshot now would resurrect every key just before reload
+    if (window.__wiping) return false;
     if (!r || r.ok !== true || !r.data) return false;
     const data = r.data;
     // Full replace, not merge: a key absent from the cloud snapshot must also
@@ -95,6 +99,7 @@ setInterval(() => {
 // 10-minute interval copy is the fallback. That is acceptable: this is a
 // bonus layer, not the primary mechanism.
 const cloudSaveOnLeave = () => {
+    if (window.__wiping) return;
     try {
         if (typeof player === "undefined" || !player) return;
         saveData(); // flush the in-memory state into localStorage first
@@ -108,3 +113,17 @@ const cloudSaveOnLeave = () => {
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) cloudSaveOnLeave(); });
 window.addEventListener("pagehide", cloudSaveOnLeave);
+
+// ===== Full data wipe =====
+// Removes every localStorage key INCLUDING cloudSaveId — the orphaned cloud
+// row becomes permanently unreachable, so this erases the cloud save too
+// without needing a server-side delete RPC. __wiping blocks every save path
+// (saveData, cloudSave, the pagehide handler above) for the rest of this
+// page's life, then a reload boots straight into a clean state.
+const wipeAllData = () => {
+    window.__wiping = true;
+    CLOUD_KEYS.concat(["cloudSaveId"]).forEach(k => {
+        try { localStorage.removeItem(k); } catch (e) {}
+    });
+    location.reload();
+};

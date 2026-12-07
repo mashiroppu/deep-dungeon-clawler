@@ -105,6 +105,9 @@ const STRINGS = {
     "quit.msg":             { en: "Do you want to abandon this run?", ja: "このランを放棄しますか？" },
     "quit.abandon":         { en: "Abandon", ja: "放棄" },
     "common.cancel":        { en: "Cancel", ja: "キャンセル" },
+    "profile.wipe":         { en: "Erase All Data", ja: "全データ消去" },
+    "profile.wipeQ":        { en: "Permanently erase ALL data, including the cloud save? This cannot be undone.", ja: "クラウドセーブを含む全てのデータを完全に消去しますか？この操作は取り消せません。" },
+    "profile.wipeGo":       { en: "Erase Everything", ja: "全て消去する" },
 
     // ---- Volume tab ----
     "vol.title":            { en: "Volume", ja: "音量" },

@@ -105,6 +105,15 @@
         <div id="loading" class="game-container">
             <div class="loader"></div>
         </div>
+        <div id="boot-screen" class="game-container">
+            <div class="content">
+                <div class="loader"></div>
+                <p id="boot-msg" class="legacy-hint"></p>
+                <div class="button-container">
+                    <button id="boot-retry" style="display:none" data-i18n="boot.retry">Retry</button>
+                </div>
+            </div>
+        </div>
 
         <!-- ===== Modals ===== -->
         <div class="modal-container" id="inventory">
@@ -186,6 +195,7 @@
     <script src="./assets/js/dungeon.js"></script>
     <script src="./assets/js/enemy.js"></script>
     <script src="./assets/js/transfer.js"></script>
+    <script src="./assets/js/anticheat.js"></script>
     <script src="./assets/js/main.js"></script>
     <script src="./assets/js/tips.js"></script>
     <script src="./assets/js/ambience.js"></script>

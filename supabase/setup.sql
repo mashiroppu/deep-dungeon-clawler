@@ -421,3 +421,250 @@ $$;
 
 grant execute on function public.save_game(text, jsonb) to anon;
 grant execute on function public.load_game(text) to anon;
+
+-- =====================================================================
+-- Unclaimed-transfer count (badge / arrival notification)
+-- Lightweight secret-gated count — the badge polls this instead of the
+-- full inbox payload.
+-- =====================================================================
+create or replace function public.inbox_count(p_id text, p_secret text)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+    if not exists (select 1 from public.players where id = lower(trim(p_id)) and secret = p_secret) then
+        return json_build_object('ok', false, 'error', 'auth');
+    end if;
+    return json_build_object('ok', true, 'count', (
+        select count(*) from public.transfers
+        where to_id = lower(trim(p_id)) and claimed_at is null
+    ));
+end;
+$$;
+grant execute on function public.inbox_count(text, text) to anon;
+
+-- =====================================================================
+-- Server-side save validation (anti-cheat)
+-- The client alone can never be trusted: anyone can call save_game with
+-- crafted JSON. This validates STRUCTURE and PLAUSIBLE MAGNITUDES — the
+-- same philosophy as item_shape_ok: bounds are generous, far above
+-- anything legit play produces, so honest saves always pass and only
+-- fabricated/absurd data is rejected.
+-- =====================================================================
+
+alter table public.saves add column if not exists suspicion int not null default 0;
+
+-- Parse a game-state string field; returns NULL unless it is a JSON object.
+create or replace function public._save_obj(p jsonb, p_key text)
+returns jsonb
+language plpgsql
+immutable
+as $$
+declare
+    v_raw text;
+    v_obj jsonb;
+begin
+    v_raw := p ->> p_key;
+    if v_raw is null then return null; end if;
+    begin
+        v_obj := v_raw::jsonb;
+    exception when others then
+        return jsonb_build_object('__invalid', true);
+    end;
+    if jsonb_typeof(v_obj) <> 'object' then return jsonb_build_object('__invalid', true); end if;
+    return v_obj;
+end;
+$$;
+
+-- Numeric bound check on a key inside an object (missing/NULL tolerated).
+create or replace function public._num_ok(p_obj jsonb, p_key text, p_max numeric)
+returns boolean
+language sql
+immutable
+as $$
+    select case when p_obj ->> p_key is null then true
+                else (p_obj ->> p_key) ~ '^-?\d+(\.\d+)?([eE][+-]?\d+)?$'
+                     and abs((p_obj ->> p_key)::numeric) <= p_max end;
+$$;
+
+create or replace function public.validate_game_save(p_data jsonb)
+returns boolean
+language plpgsql
+immutable
+as $$
+declare
+    v_p jsonb;
+    v_d jsonb;
+    v_e jsonb;
+    v_inv jsonb;
+    v_item jsonb;
+    v_item_txt text;
+    v_key text;
+begin
+    -- playerData: required once present; object with bounded fields
+    v_p := public._save_obj(p_data, 'playerData');
+    if v_p is not null then
+        if (v_p -> '__invalid') is not null then return false; end if;
+        -- Note: 'exp' is a nested object ({expCurr,...}), not a number —
+        -- checking it as numeric would reject every legit save.
+        foreach v_key in array array['lvl','gold','crystals','kills','deaths','playtime','ngPlus','levelCapUpgrades','blessing'] loop
+            if not public._num_ok(v_p, v_key, 1e10) then return false; end if;
+        end loop;
+        if not public._num_ok(v_p, 'lvl', 9999) then return false; end if;
+        -- stats block
+        if (v_p ->> 'stats') is not null and jsonb_typeof(v_p -> 'stats') <> 'object' then return false; end if;
+        if (v_p -> 'stats') is not null then
+            for v_key in select k from jsonb_object_keys(v_p -> 'stats') k loop
+                if not public._num_ok(v_p -> 'stats', v_key, 1e10) then return false; end if;
+            end loop;
+        end if;
+        -- inventory.equipment: array of JSON strings, each an item_shape_ok item
+        v_inv := v_p -> 'inventory' -> 'equipment';
+        if v_inv is not null then
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 300 then return false; end if;
+            for v_item_txt in select * from jsonb_array_elements_text(v_inv) loop
+                begin
+                    if not public.item_shape_ok(v_item_txt::jsonb) then return false; end if;
+                exception when others then
+                    return false;
+                end;
+            end loop;
+        end if;
+        -- equipped: array of item objects
+        v_inv := v_p -> 'equipped';
+        if v_inv is not null then
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 24 then return false; end if;
+            for v_item in select * from jsonb_array_elements(v_inv) loop
+                if jsonb_typeof(v_item) <> 'object' then return false; end if;
+                if not public.item_shape_ok(v_item) then return false; end if;
+            end loop;
+        end if;
+        -- wardedItems: same item rule, bounded count
+        v_inv := v_p -> 'wardedItems';
+        if v_inv is not null then
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 200 then return false; end if;
+            for v_item in select * from jsonb_array_elements(v_inv) loop
+                if jsonb_typeof(v_item) = 'string' then
+                    begin
+                        if not public.item_shape_ok(v_item #>> '{}'::jsonb) then return false; end if;
+                    exception when others then
+                        return false;
+                    end;
+                elsif jsonb_typeof(v_item) = 'object' then
+                    if not public.item_shape_ok(v_item) then return false; end if;
+                end if;
+            end loop;
+        end if;
+    end if;
+
+    -- dungeonData: bounded progress fields
+    v_d := public._save_obj(p_data, 'dungeonData');
+    if v_d is not null then
+        if (v_d -> '__invalid') is not null then return false; end if;
+        if (v_d -> 'progress') is not null then
+            if jsonb_typeof(v_d -> 'progress') <> 'object' then return false; end if;
+            foreach v_key in array array['floor','room','floorLimit','roomLimit'] loop
+                if not public._num_ok(v_d -> 'progress', v_key, 100000) then return false; end if;
+            end loop;
+        end if;
+        -- backlog: array of short strings
+        if (v_d -> 'backlog') is not null then
+            if jsonb_typeof(v_d -> 'backlog') <> 'array' or jsonb_array_length(v_d -> 'backlog') > 500 then return false; end if;
+            for v_item in select * from jsonb_array_elements(v_d -> 'backlog') loop
+                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 2000 then return false; end if;
+            end loop;
+        end if;
+    end if;
+
+    -- enemyData: optional; if present it must be an object (or JSON null/"" handled by _save_obj)
+    v_e := public._save_obj(p_data, 'enemyData');
+    if v_e is not null then
+        if (v_e -> '__invalid') is not null then return false; end if;
+        if (v_e -> 'stats') is not null then
+            if jsonb_typeof(v_e -> 'stats') <> 'object' then return false; end if;
+            for v_key in select k from jsonb_object_keys(v_e -> 'stats') k loop
+                if not public._num_ok(v_e -> 'stats', v_key, 1e12) then return false; end if;
+            end loop;
+        end if;
+    end if;
+
+    return true;
+end;
+$$;
+
+-- Save-game with validation + plausibility deltas + suspicion flags.
+-- The old 2-arg save_game is DROPPED so every save is validated — p_flags
+-- defaults to '{}', so flagless 2-param calls resolve to this signature.
+drop function if exists public.save_game(text, jsonb);
+drop function if exists public.save_game(text, jsonb, jsonb);
+create function public.save_game(p_id text, p_data jsonb, p_flags jsonb default '{}'::jsonb)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_old jsonb;
+    v_old_p jsonb;
+    v_new_p jsonb;
+    v_suspect int := 0;
+begin
+    if p_id is null or length(p_id) < 16 or length(p_id) > 64 then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if p_data is null or length(p_data::text) > 512000 then
+        return json_build_object('ok', false, 'error', 'too_large');
+    end if;
+    -- Structure + magnitude bounds (rejects crafted absurd saves outright)
+    if not public.validate_game_save(p_data) then
+        return json_build_object('ok', false, 'error', 'bad_save');
+    end if;
+
+    -- Plausibility deltas vs the previous save: progression is gradual, so
+    -- a single save must never jump these fields by absurd amounts.
+    -- Generous caps — a failed check rejects THIS save, never the old one.
+    select data into v_old from public.saves where id = p_id;
+    if found then
+        -- New data is validated above; OLD data may predate validation and
+        -- contain non-numeric fields — a bad cast must never 500 the save.
+        begin
+            v_old_p := public._save_obj(v_old, 'playerData');
+            v_new_p := public._save_obj(p_data, 'playerData');
+            if v_old_p is not null and v_new_p is not null
+               and (v_old_p -> '__invalid') is null and (v_new_p -> '__invalid') is null then
+                -- lvl +200, crystals +5000, kills +500 per save. Floor is
+                -- intentionally NOT delta-capped: new runs legitimately start
+                -- at tier*10+1 (up to 91) and replay jumps are arbitrary.
+                if coalesce((v_new_p ->> 'lvl')::numeric, 0) - coalesce((v_old_p ->> 'lvl')::numeric, 0) > 200 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+                if coalesce((v_new_p ->> 'crystals')::numeric, 0) - coalesce((v_old_p ->> 'crystals')::numeric, 0) > 5000 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+                if coalesce((v_new_p ->> 'kills')::numeric, 0) - coalesce((v_old_p ->> 'kills')::numeric, 0) > 500 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+            end if;
+        exception when others then
+            null; -- delta checks are best-effort; never block a save on them
+        end;
+    end if;
+
+    -- Client-side anti-cheat signals (devtools timing traps): informational.
+    -- Regex-guarded cast — hostile p_flags must never raise inside.
+    v_suspect := case when coalesce(p_flags ->> 'suspect', '') ~ '^\d{1,6}$'
+                      then least((p_flags ->> 'suspect')::int, 100000)
+                      else 0 end;
+
+    insert into public.saves (id, data, updated_at, suspicion)
+    values (p_id, p_data, now(), v_suspect)
+    on conflict (id) do update
+        set data = excluded.data,
+            updated_at = excluded.updated_at,
+            suspicion = greatest(public.saves.suspicion, excluded.suspicion);
+    return json_build_object('ok', true);
+end;
+$$;
+grant execute on function public.save_game(text, jsonb, jsonb) to anon;

@@ -12,7 +12,11 @@ let dungeon = {
         floor: 1,
         room: 1,
         floorLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 100),
-        roomLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).roomLimit ?? 20),
+        roomLimit: Math.max(1, ((typeof BAL !== "undefined" && BAL.limits) || {}).roomLimit ?? 10),
+        // Kill quota gating the door: kill roomKillReq foes to open the way
+        // (req 0 = no quota, used by the exempt boss room)
+        roomKills: 0,
+        roomKillReq: 3,
     },
     clearedFloors: {},
     replayFloor: 0,
@@ -37,6 +41,24 @@ let dungeon = {
     },
     backlog: [],
     action: 0,
+};
+
+// Hydrate the save from __gameSnapshot (the in-memory store cloudsave.js
+// fills on boot — localStorage no longer holds game state). Called once per
+// load before the title screen shows: title-screen actions can legitimately
+// call saveData before the run starts, and saving the empty shell would
+// erase clearedTiers/clearedFloors.
+// Skip when no player exists: corrupt playerData is dropped so a fresh
+// character can start over, and that fresh start must not inherit the
+// orphaned dungeon progress (the first saveData writes the shell instead).
+const hydrateDungeon = () => {
+    try {
+        const snap = (typeof __gameSnapshot !== "undefined" && __gameSnapshot) || {};
+        const savedDungeon = JSON.parse(snap.dungeonData);
+        if (player && savedDungeon && typeof savedDungeon === "object" && !Array.isArray(savedDungeon)) {
+            dungeon = savedDungeon;
+        }
+    } catch (e) {}
 };
 
 // ===== Dungeon Setup =====
@@ -113,12 +135,14 @@ const applyReplayFloor = (v) => {
         dungeon.replayFloor = v;
         dungeon.progress.floor = v;
         dungeon.progress.room = 1;
+        resetRoomKillQuota();
         addDungeonLog(tParams("dgn.log.replayOn", { floor: v }));
     } else {
         dungeon.replayFloor = 0;
         if (dungeon.preReplayFloor != null) {
             dungeon.progress.floor = dungeon.preReplayFloor;
             dungeon.progress.room = 1;
+            resetRoomKillQuota();
             delete dungeon.preReplayFloor;
             addDungeonLog(tParams("dgn.log.replayOffResume", { floor: dungeon.progress.floor }));
         } else {
@@ -147,12 +171,13 @@ const initialDungeonLoad = () => {
     // intervals and double the event roll / runtime counter.
     if (dungeonTimer) { clearInterval(dungeonTimer); dungeonTimer = null; }
     if (playTimer) { clearInterval(playTimer); playTimer = null; }
-    if (localStorage.getItem("dungeonData") !== null) {
+    const _snap = (typeof __gameSnapshot !== "undefined" && __gameSnapshot) || {};
+    if (_snap.dungeonData != null) {
         try {
-            dungeon = JSON.parse(localStorage.getItem("dungeonData"));
+            dungeon = JSON.parse(_snap.dungeonData);
         } catch (e) {
             // Corrupt save: keep the default dungeon object and drop the bad key
-            try { localStorage.removeItem("dungeonData"); } catch (e2) {}
+            _snap.dungeonData = null;
         }
         // JSON.parse can yield non-objects ("null", 5, "...") — those have no
         // fields to migrate, so start from an empty shell the guards below fill.
@@ -181,8 +206,19 @@ const initialDungeonLoad = () => {
         const staleCap = (savedFloorLimit === 200 && ngPlus === 0) || savedFloorLimit < (limitsCfg().floorLimit ?? 100) || savedFloorLimit % _be !== 0;
         dungeon.progress.floorLimit = staleCap ? boundaryCap : Math.max(savedFloorLimit, boundaryCap);
         // roomLimit follows the live balance value (it never changes mid-run)
-        dungeon.progress.roomLimit = Math.max(1, Math.floor(numOr(limitsCfg().roomLimit, 20)));
+        dungeon.progress.roomLimit = Math.max(1, Math.floor(numOr(limitsCfg().roomLimit, 10)));
         dungeon.progress.room = Math.min(dungeon.progress.roomLimit, Math.max(1, Math.floor(numOr(dungeon.progress.room, 1))));
+        // Kill quota per room (added later — absent in older saves). 0 is only
+        // legitimate on the exempt boss room; anything else gets a fresh roll.
+        let _killReq = Math.floor(numOr(dungeon.progress.roomKillReq, 0));
+        if (dungeon.progress.room >= dungeon.progress.roomLimit) {
+            _killReq = 0;
+        } else if (_killReq <= 0 || _killReq > 99) {
+            _killReq = rollRoomKillReq();
+        }
+        dungeon.progress.roomKillReq = _killReq;
+        dungeon.progress.roomKills = Math.max(0, Math.floor(numOr(dungeon.progress.roomKills, 0)));
+        if (_killReq > 0) dungeon.progress.roomKills = Math.min(dungeon.progress.roomKills, _killReq);
         if (!dungeon.settings || typeof dungeon.settings !== "object") {
             dungeon.settings = {};
         }
@@ -190,7 +226,8 @@ const initialDungeonLoad = () => {
         dungeon.settings.enemyLvlGap = Math.max(1, numOr(dungeon.settings.enemyLvlGap, 5));
         dungeon.settings.enemyBaseStats = Math.max(0, numOr(dungeon.settings.enemyBaseStats, 1));
         dungeon.settings.enemyScaling = numOr(dungeon.settings.enemyScaling, bandCurseScaling(diffTierOfFloor(dungeon.progress.floor)));
-        if (dungeon.clearedFloors == undefined) dungeon.clearedFloors = {};
+        if (!dungeon.clearedFloors || typeof dungeon.clearedFloors !== "object" || Array.isArray(dungeon.clearedFloors)) dungeon.clearedFloors = {};
+        if (!dungeon.clearedTiers || typeof dungeon.clearedTiers !== "object" || Array.isArray(dungeon.clearedTiers)) dungeon.clearedTiers = {};
         if (dungeon.replayFloor == undefined) dungeon.replayFloor = 0;
         // Trim legacy saves whose backlog grew unbounded (see addDungeonLog)
         if (Array.isArray(dungeon.backlog) && dungeon.backlog.length > 300) {
@@ -248,8 +285,9 @@ const dungeonCounter = () => {
     player.playtime++;
     dungeon.statistics.runtime++;
     dungeonTime.innerHTML = formatDayTime(dungeon.statistics.runtime);
-    // Throttle the full-state save: localStorage writes are synchronous and
-    // costly on mobile. Everything else calls saveData() on change anyway.
+    // Throttle the full-state save: snapshot serializes are cheap but the
+    // debounced cloud push they arm isn't free. Everything else calls
+    // saveData() on change anyway.
     if (dungeon.statistics.runtime % 5 === 0) saveData();
 }
 
@@ -273,24 +311,19 @@ const loadDungeonProgress = () => {
             dungeon.loopCycle = (dungeon.loopCycle || 0) + 1;
         }
     }
-    // Curse resets to the band's starting stage on difficulty change
+    // Curse is always clamped to the band baseline. The old totem mechanic that
+    // could raise enemyScaling mid-run no longer exists, so anything above the
+    // baseline is legacy/corrupt state rather than a curse worth preserving.
     const band = diffTierOfFloor(dungeon.progress.floor);
     const bandBase = bandCurseScaling(band);
-    if (dungeon.curseBand === undefined) {
-        // First load: adopt the band baseline. Untouched saves sit at the old
-        // 1.1 default; anything clearly above the baseline is a totem curse — keep it.
-        const untouched = Math.abs(dungeon.settings.enemyScaling - 1.1) < 0.001;
-        if (untouched || dungeon.settings.enemyScaling < bandBase) {
-            dungeon.settings.enemyScaling = bandBase;
-        }
-    } else if (dungeon.curseBand !== band) {
-        dungeon.settings.enemyScaling = bandBase;
+    if (dungeon.curseBand !== undefined && dungeon.curseBand !== band) {
         dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
         addDungeonLog(t("dgn.log.curseReset"));
     }
+    dungeon.settings.enemyScaling = bandBase;
     dungeon.curseBand = band;
     floorCount.innerHTML = `${t("dgn.floor")} ${dungeon.progress.floor}`;
-    roomCount.innerHTML = `${t("dgn.room")} ${dungeon.progress.room}`;
+    updateRoomKillLabel();
     updateReplayButton();
 }
 
@@ -312,10 +345,16 @@ const dungeonEvent = () => {
             for (let i = 0; i < n; i++) eventTypes.push(k);
         }
         if (!eventTypes.length) eventTypes.push("nothing");
-        if (dungeon.action > 2 && dungeon.action < 6) {
-            eventTypes.push("nextroom");
-        } else if (dungeon.action > 5) {
+        // The door only comes after the room's kill quota is met — the boss
+        // room (req 0) is exempt. If the pool can't produce a kill at all
+        // (event weights misconfigured), open anyway instead of soft-locking.
+        const _killable = eventTypes.includes("enemy") || eventTypes.includes("monarch");
+        const _req = dungeon.progress.roomKillReq || 0;
+        const _doorReady = _req <= 0 || !_killable || (dungeon.progress.roomKills || 0) >= _req;
+        if (_doorReady && dungeon.action > 5) {
             eventTypes = ["nextroom"];
+        } else if (_doorReady && dungeon.action > 2) {
+            eventTypes.push("nextroom");
         }
         const event = eventTypes[Math.floor(Math.random() * eventTypes.length)];
 
@@ -705,11 +744,38 @@ const ignoreEvent = () => {
     addDungeonLog(t("dgn.log.ignore"));
 }
 
+// Header room label with the kill quota (no suffix on the exempt boss room)
+const updateRoomKillLabel = () => {
+    const _kReq = dungeon.progress.roomKillReq || 0;
+    roomCount.innerHTML = `${t("dgn.room")} ${dungeon.progress.room}`
+        + (_kReq > 0 ? ` (${tParams("dgn.killReq", { k: Math.min(dungeon.progress.roomKills || 0, _kReq), n: _kReq })})` : "");
+};
+
+// Per-room kill quota (door unlock condition, balance.js: dungeonEvents.killReq).
+// Rolled fresh on every room transition; the boss room (roomLimit) is exempt.
+const rollRoomKillReq = () => {
+    const w = dungeonEventsCfg().killReq || { 3: 30, 4: 50, 5: 20 };
+    let total = 0;
+    for (const k in w) total += Math.max(0, Number(w[k]) || 0);
+    if (total <= 0) return 3;
+    let r = Math.random() * total;
+    for (const k in w) { r -= Math.max(0, Number(w[k]) || 0); if (r <= 0) return Math.max(1, Math.floor(Number(k) || 3)); }
+    return 3;
+};
+const resetRoomKillQuota = () => {
+    dungeon.progress.roomKills = 0;
+    dungeon.progress.roomKillReq = dungeon.progress.room >= dungeon.progress.roomLimit ? 0 : rollRoomKillReq();
+    updateRoomKillLabel();
+};
+
 // Increase room or floor accordingly
 const incrementRoom = () => {
     dungeon.progress.room++;
     dungeon.action = 0;
     loadDungeonProgress();
+    // Roll AFTER the floor/room wrap inside loadDungeonProgress, so the quota
+    // is judged against the room actually landed on
+    resetRoomKillQuota();
 }
 
 // Increases player total blessing
@@ -757,7 +823,7 @@ const updateDungeonLog = (choices) => {
 // Add a log to the dungeon backlog
 const addDungeonLog = (message, choices) => {
     dungeon.backlog.push(message);
-    // Bound the backlog: it is serialized into localStorage on every save,
+    // Bound the backlog: it is serialized into the cloud save on every push,
     // so an unbounded log would slow saves down over a long session.
     if (dungeon.backlog.length > 300) dungeon.backlog.splice(0, dungeon.backlog.length - 300);
     updateDungeonLog(choices);

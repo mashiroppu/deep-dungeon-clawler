@@ -35,6 +35,17 @@ global.localStorage = {
     setItem(k, v) { this._d[k] = String(v); },
     removeItem(k) { delete this._d[k]; },
 };
+// Cloud-only save model: game-state keys live in __gameSnapshot (the cloud
+// payload); localStorage keeps settings/credentials only. Mirror the three
+// game keys so the existing localStorage seeds/assertions below unchanged.
+global.__gameSnapshot = { playerData: null, dungeonData: null, enemyData: null };
+const __gameKeys = ["playerData", "dungeonData", "enemyData"];
+const _lsGet = global.localStorage.getItem.bind(global.localStorage);
+const _lsSet = global.localStorage.setItem.bind(global.localStorage);
+const _lsRemove = global.localStorage.removeItem.bind(global.localStorage);
+global.localStorage.getItem = (k) => __gameKeys.includes(k) ? (__gameSnapshot[k] ?? null) : _lsGet(k);
+global.localStorage.setItem = (k, v) => { if (__gameKeys.includes(k)) __gameSnapshot[k] = String(v); else _lsSet(k, v); };
+global.localStorage.removeItem = (k) => { if (__gameKeys.includes(k)) __gameSnapshot[k] = null; else _lsRemove(k); };
 global.window = global;
 global.performance = { now: () => Date.now() };
 global.requestAnimationFrame = (fn) => setTimeout(fn, 0);

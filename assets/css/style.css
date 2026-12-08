@@ -802,6 +802,16 @@ header button i {
     text-align: center;
 }
 
+/* boot gate (cloud connect / retry) */
+#boot-screen {
+    display: none;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    flex-direction: column;
+}
+#boot-screen .loader { margin: 0 auto 1rem; }
+
 .loader {
     border: 0.5rem solid #f3f3f3;
     border-top: 0.5rem solid grey;
@@ -2409,5 +2419,19 @@ button:not(.ability-btn):hover::after {
 .tr-result:hover { background: rgba(255, 255, 255, 0.06); }
 .tr-inbox-row { border: 1px solid #4a4034; border-radius: 4px; padding: 0.3rem 0.4rem; margin: 0.3rem 0; }
 .tr-inbox-row p { margin: 0.15rem 0; }
+/* Unclaimed-transfer badge on the menu button: fixed-width + visibility
+   toggle so the layout never shifts when it appears/disappears. */
+.tr-badge {
+    display: inline-block;
+    min-width: 1.1rem;
+    margin-left: 0.35rem;
+    padding: 0 0.25rem;
+    border-radius: 0.55rem;
+    background: #8b2f2f;
+    color: #f5ecd7;
+    font-size: 0.7rem;
+    line-height: 1.1rem;
+    text-align: center;
+}
 #tr-reg-msg, #tr-send-msg, #tr-send-msg2 { font-size: 0.8rem; color: #d8b36c; min-height: 1em; }
 .cc-tr-label { margin: 0.6rem 0 0.2rem; font-size: 0.85rem; }

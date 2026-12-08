@@ -1,14 +1,21 @@
+// Game state no longer lives in localStorage — cloudsave.js holds it in
+// __gameSnapshot and the boot sequence calls hydratePlayer() after cloudLoad.
+// At script-eval time there is deliberately no save to read.
 let player = null;
-try { player = JSON.parse(localStorage.getItem("playerData")); } catch (e) {
-    // Corrupt save: drop it so the game can start fresh instead of hard-freezing
-    try { localStorage.removeItem("playerData"); } catch (e2) {}
-}
-// Migrate renamed passive
-if (player && player.skills) {
-    player.skills = player.skills.map(s => s === "Aegis Renewal" ? "Blood Tithe" : s);
-}
-// Ensure newer currency/meta fields exist on old saves
-if (player) {
+const hydratePlayer = () => {
+    try {
+        const snap = (typeof __gameSnapshot !== "undefined" && __gameSnapshot) || {};
+        const p = JSON.parse(snap.playerData);
+        // Corrupt/non-object save: leave player null so a fresh run starts;
+        // the next save overwrites the bad cloud row.
+        if (p && typeof p === "object" && !Array.isArray(p)) player = p;
+    } catch (e) {}
+    if (!player) return;
+    // Migrate renamed passive
+    if (player.skills) {
+        player.skills = player.skills.map(s => s === "Aegis Renewal" ? "Blood Tithe" : s);
+    }
+    // Ensure newer currency/meta fields exist on old saves
     player.crystals = player.crystals || 0;
     delete player.crystalWard;
     // Migrate legacy warehouse storage into the warded stash (one-time amnesty)
@@ -26,7 +33,7 @@ if (player) {
     if (!player.salvage || typeof player.salvage !== "object") {
         player.salvage = { rarityMax: 0, keepAffixes: [], keepLvl: 0, sellAffixes: [] };
     }
-}
+};
 // Level cap (balance.js: limits.levelCap); levelCapUpgrades is kept for save compatibility
 const levelCap = () => (((typeof BAL !== "undefined" && BAL.limits) || {}).levelCap ?? 150);
 let inventoryOpen = false;

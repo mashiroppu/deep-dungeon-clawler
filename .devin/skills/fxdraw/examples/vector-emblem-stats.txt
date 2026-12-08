@@ -1,0 +1,10 @@
+{
+  "elements": 17,
+  "paths": 13,
+  "circles": 3,
+  "ellipses": 1,
+  "texts": 0,
+  "groups": 1,
+  "defs": 6,
+  "svgBytes": 6465
+}

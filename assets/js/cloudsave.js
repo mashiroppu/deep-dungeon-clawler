@@ -1,21 +1,74 @@
 // ===== Cloud save (Supabase) =====
-// Save data lives in the `saves` table, keyed by an unguessable UUID kept in
-// localStorage. The table is RLS-locked: all access goes through the
-// save_game/load_game RPC functions (supabase/setup.sql), so rows can neither
-// be enumerated nor touched without knowing the UUID. Values are stored as
-// the raw localStorage strings so a cloud load restores them byte-for-byte.
+// The cloud is the ONLY home for game state. localStorage keeps just two
+// things: credentials (the unguessable save UUID + the transfer secret) and
+// device preferences (volume/settings/lang/battleSpeed) — never progress.
+//
+// Game state lives in `__gameSnapshot`, a plain object of JSON strings using
+// the exact serialization localStorage used ({playerData, dungeonData,
+// enemyData}). Downstream parsers are unchanged; only the store moved.
+// saveData() (main.js) writes snapshot keys and marks the state dirty;
+// pushes are debounced (saveData fires per combat tick) with a 60s
+// safety-net interval plus a best-effort keepalive push on unload.
+//
+// The saves table is RLS-locked: all access goes through the
+// save_game/load_game RPC functions (supabase/setup.sql), so rows can
+// neither be enumerated nor touched without the UUID. Server-side
+// validation (validate_game_save + delta caps) rejects implausible data —
+// the client alone can never be trusted.
 
 const CLOUD_URL = "https://ykekifgcuywrphqrrptb.supabase.co";
 const CLOUD_KEY = "sb_publishable_fZp_giftiZfTPzhz2X6pkg_HNW7zMXk";
-const CLOUD_KEYS = ["playerData", "dungeonData", "enemyData", "volumeData", "settingsData", "gameLang", "battleSpeed"];
+// Keys the cloud owns. Settings intentionally stay local: they are device
+// preferences, not progress, and editing them gains nothing.
+const GAME_KEYS = ["playerData", "dungeonData", "enemyData"];
+
+// In-memory snapshot — the single source of truth for game-state strings.
+// Mutated in place so any holder sees the same object. A pre-seeded
+// globalThis.__gameSnapshot is adopted so test harnesses (which may load
+// this file in an eval context where a fresh let-binding would shadow the
+// seeded global) inject through the same object the game writes to.
+let __gameSnapshot = (typeof globalThis.__gameSnapshot === "object" && globalThis.__gameSnapshot)
+    || { playerData: null, dungeonData: null, enemyData: null };
+let __saveDirty = false;
+let __lastCloudSync = 0;
+let __cloudFlushTimer = null;
+
+// ----- Credentials (obfuscated local storage) -----
+// These keys are identity, not save data: without them every reload would
+// mint a new cloud row and the old save would be unreachable. Values are
+// lightly obfuscated so the raw UUID/secret never sits in plain sight — a
+// bookmarklet can still dig them out, so the real anti-cheat boundary is
+// server-side validation, not this.
+const _obfKeyId = "_kc1";
+const _obfKeySecret = "_kc2";
+const _obf = (s) => {
+    try { return btoa([...String(s)].map(c => String.fromCharCode(c.charCodeAt(0) ^ 0x5a)).join("")); }
+    catch (e) { return null; }
+};
+const _deobf = (s) => {
+    try { return [...atob(s)].map(c => String.fromCharCode(c.charCodeAt(0) ^ 0x5a)).join(""); }
+    catch (e) { return null; }
+};
+const _credGet = (key) => {
+    let v = null;
+    try { v = _deobf(localStorage.getItem(key)); } catch (e) {}
+    return v && v.length >= 8 ? v : null;
+};
+const _credSet = (key, v) => {
+    try { const o = _obf(v); if (o) localStorage.setItem(key, o); } catch (e) {}
+};
+
+const _newUuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
 
 const cloudSaveId = () => {
-    let id = null;
-    try { id = localStorage.getItem("cloudSaveId"); } catch (e) {}
+    let id = _credGet(_obfKeyId);
     if (!id) {
-        id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
-        try { localStorage.setItem("cloudSaveId", id); } catch (e) {}
+        // Migrate the legacy plain-text key, then drop it
+        try { id = localStorage.getItem("cloudSaveId"); } catch (e) {}
+        if (id) _credSet(_obfKeyId, id);
+        try { localStorage.removeItem("cloudSaveId"); } catch (e) {}
     }
+    if (!id) { id = _newUuid(); _credSet(_obfKeyId, id); }
     return id;
 };
 
@@ -25,26 +78,53 @@ const cloudHeaders = () => ({
     "Content-Type": "application/json",
 });
 
-const cloudSave = async () => {
-    if (window.__wiping) return;
-    const data = {};
-    CLOUD_KEYS.forEach(k => {
-        try { const v = localStorage.getItem(k); if (v !== null) data[k] = v; } catch (e) {}
-    });
-    // RPC-mediated save: the saves table itself is RLS-locked, so rows can
-    // neither be enumerated nor overwritten without the unguessable UUID
+// ----- Snapshot plumbing (called by saveData in main.js) -----
+const markSaveDirty = () => {
+    __saveDirty = true;
+    if (__cloudFlushTimer) return;
+    // Debounce: saveData can fire many times per second in combat. Push once
+    // the burst settles; the interval below caps worst-case loss at ~1 min.
+    __cloudFlushTimer = setTimeout(() => {
+        __cloudFlushTimer = null;
+        if (__saveDirty) cloudSave().catch(() => {});
+    }, 8000);
+};
+
+// ----- RPCs -----
+
+const _cloudSaveCall = async (withFlags) => {
+    const body = { p_id: cloudSaveId(), p_data: __gameSnapshot };
+    if (withFlags) body.p_flags = { suspect: (typeof __suspectCount !== "undefined" ? __suspectCount : 0) };
     const res = await fetch(`${CLOUD_URL}/rest/v1/rpc/save_game`, {
         method: "POST",
         headers: cloudHeaders(),
-        body: JSON.stringify({ p_id: cloudSaveId(), p_data: data }),
+        body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const r = await res.json();
     if (!r || r.ok !== true) throw new Error("rejected");
 };
 
-// Returns true if a cloud save existed and was applied, false if none found.
+const cloudSave = async () => {
+    if (window.__wiping || window.__cloudDisabled) return;
+    try {
+        await _cloudSaveCall(true);
+    } catch (e) {
+        // Old SQL deployed (2-arg save_game still live): PostgREST answers
+        // 404 for the unknown 3-arg signature. The flagless call keeps saves
+        // working until the updated setup.sql runs — never retry flagless on
+        // a validation rejection (it would fail the same).
+        if (e && e.message === "HTTP 404") await _cloudSaveCall(false);
+        else throw e;
+    }
+    __saveDirty = false;
+    __lastCloudSync = Date.now();
+};
+
+// Fetches the cloud snapshot into __gameSnapshot. Returns true if a save
+// existed. Callers then run hydratePlayer()/hydrateDungeon().
 const cloudLoad = async () => {
+    if (window.__wiping || window.__cloudDisabled) return false;
     const res = await fetch(`${CLOUD_URL}/rest/v1/rpc/load_game`, {
         method: "POST",
         headers: cloudHeaders(),
@@ -52,61 +132,49 @@ const cloudLoad = async () => {
     });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const r = await res.json();
-    // A wipe confirmed while this fetch was in flight must win — writing the
-    // loaded snapshot now would resurrect every key just before reload
+    // A wipe confirmed while this fetch was in flight must win
     if (window.__wiping) return false;
     if (!r || r.ok !== true || !r.data) return false;
     const data = r.data;
-    // Full replace, not merge: a key absent from the cloud snapshot must also
-    // be removed locally, or stale local state (e.g. an old inCombat/enemyData
-    // pair) survives the load and corrupts the restored run.
-    CLOUD_KEYS.forEach(k => {
-        try {
-            if (typeof data[k] === "string") localStorage.setItem(k, data[k]);
-            else localStorage.removeItem(k);
-        } catch (e) {}
+    GAME_KEYS.forEach(k => {
+        __gameSnapshot[k] = typeof data[k] === "string" ? data[k] : null;
     });
     return true;
 };
 
-// ===== Automatic cloud save =====
-// The string export/import backup is gone, so the cloud is the only off-device
-// copy — it must stay current without user action. Every 10 minutes while the
-// page is open, plus a best-effort push when the tab is hidden/closed.
-// All failures are silent: autosave must never interrupt the game.
-
-const CLOUD_AUTOSAVE_MS = 10 * 60 * 1000;
-
-const cloudAutoSavePayload = () => {
-    const data = {};
-    CLOUD_KEYS.forEach(k => {
-        try { const v = localStorage.getItem(k); if (v !== null) data[k] = v; } catch (e) {}
-    });
-    return JSON.stringify({ p_id: cloudSaveId(), p_data: data });
+// Hydrate the global game objects from the snapshot. Player first: dungeon
+// progress must never be adopted without an owner (orphan-save rule).
+const hydrateGameState = () => {
+    if (typeof hydratePlayer === "function") hydratePlayer();
+    if (typeof hydrateDungeon === "function") hydrateDungeon();
 };
 
-// Interval autosave: only while a run actually exists.
+// ----- Automatic cloud save -----
+
+// Safety net: flush whenever dirty, at most every 60 s. Debounced pushes in
+// markSaveDirty keep routine latency ~8 s.
 setInterval(() => {
+    if (window.__wiping || window.__cloudDisabled) return;
     try {
         if (typeof player === "undefined" || !player) return;
     } catch (e) { return; }
-    cloudSave().catch(() => {});
-}, CLOUD_AUTOSAVE_MS);
+    if (__saveDirty) cloudSave().catch(() => {});
+}, 60 * 1000);
 
-// Best-effort save on tab close/background. keepalive lets the request survive
-// page unload, but browsers cap keepalive payloads (~64KB) — large end-game
-// saves may exceed that, in which case the browser drops it silently and the
-// 10-minute interval copy is the fallback. That is acceptable: this is a
-// bonus layer, not the primary mechanism.
+// Best-effort save on tab close/background. keepalive lets the request
+// survive page unload (~64KB payload cap — large saves may be dropped, in
+// which case the last interval/debounce copy stands). Bonus layer, silent.
 const cloudSaveOnLeave = () => {
-    if (window.__wiping) return;
+    if (window.__wiping || window.__cloudDisabled) return;
     try {
         if (typeof player === "undefined" || !player) return;
-        saveData(); // flush the in-memory state into localStorage first
+        saveData(); // flush in-memory state into the snapshot first
+        const body = { p_id: cloudSaveId(), p_data: __gameSnapshot,
+            p_flags: { suspect: (typeof __suspectCount !== "undefined" ? __suspectCount : 0) } };
         fetch(`${CLOUD_URL}/rest/v1/rpc/save_game`, {
             method: "POST",
             headers: cloudHeaders(),
-            body: cloudAutoSavePayload(),
+            body: JSON.stringify(body),
             keepalive: true,
         }).catch(() => {});
     } catch (e) {}
@@ -114,15 +182,14 @@ const cloudSaveOnLeave = () => {
 document.addEventListener("visibilitychange", () => { if (document.hidden) cloudSaveOnLeave(); });
 window.addEventListener("pagehide", cloudSaveOnLeave);
 
-// ===== Full data wipe =====
-// Removes every localStorage key INCLUDING cloudSaveId — the orphaned cloud
-// row becomes permanently unreachable, so this erases the cloud save too
-// without needing a server-side delete RPC. __wiping blocks every save path
-// (saveData, cloudSave, the pagehide handler above) for the rest of this
-// page's life, then a reload boots straight into a clean state.
+// ----- Full data wipe -----
+// Clears every local key INCLUDING both credentials — the orphaned cloud
+// row becomes permanently unreachable, erasing the cloud save without a
+// delete RPC. __wiping blocks every save path for the rest of this page's
+// life, then a reload boots into a fresh identity.
 const wipeAllData = () => {
     window.__wiping = true;
-    CLOUD_KEYS.concat(["cloudSaveId"]).forEach(k => {
+    ["volumeData", "settingsData", "gameLang", "battleSpeed", _obfKeyId, _obfKeySecret, "cloudSaveId"].forEach(k => {
         try { localStorage.removeItem(k); } catch (e) {}
     });
     location.reload();

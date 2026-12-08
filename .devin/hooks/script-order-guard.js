@@ -27,6 +27,7 @@ const CANONICAL_ORDER = [
     "dungeon.js",
     "enemy.js",
     "transfer.js",
+    "anticheat.js",
     "main.js",
     "tips.js",
     "ambience.js",

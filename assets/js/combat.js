@@ -119,6 +119,16 @@ const hpValidation = () => {
         }
         player.kills++;
         dungeon.statistics.kills++;
+        // Room kill quota (the door's unlock condition). Floor-cap guardians
+        // straddle the boundary — their fight starts after incrementRoom, so
+        // the kill belongs to the floor just cleared, not the new room.
+        if (enemy.bossKind !== "guardian" && (dungeon.progress.roomKillReq || 0) > 0) {
+            dungeon.progress.roomKills = (dungeon.progress.roomKills || 0) + 1;
+            if (dungeon.progress.roomKills === dungeon.progress.roomKillReq) {
+                addDungeonLog(t("dgn.log.roomClear"));
+            }
+            loadDungeonProgress();
+        }
         addCombatLog(tParams("cb.enemyDied", { name: enemy.name, time: new Date(combatSeconds * 1000).toISOString().substring(14, 19) }));
         addCombatLog(tParams("cb.earnedExp", { exp: nFormatter(enemy.rewards.exp) }))
         playerExpGain();
@@ -144,6 +154,7 @@ const hpValidation = () => {
             const target = Math.min(startRoom + enemy.challengeSkip, dungeon.progress.roomLimit - 1);
             if (target > startRoom) {
                 dungeon.progress.room = target;
+                resetRoomKillQuota();
                 const advanced = target - startRoom;
                 addCombatLog(tParams("dgn.log.challengeClear", { n: advanced }));
                 addDungeonLog(tParams("dgn.log.challengeClear", { n: advanced }));
@@ -182,12 +193,15 @@ const hpValidation = () => {
                 addCombatLog(tParams("cb.ngPlus", { n: player.ngPlus, floor: dungeon.progress.floorLimit }));
                 saveData();
             } else if (!dungeon.clearedTiers[tier]) {
+                // maxDiffTier() reads clearedTiers, so judge the unlock BEFORE
+                // flagging this tier — afterwards the check can never pass.
+                const unlocksNew = tier + 1 <= DIFFICULTY_TIERS.length - 1 && tier + 1 > maxDiffTier();
                 dungeon.clearedTiers[tier] = true;
-                if (tier + 1 > maxDiffTier()) {
+                if (unlocksNew) {
                     player.maxDiffTier = tier + 1;
                     addCombatLog(tParams("cb.diffUnlocked", { name: diffTierLabel(tier + 1) }));
-                    saveData();
                 }
+                saveData();
             }
         }
 

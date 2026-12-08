@@ -49,7 +49,7 @@ const AFFIXES = [
     { key: "atkSpd",    label: "ATK.SPD",min: 3,  max: 8,  w: 2 },
     { key: "vamp",      label: "VAMP",   min: 1,  max: 3,  w: 2 },
     { key: "critRate",  label: "C.RATE", min: 1,  max: 6,  w: 2 },
-    { key: "critDmg",   label: "C.DMG",  min: 5,  max: 15, w: 2 },
+    { key: "critDmg",   label: "C.DMG",  min: 5,  max: 25, w: 2 },
     { key: "penPct",    label: "PEN",    min: 1,  max: 5,  w: 1 },
     { key: "thorns",    label: "THORN",  min: 0.1,max: 0.3, w: 1 },
     { key: "dodge",     label: "DODGE",  min: 2,  max: 6,  w: 1 },
@@ -113,6 +113,14 @@ const smithCfg = () => ((typeof BAL !== "undefined" && BAL.smith) || {});
 // Effective scaling for gear stats: floored at gearScaleFloor so item stats always grow
 // with item level even when the curse baseline is 1.0 (NORMAL band, no totem).
 const gearScaling = () => Math.max((gearStatsCfg().gearScaleFloor ?? 1.1), Math.min((gearStatsCfg().gearScaleCap ?? 2), (dungeon.settings.enemyScaling || 1) * warhornRewardMult()));
+// Equipment C.DMG uses a fixed per-line roll band instead of level scaling.
+// Keep the band valid even if balance overrides are hand-edited.
+const critDmgRollRange = () => {
+    const r = gearStatsCfg().critDmgRoll || {};
+    const min = Number.isFinite(Number(r.min)) ? Number(r.min) : 5;
+    const maxRaw = Number.isFinite(Number(r.max)) ? Number(r.max) : 25;
+    return { min, max: Math.max(min, maxRaw) };
+};
 // Proc-style affixes: mutually exclusive per item, and unique across all equipped gear
 const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg"]);
 const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
@@ -173,6 +181,8 @@ const rollAffixes = (equipment) => {
         let val = Math.round(randomizeDecimal(_hi ? pick.hiMin : pick.min, _hi ? pick.hiMax : pick.max) * mult * 10) / 10;
         // PEN is capped at 5% per item regardless of rarity multiplier
         if (pick.key === "penPct") val = Math.min(pick.max, val);
+        // C.DMG is capped to its configured roll band even on Heirlooms
+        if (pick.key === "critDmg") val = Math.min(pick.max, Math.max(pick.min, val));
         let pairKey = null, pairVal = null;
         if (pick.pair) {
             pairKey = pick.pair.key;
@@ -351,7 +361,8 @@ const createEquipment = () => {
             }
             equipmentValue += statValue * (_vm.crVamp ?? 20.83);
         } else if (statType === "critDmg") {
-            statValue = randomizeDecimal(cdAtkSpdScaling * 0.5, cdAtkSpdScaling);
+            const _cdr = critDmgRollRange();
+            statValue = randomizeDecimal(_cdr.min, _cdr.max);
             equipmentValue += statValue * (_vm.atkSpd ?? 8.33);
         }
 
@@ -376,6 +387,10 @@ const createEquipment = () => {
             for (let j = 0; j < equipment.stats.length; j++) {
                 if (Object.keys(equipment.stats[j])[0] == statType) {
                     equipment.stats[j][statType] += statValue;
+                    if (statType === "critDmg") {
+                        const _cdr = critDmgRollRange();
+                        equipment.stats[j][statType] = Math.min(_cdr.max, Math.max(_cdr.min, equipment.stats[j][statType]));
+                    }
                     break;
                 }
             }
@@ -861,9 +876,9 @@ const showEquipment = () => {
     }
 }
 
-// Equipment level-up (crystals): each purchase raises the item's own Lv. by 1
-// and its stats are recalculated with the same level-scaling formula used at
-// generation: value ∝ (1 + (enemyScaling-1) * lvl).
+// Equipment level-up (crystals): each purchase raises the item's own Lv. by a
+// percentage of its current level, and its stats are recalculated with the same
+// level-scaling formula used at generation: value ∝ (1 + (enemyScaling-1) * lvl).
 // Bonus levels = how far item.lvl sits above its original level (lvBase).
 // Legacy interim saves used upgLvl/rank counters instead.
 const itemLvBonus = (item) => item.lvBase != null ? item.lvl - item.lvBase : (item.upgLvl ?? item.rank ?? 0);
@@ -878,6 +893,14 @@ const rescaleItemStats = (item, oldLvl) => {
     const baseCount = item.stats.length - affixCount;
     for (let i = 0; i < baseCount; i++) {
         for (const k in item.stats[i]) {
+            // C.DMG is level-independent by design (fixed roll band), so
+            // enhancement only re-clamps it into the band instead of scaling.
+            if (k === "critDmg") {
+                const _cdr = critDmgRollRange();
+                const cv = Number(item.stats[i][k]);
+                item.stats[i][k] = Number.isFinite(cv) ? Math.min(_cdr.max, Math.max(_cdr.min, cv)) : _cdr.min;
+                continue;
+            }
             const v = item.stats[i][k] * ratio;
             item.stats[i][k] = PCT_STATS.has(k) ? Number(v.toFixed(2)) : Math.round(v);
         }
@@ -1363,7 +1386,10 @@ const applyEquipPreset = (uids) => {
 // ========== Blacksmith (per-item gold enhance / crystal rank / item ward) ==========
 const ITEM_WARD_COST = smithCfg().wardCost ?? 50; // per-item ward price at the blacksmith
 const RANK_UP_COST = smithCfg().rankUpCost ?? 10;
-const LEVEL_UP_MAX = smithCfg().levelUpMax ?? 10; // crystal level-ups per item, permanent across the save
+const LEVEL_UP_MAX = smithCfg().levelUpMax ?? 5; // crystal level-ups per item, permanent across the save
+const itemLvUpCount = (item) => Math.max(0, Math.floor(Number(item && item.lvUps) || 0));
+// Crystal cost escalates per enhancement already on the item (balance.js: smith.rankUpCostStep)
+const lvUpCost = (item) => Math.max(0, RANK_UP_COST + (smithCfg().rankUpCostStep ?? 5) * itemLvUpCount(item));
 
 // Inventory entries are JSON strings; a corrupt/imported entry must not crash callers
 const parseItemSafe = (s) => {
@@ -1376,7 +1402,10 @@ const itemGold = (item) => {
     const v = Number(item && item.value);
     return Number.isFinite(v) && v > 0 ? v : 0;
 };
-const itemAt = (src, idx) => src === "eq" ? player.equipped[idx] : parseItemSafe(player.inventory.equipment[idx]);
+const itemAt = (src, idx) => {
+    const v = src === "eq" ? player.equipped[idx] : parseItemSafe(player.inventory.equipment[idx]);
+    return (v && typeof v === "object" && !Array.isArray(v)) ? v : null;
+};
 const writeItemAt = (src, idx, item) => { if (src === "inv") player.inventory.equipment[idx] = JSON.stringify(item); };
 
 // Choose which of the item's own stats gold enhancement applies to (max 2)
@@ -1407,16 +1436,23 @@ const goldEnhanceItem = (src, idx) => {
     return true;
 };
 
-// Crystal level-up: raises ONE item's level by +25% of its CURRENT level
-// (Lv100 -> Lv125 -> Lv156 ...). Stats rescale via rescaleItemStats.
+// Crystal level-up: raises ONE item's level by +25% of its CURRENT level,
+// clamped to the min/max gain band (Lv100 -> +25; Lv10 -> +5; Lv300 -> +50).
+// Stats rescale via rescaleItemStats. Cost escalates per enhancement.
 const levelUpItem = (src, idx) => {
     const item = itemAt(src, idx);
-    if (!item || (player.crystals || 0) < RANK_UP_COST || (item.lvUps || 0) >= LEVEL_UP_MAX) { sfxDeny.play(); return false; }
-    player.crystals -= RANK_UP_COST;
-    const oldLvl = item.lvl || 1;
-    if (item.lvBase == null) item.lvBase = item.lvl - itemLvBonus(item);
-    item.lvUps = (item.lvUps || 0) + 1;
-    item.lvl = oldLvl + Math.max(1, Math.round(oldLvl * (smithCfg().levelUpPct ?? 0.25)));
+    const cost = lvUpCost(item);
+    if (!item || (player.crystals || 0) < cost || itemLvUpCount(item) >= LEVEL_UP_MAX) { sfxDeny.play(); return false; }
+    player.crystals -= cost;
+    const oldLvl = Math.max(1, Math.floor(Number(item.lvl) || 1));
+    if (item.lvBase == null) item.lvBase = oldLvl - itemLvBonus(item);
+    item.lvBase = Math.max(1, Math.floor(Number(item.lvBase) || 1));
+    item.lvUps = itemLvUpCount(item) + 1;
+    const _sc = smithCfg();
+    const gain = Math.round(oldLvl * (_sc.levelUpPct ?? 0.25));
+    const minGain = Math.max(1, Number(_sc.levelUpMinGain) || 5);
+    const maxGain = Math.max(minGain, Number(_sc.levelUpMaxGain) || 50);
+    item.lvl = oldLvl + Math.min(maxGain, Math.max(minGain, gain));
     rescaleItemStats(item, oldLvl);
     delete item.upgLvl;
     delete item.rank;
@@ -1442,15 +1478,14 @@ const buyItemWard = (src, idx) => {
 const showBlacksmithModal = (onDone) => {
     defaultModalElement.style.display = "flex";
     const pctLabel = (p) => Math.round(p * 1000) / 10;
-    // One crystal level-up per blacksmith visit (per-item cap is LEVEL_UP_MAX)
-    let lvUsed = false;
 
     const rankableItems = () => {
         const list = [];
-        (player.equipped || []).forEach((item, idx) => list.push({ src: "eq", idx, item }));
-        (player.inventory.equipment || []).forEach((s, idx) => {
-            try { list.push({ src: "inv", idx, item: JSON.parse(s) }); } catch (e) {}
-        });
+        // Same shape guard as itemAt: corrupt entries are denied everywhere, so
+        // skip them here too instead of rendering a junk row.
+        const push = (src, idx, item) => { if (item && typeof item === "object" && !Array.isArray(item)) list.push({ src, idx, item }); };
+        (player.equipped || []).forEach((item, idx) => push("eq", idx, item));
+        (player.inventory.equipment || []).forEach((s, idx) => push("inv", idx, parseItemSafe(s)));
         return list;
     };
 
@@ -1472,8 +1507,9 @@ const showBlacksmithModal = (onDone) => {
                 ${items.length ? items.map(c => {
                     const icon = itemIcon(c.item);
                     const lvUp = itemLvBonus(c.item);
-                    const lvUps = c.item.lvUps || 0;
+                    const lvUps = itemLvUpCount(c.item);
                     const lvMaxed = lvUps >= LEVEL_UP_MAX;
+                    const lvCost = lvUpCost(c.item);
                     const warded = !!c.item.warded;
                     const gTier = c.item.goldTier || 0;
                     const gMaxed = gTier >= GOLD_ENHANCE_MAX;
@@ -1494,9 +1530,9 @@ const showBlacksmithModal = (onDone) => {
                                 title="${t("smith.enhanceTitle")}">
                                 ${gMaxed ? t("smith.enhMax") : `+${pctLabel(nextG.pct)}% · ${nFormatter(nextG.cost)}G`}
                             </button>
-                            <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < RANK_UP_COST || lvMaxed || lvUsed ? "disabled" : ""}
-                                title="${tParams("smith.rankUp", { n: RANK_UP_COST, pct: Math.round((smithCfg().levelUpPct ?? 0.25) * 100), max: LEVEL_UP_MAX })}">
-                                ${lvMaxed ? "MAX" : `Lv↑ ${RANK_UP_COST}◆ · ${lvUps}/${LEVEL_UP_MAX}`}
+                            <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < lvCost || lvMaxed ? "disabled" : ""}
+                                title="${tParams("smith.rankUp", { n: lvCost, pct: Math.round((smithCfg().levelUpPct ?? 0.25) * 100), lo: (smithCfg().levelUpMinGain ?? 5), hi: (smithCfg().levelUpMaxGain ?? 50), step: (smithCfg().rankUpCostStep ?? 5), max: LEVEL_UP_MAX })}">
+                                ${lvMaxed ? "MAX" : `Lv↑ ${lvCost}◆ · ${lvUps}/${LEVEL_UP_MAX}`}
                             </button>
                             <button class="smith-buy smith-item-ward" data-ward="${c.src}:${c.idx}" ${warded || (player.crystals || 0) < ITEM_WARD_COST ? "disabled" : ""}
                                 title="${tParams("smith.wardItem", { n: ITEM_WARD_COST })}">
@@ -1521,8 +1557,7 @@ const showBlacksmithModal = (onDone) => {
         defaultModalElement.querySelectorAll("[data-lvup]").forEach(btn => {
             btn.onclick = () => {
                 const [src, idx] = btn.dataset.lvup.split(":");
-                if (levelUpItem(src, Number(idx))) lvUsed = true;
-                render();
+                if (levelUpItem(src, Number(idx))) render();
             };
         });
         defaultModalElement.querySelectorAll("[data-ward]").forEach(btn => {

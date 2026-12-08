@@ -25,3 +25,9 @@
 - 2026-12-07 [運用] deep-dungeon-clawler が本流リポジトリ。旧 dungeon-crawler-rpg-od は過去のもの(譲渡実装を誤って旧へpushした経緯あり→cherry-pickでdeepに移植済)。今後の作業・pushはすべて deep 基準
 - 2026-12-08 [security] 転送アイテムにサーバー側形状+値域検証(send_item/item_shape_ok)。Pagesはdist難読化buildをActions配信に切替(renameGlobals=true、inline onclick撤去済)。コンソール改ざんは原理的に残るため、守備対象は『他者への影響』に限定
 - 2026-12-08 [バランス] ユーザー指示でapplyDynamicCountersのDEF解決・HP縮退・ATK解決を全撤廃(現capEnemyBurst=敵crit/regenクランプのみ残存)。生ステータス勝負に転換—ワンパン可・HP装備有効。帯設計(decisions 12-04)はこの判断で上書き
+- 2026-12-08 [設計] ログインボーナスは毎日50クリスタル、7連続ちょうど到達時のみ+100(7日目計150)。継続14日目では追加なし、欠かすとstreak=1。装備C.DMGは基礎/affixとも1行5-25%に固定
+- 2026-12-08 [設計] playerData不在(破損ドロップ等)の時はdungeonDataをhydrateしない: 新キャラは孤児ダンジョン進行を継がず完全新規開始。旧来のshell上書きによる偶然のリセット挙動を意図的仕様として維持したもの
+- 2026-12-08 [資産] dungeon-clawler-swe（旧swe-enhance）がこのリポジトリに移設された。skills配備は `node dungeon-clawler-swe/toggle.js install`。dcrpgスキル（レシピ7本+ライブラリ）とfxdrawが利用可能
+- 2026-12-08 [設計] 鍛冶屋強化(クリスタルLv↑)でC.DMGは伸ばさない: rescaleItemStatsはcritDmgをratio乗算せず帯内クランプのみ(5-25固定の生成仕様に整合)。帯域外レガシー値・非数値は初回強化で正規化。破損セーブの非オブジェクト装備はitemAt/rankableItems両方で拒否
+- 2026-12-08 [設計] ルーム進行はキルノルマ制: 部屋毎に3〜5体(30/50/20%、BAL.dungeonEvents.killReq)撃破で扉が出る。ボス部屋(roomLimit)はノルマ免除(ユーザー判断)、未達中も他イベントは発生。ガーディアン(フロア境界ボス、bossKind==="guardian")撃破は次フロアroom1にカウントしない(ユーザー判断)。weights全0設定時は自動開放でソフトロック回避
+- 2026-12-08 [設計] セーブ完全クラウド化: localStorageは資格情報(_kc1=cloudSaveId/_kc2=transfer secret、難読化)+設定類のみ、ゲーム状態は__gameSnapshotメモリ内+クラウドpush(8sデバウンス/60s間隔/pagehide)。オフライン=起動リトライ画面(ユーザー判断)。チート対策はサーバー側検証(validate_game_save+差分cap)+secret分離+devtoolsトラップ+BAL凍結。完全防止は不可能とユーザーに明示済み。装備受信は起動モーダル+バッジ+ログ(inbox_count RPC・3分ポーリング)

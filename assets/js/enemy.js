@@ -40,12 +40,16 @@ const diffKeyToTier = (key) => {
 const maxDiffTier = () => {
     // Max of all unlock signals so older saves never lose progress:
     // explicit maxDiffTier, legacy difficulty keys, and clearedTiers bosses
-    let m = typeof player.maxDiffTier === "number" ? player.maxDiffTier : 0;
+    let m = Number.isFinite(player.maxDiffTier) ? Math.max(0, Math.min(DIFFICULTY_TIERS.length - 1, Math.floor(player.maxDiffTier))) : 0;
     const legacy = { normal: 0, hard: 1, inferno: 4 };
     m = Math.max(m, legacy[player.difficulty] ?? 0);
-    let cleared = (dungeon && dungeon.clearedTiers) || {};
+    let cleared = (dungeon && dungeon.clearedTiers && typeof dungeon.clearedTiers === "object" && !Array.isArray(dungeon.clearedTiers)) ? dungeon.clearedTiers : {};
     if (!Object.keys(cleared).length) {
-        try { cleared = (JSON.parse(localStorage.getItem("dungeonData") || "null") || {}).clearedTiers || {}; } catch (e) {}
+        try {
+            const _snap = (typeof __gameSnapshot !== "undefined" && __gameSnapshot) || {};
+            const savedCleared = (JSON.parse(_snap.dungeonData || "null") || {}).clearedTiers;
+            if (savedCleared && typeof savedCleared === "object" && !Array.isArray(savedCleared)) cleared = savedCleared;
+        } catch (e) {}
     }
     for (let i = DIFFICULTY_TIERS.length - 2; i >= 0; i--) {
         if (cleared[i]) { m = Math.max(m, Math.min(i + 1, DIFFICULTY_TIERS.length - 1)); break; }

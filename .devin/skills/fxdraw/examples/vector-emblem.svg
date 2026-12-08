@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<defs>
+<linearGradient id="g_gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="0.5" stop-color="#d2a94b"/><stop offset="1" stop-color="#8a6a2a"/></linearGradient>
+<linearGradient id="g_steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8ecf4"/><stop offset="0.5" stop-color="#9aa2b0"/><stop offset="1" stop-color="#565c68"/></linearGradient>
+<linearGradient id="g_shield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a0c"/><stop offset="0.4" stop-color="#241910"/><stop offset="1" stop-color="#120e18"/></linearGradient>
+<radialGradient id="g_gem" cx="0.35" cy="0.3" r="0.9"><stop offset="0" stop-color="#ff8a9e"/><stop offset="0.4" stop-color="#c22844"/><stop offset="1" stop-color="#6e1020"/></radialGradient>
+<filter id="f_glow_1" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feFlood flood-color="#ffd23e" flood-opacity="0.7" result="c"/><feComposite in="c" in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="f_rough_2" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="3" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs>
+
+<path fill="url(#g_shield)" stroke="url(#g_gold)" stroke-width="5" d="M120 28 C76 28 58 44 58 76 C58 130 80 168 120 196 C160 168 182 130 182 76 C182 44 164 28 120 28 Z"></path>
+<path fill="none" stroke="#d2a94b" stroke-width="1.2" opacity="0.55" d="M120 28 C76 28 58 44 58 76 C58 130 80 168 120 196 C160 168 182 130 182 76 C182 44 164 28 120 28 Z" transform="translate(12 20) scale(0.9)"></path>
+<ellipse fill="#ffffff" opacity="0.07" cx="120" cy="58" rx="40" ry="14"></ellipse>
+<g><polygon fill="url(#g_steel)" points="120,52 127,60 124,150 120,158 116,150 113,60"></polygon>
+<line stroke="#565c68" stroke-width="1.4" opacity="0.8" x1="120" y1="62" x2="120" y2="148"></line>
+<rect fill="url(#g_gold)" x="102" y="148" width="36" height="7" rx="3"></rect>
+<rect fill="#5d3b20" x="116.5" y="155" width="7" height="22" rx="2"></rect>
+<circle fill="url(#g_gold)" cx="120" cy="181" r="5.5"></circle></g>
+<path fill="#8a6a2a" opacity="0.9" d="M4.26 0 C4.2 2.03 3.92 4.25 3.21 5.77 C2.5 7.3 1.24 8.84 0 9.14 C-1.24 9.45 -3.37 9.12 -4.22 7.6 C-5.08 6.08 -5.19 2.43 -5.13 0 C-5.07 -2.43 -4.72 -5.82 -3.87 -6.96 C-3.01 -8.09 -1.24 -6.9 0 -6.81 C1.24 -6.72 2.86 -7.57 3.57 -6.43 C4.28 -5.29 4.32 -2.03 4.26 0 Z" transform="translate(68 150) rotate(-30) scale(1)"></path>
+<path fill="#d2a94b" opacity="0.9" d="M6.13 0 C5.97 2.25 4.31 4.26 3.28 5.91 C2.26 7.56 1.14 9.81 0 9.89 C-1.14 9.97 -2.51 8.03 -3.54 6.38 C-4.57 4.73 -6.24 2.04 -6.19 0 C-6.14 -2.04 -4.28 -4.59 -3.24 -5.84 C-2.21 -7.09 -1.25 -7.18 0 -7.48 C1.25 -7.78 3.21 -8.86 4.23 -7.61 C5.25 -6.37 6.28 -2.25 6.13 0 Z" transform="translate(63.41 130.5) rotate(-37.5) scale(0.94)"></path>
+<path fill="#8a6a2a" opacity="0.9" d="M4.86 0 C4.72 2.37 4.34 4.65 3.54 6.36 C2.73 8.08 1.27 10.1 0 10.28 C-1.27 10.45 -3.28 9.1 -4.11 7.39 C-4.93 5.68 -5.05 2.29 -4.95 0 C-4.86 -2.29 -4.37 -4.64 -3.54 -6.37 C-2.72 -8.11 -1.31 -10.16 0 -10.4 C1.31 -10.65 3.54 -9.56 4.35 -7.83 C5.16 -6.09 4.99 -2.37 4.86 0 Z" transform="translate(59.51 111) rotate(-45) scale(0.88)"></path>
+<path fill="#d2a94b" opacity="0.9" d="M3.85 0 C3.96 2.41 4.99 6.11 4.35 7.82 C3.71 9.54 1.26 10.61 0 10.26 C-1.26 9.91 -2.44 7.44 -3.18 5.73 C-3.92 4.02 -4.53 1.75 -4.44 0 C-4.35 -1.75 -3.4 -3.44 -2.66 -4.78 C-1.92 -6.12 -1.06 -7.73 0 -8.04 C1.06 -8.35 3.04 -7.96 3.68 -6.62 C4.32 -5.28 3.74 -2.41 3.85 0 Z" transform="translate(56.91 91.5) rotate(-52.5) scale(0.81)"></path>
+<path fill="#8a6a2a" opacity="0.9" d="M4.86 0 C4.75 1.81 3.5 3.1 2.69 4.84 C1.88 6.58 1 10.26 0 10.44 C-1 10.62 -2.6 7.67 -3.3 5.93 C-3.99 4.19 -4.2 1.9 -4.16 0 C-4.12 -1.9 -3.74 -4.03 -3.05 -5.49 C-2.36 -6.94 -1.07 -8.63 0 -8.72 C1.07 -8.81 2.53 -7.47 3.34 -6.02 C4.15 -4.57 4.97 -1.81 4.86 0 Z" transform="translate(56 72) rotate(-60) scale(0.75)"></path>
+<path fill="#8a6a2a" opacity="0.9" d="M5.47 0 C5.39 2.3 4.52 4.81 3.61 6.5 C2.7 8.2 1.33 9.92 0 10.15 C-1.33 10.39 -3.39 9.6 -4.4 7.91 C-5.41 6.22 -6.14 2.49 -6.06 0 C-5.98 -2.49 -4.92 -5.39 -3.9 -7.03 C-2.89 -8.67 -1.33 -9.79 0 -9.84 C1.33 -9.89 3.16 -8.96 4.07 -7.33 C4.98 -5.69 5.55 -2.3 5.47 0 Z" transform="translate(172 150) rotate(30) scale(1)"></path>
+<path fill="#d2a94b" opacity="0.9" d="M6.08 0 C6.29 2.08 5.11 5.79 4.09 7.37 C3.08 8.95 1.17 9.82 0 9.47 C-1.17 9.12 -2.16 6.84 -2.92 5.26 C-3.68 3.68 -4.46 1.94 -4.56 0 C-4.66 -1.94 -4.3 -4.84 -3.54 -6.37 C-2.78 -7.91 -1.06 -9.41 0 -9.2 C1.06 -8.99 1.83 -6.64 2.84 -5.11 C3.85 -3.58 5.87 -2.08 6.08 0 Z" transform="translate(176.59 130.5) rotate(37.5) scale(0.94)"></path>
+<path fill="#8a6a2a" opacity="0.9" d="M6.14 0 C6.22 2.38 5.23 6.19 4.2 7.56 C3.18 8.94 1.36 8.33 0 8.25 C-1.36 8.17 -2.92 8.46 -3.94 7.09 C-4.96 5.71 -6.33 1.99 -6.12 0 C-5.91 -1.99 -3.71 -3.19 -2.69 -4.85 C-1.67 -6.5 -1.07 -9.6 0 -9.92 C1.07 -10.23 2.72 -8.39 3.74 -6.74 C4.77 -5.08 6.07 -2.38 6.14 0 Z" transform="translate(180.49 111) rotate(45) scale(0.88)"></path>
+<path fill="#d2a94b" opacity="0.9" d="M5.72 0 C5.5 2.18 3.92 3.84 2.97 5.34 C2.01 6.84 1 8.95 0 8.98 C-1 9.01 -2.28 7.01 -3.06 5.51 C-3.84 4.01 -4.51 2.16 -4.69 0 C-4.87 -2.16 -4.91 -5.65 -4.12 -7.42 C-3.34 -9.2 -1.4 -10.59 0 -10.64 C1.4 -10.69 3.34 -9.5 4.29 -7.73 C5.25 -5.96 5.94 -2.18 5.72 0 Z" transform="translate(183.09 91.5) rotate(52.5) scale(0.81)"></path>
+<path fill="#8a6a2a" opacity="0.9" d="M4.25 0 C4.43 2.31 5.11 6.29 4.4 7.92 C3.69 9.56 1.2 10.29 0 9.81 C-1.2 9.32 -1.99 6.65 -2.79 5.02 C-3.58 3.38 -4.71 1.76 -4.76 0 C-4.81 -1.76 -3.88 -3.86 -3.09 -5.56 C-2.29 -7.25 -1.06 -10.09 0 -10.15 C1.06 -10.22 2.6 -7.64 3.3 -5.95 C4.01 -4.25 4.06 -2.31 4.25 0 Z" transform="translate(184 72) rotate(60) scale(0.75)"></path>
+<circle fill="url(#g_gem)" stroke="url(#g_gold)" stroke-width="2.5" filter="url(#f_glow_1)" cx="120" cy="96" r="13"></circle>
+<circle fill="#ffffff" opacity="0.75" cx="116" cy="91" r="4"></circle>
+<path fill="none" stroke="#000" stroke-width="0.8" opacity="0.2" filter="url(#f_rough_2)" d="M120 28 C76 28 58 44 58 76 C58 130 80 168 120 196 C160 168 182 130 182 76 C182 44 164 28 120 28 Z"></path>
+</svg>

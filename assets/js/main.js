@@ -7,7 +7,90 @@ const applyBrightness = () => {
 const saveSettings = () => localStorage.setItem("settingsData", JSON.stringify(settings));
 applyBrightness();
 
+// ===== Daily login bonus =====
+// Local-device date based: one claim per calendar day. Missing a day resets
+// the streak to 1; the streak bonus fires only when the streak exactly reaches
+// the configured milestone (continuing to day 14 does not re-trigger it).
+const loginBonusCfg = () => ((typeof BAL !== "undefined" && BAL.loginBonus) || {});
+const localDateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const cfgNum = (v, dflt) => Number.isFinite(Number(v)) ? Number(v) : dflt;
+const normalizeLoginBonus = () => {
+    if (!player || typeof player !== "object") return { lastClaim: null, streak: 0 };
+    if (!player.loginBonus || typeof player.loginBonus !== "object" || Array.isArray(player.loginBonus)) {
+        player.loginBonus = { lastClaim: null, streak: 0 };
+    }
+    if (typeof player.loginBonus.lastClaim !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(player.loginBonus.lastClaim)) {
+        player.loginBonus.lastClaim = null;
+    }
+    player.loginBonus.streak = Math.max(0, Math.floor(Number(player.loginBonus.streak) || 0));
+    return player.loginBonus;
+};
+const claimDailyLoginBonus = (now = new Date()) => {
+    if (!player || typeof player !== "object") return null;
+    const cfg = loginBonusCfg();
+    const state = normalizeLoginBonus();
+    const today = localDateKey(now);
+    if (state.lastClaim === today) {
+        return { claimed: false, alreadyClaimed: true, streak: state.streak, amount: 0, daily: 0, bonus: 0 };
+    }
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const nextStreak = state.lastClaim === localDateKey(yesterday) ? state.streak + 1 : 1;
+    const daily = Math.max(0, Math.floor(cfgNum(cfg.dailyCrystals, 50)));
+    const streakDays = Math.max(1, Math.floor(cfgNum(cfg.streakDays, 7)));
+    const streakBonus = Math.max(0, Math.floor(cfgNum(cfg.streakBonusCrystals, 100)));
+    const hitMilestone = nextStreak === streakDays;
+    const bonus = hitMilestone ? streakBonus : 0;
+    const amount = daily + bonus;
+    player.crystals = Math.max(0, Number(player.crystals) || 0) + amount;
+    player.loginBonus.lastClaim = today;
+    player.loginBonus.streak = nextStreak;
+    saveData();
+    return { claimed: true, alreadyClaimed: false, streak: nextStreak, amount, daily, bonus, streakDays, milestoneBonus: streakBonus, hitMilestone };
+};
+const showLoginBonusModal = (reward) => {
+    if (!reward || !reward.claimed || !defaultModalElement) return;
+    sfxItem.play();
+    const dimTarget = document.querySelector("#title-screen");
+    if (dimTarget) dimTarget.style.filter = "brightness(50%)";
+    defaultModalElement.style.display = "flex";
+    defaultModalElement.innerHTML = `
+    <div class="content" id="login-bonus-tab">
+        <div class="content-head">
+            <h3><i class="fas fa-gem" style="color:#7ec8e3"></i> ${t("login.title")}</h3>
+        </div>
+        <p>${tParams("login.daily", { n: reward.daily })}</p>
+        ${reward.bonus > 0 ? `<p>${tParams("login.streakBonus", { days: reward.streakDays, n: reward.bonus })}</p>` : ""}
+        <p><b>${tParams("login.total", { n: reward.amount })}</b></p>
+        <p class="legacy-hint">${tParams("login.streak", { n: reward.streak, s: reward.streak === 1 ? "" : "s" })}</p>
+        ${reward.streak < reward.streakDays ? `<p class="legacy-hint">${tParams("login.next", { days: reward.streakDays, n: reward.milestoneBonus })}</p>` : ""}
+        <div class="button-container">
+            <button id="login-bonus-close">${t("common.close")}</button>
+        </div>
+    </div>`;
+    const tab = document.querySelector("#login-bonus-tab");
+    if (tab) tab.style.width = "15rem";
+    document.querySelector("#login-bonus-close").onclick = () => {
+        sfxConfirm.play();
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        if (dimTarget) dimTarget.style.filter = "brightness(100%)";
+    };
+};
+const checkDailyLoginBonus = () => {
+    const reward = claimDailyLoginBonus();
+    if (reward && reward.claimed) showLoginBonusModal(reward);
+    return reward;
+};
+
 window.addEventListener("load", function () {
+    // ----- Boot sequence -----
+    // Game state lives only in the cloud: the page cannot start until the
+    // save (or its confirmed absence) has been fetched and hydrated. A
+    // network failure gets a retry screen — there is no offline fallback,
+    // since a local copy would just re-open the tamper path we removed.
+    const proceed = () => {
+    const bootEl = document.querySelector("#boot-screen");
+    if (bootEl) bootEl.style.display = "none";
     if (player && typeof enforceEquipRules === "function") enforceEquipRules();
     if (player === null) {
         runLoad("character-creation", "flex");
@@ -16,11 +99,18 @@ window.addEventListener("load", function () {
         target.style.display = "flex";
     }
     applyStaticI18n();
+    if (player) {
+        objectValidation();
+        checkDailyLoginBonus();
+        // Retry a pending transfer-ID registration now that the cloud save
+        // has been hydrated — the transfer.js load listener ran too early
+        // (player is still null when window.load fires).
+        if (typeof transferBootRetry === "function") transferBootRetry();
+        if (typeof bootInboxNotice === "function") bootInboxNotice();
+    }
 
     // Title Screen Validation
     document.querySelector("#title-screen").addEventListener("click", function () {
-        let player = null;
-        try { player = JSON.parse(localStorage.getItem("playerData")); } catch (e) {}
         if (player && player.allocated) {
             enterDungeon();
         } else if (player) {
@@ -128,6 +218,7 @@ window.addEventListener("load", function () {
                     equipped: [],
                     gold: 0,
                     crystals: 0,
+                    loginBonus: { lastClaim: null, streak: 0 },
                     playtime: 0,
                     kills: 0,
                     deaths: 0,
@@ -149,7 +240,10 @@ window.addEventListener("load", function () {
                         // Roll the half-created character back completely, or
                         // the next reload would resume it without an ID
                         player = null;
-                        try { localStorage.removeItem("playerData"); } catch (e) {}
+                        try {
+                            const _snap = (typeof __gameSnapshot !== "undefined" && __gameSnapshot) || {};
+                            _snap.playerData = null;
+                        } catch (e) {}
                         document.querySelector("#alert").innerHTML = t("tr.errTaken");
                         nameSubmitting = false;
                         return;
@@ -159,6 +253,7 @@ window.addEventListener("load", function () {
                 saveData();
                 document.querySelector("#character-creation").style.display = "none";
                 runLoad("title-screen", "flex");
+                checkDailyLoginBonus();
             }
         }
         nameSubmitting = false;
@@ -218,7 +313,7 @@ window.addEventListener("load", function () {
             <button id="player-menu"><i class="fas fa-user"></i>${player.name}</button>
             <button id="stats">${t("menu.run")}</button>
             <button id="volume-btn">${t("menu.settings")}</button>
-            <button id="transfer-btn">${t("menu.transfer")}</button>
+            <button id="transfer-btn">${t("menu.transfer")}<span id="tr-badge" class="tr-badge" style="visibility:hidden"></span></button>
             <button id="cloud-btn">${t("menu.cloud")}</button>
             <button id="lang-btn">${t("menu.lang")}: ${LANG === "ja" ? "日本語" : "English"}</button>
             <button id="quit-run">${t("menu.quit")}</button>
@@ -490,22 +585,30 @@ window.addEventListener("load", function () {
         transferBtn.onclick = function () {
             showTransferModal();
         };
+        if (typeof updateTransferBadge === "function") updateTransferBadge();
 
+        // Cloud panel: the cloud is the only save store — everything syncs
+        // automatically, so this is a status view with a manual push button.
         cloudBtn.onclick = function () {
             sfxOpen.play();
             menuModalElement.style.display = "none";
             defaultModalElement.style.display = "flex";
             const showCloudPanel = (msg) => {
+                const lastSync = (typeof __lastCloudSync !== "undefined" && __lastCloudSync)
+                    ? new Date(__lastCloudSync).toLocaleTimeString()
+                    : t("cloud.never");
+                const dirty = (typeof __saveDirty !== "undefined" && __saveDirty);
                 defaultModalElement.innerHTML = `
                 <div class="content" id="cloud-tab">
                     <div class="content-head">
                         <h3>${t("cloud.title")}</h3>
                         <p id="cloud-close"><i class="fa fa-xmark"></i></p>
                     </div>
+                    <p class="legacy-hint">${t("cloud.auto")}</p>
+                    <p class="legacy-hint">${tParams("cloud.lastSync", { t: lastSync })}${dirty ? ` · ${t("cloud.dirty")}` : ""}</p>
                     <p id="cloud-status" class="legacy-hint">${msg || ""}</p>
                     <div class="button-container">
-                        <button id="cloud-save">${t("cloud.save")}</button>
-                        <button id="cloud-load">${t("cloud.load")}</button>
+                        <button id="cloud-save">${t("cloud.saveNow")}</button>
                     </div>
                 </div>`;
                 document.querySelector('#cloud-close').onclick = function () {
@@ -516,32 +619,13 @@ window.addEventListener("load", function () {
                 };
                 document.querySelector('#cloud-save').onclick = async function () {
                     sfxConfirm.play();
+                    saveData();
                     try {
                         await cloudSave();
                         showCloudPanel(t("cloud.saved"));
                     } catch (e) {
                         showCloudPanel(t("cloud.fail"));
                     }
-                };
-                document.querySelector('#cloud-load').onclick = async function () {
-                    const status = document.querySelector('#cloud-status');
-                    status.textContent = t("cloud.confirm");
-                    const btns = document.querySelector('#cloud-tab .button-container');
-                    btns.innerHTML = `
-                        <button id="cloud-yes">${t("common.confirm")}</button>
-                        <button id="cloud-no">${t("common.cancel")}</button>`;
-                    document.querySelector('#cloud-no').onclick = () => showCloudPanel("");
-                    document.querySelector('#cloud-yes').onclick = async () => {
-                        try {
-                            status.textContent = t("cloud.loading");
-                            const found = await cloudLoad();
-                            if (!found) { showCloudPanel(t("cloud.none")); return; }
-                            status.textContent = t("cloud.loaded");
-                            setTimeout(() => location.reload(), 800);
-                        } catch (e) {
-                            showCloudPanel(t("cloud.fail"));
-                        }
-                    };
                 };
             };
             showCloudPanel("");
@@ -556,6 +640,26 @@ window.addEventListener("load", function () {
             dimDungeon.style.filter = "brightness(100%)";
         };
     });
+    }; // end proceed()
+
+    const bootEl = document.querySelector("#boot-screen");
+    const bootMsg = document.querySelector("#boot-msg");
+    const bootBtn = document.querySelector("#boot-retry");
+    const boot = async () => {
+        if (bootEl) bootEl.style.display = "flex";
+        if (bootBtn) { bootBtn.style.display = "none"; bootBtn.textContent = t("boot.retry"); }
+        if (bootMsg) bootMsg.textContent = t("boot.checking");
+        try {
+            const found = await cloudLoad();
+            if (found) hydrateGameState();
+            proceed();
+        } catch (e) {
+            if (bootMsg) bootMsg.textContent = t("boot.fail");
+            if (bootBtn) { bootBtn.style.display = ""; bootBtn.onclick = () => { sfxConfirm.play(); boot(); }; }
+        }
+    };
+    if (window.__cloudDisabled) { proceed(); return; }
+    boot();
 });
 
 // Loading Screen
@@ -598,6 +702,7 @@ const enterDungeon = () => {
             dungeon.replayFloor = Math.min(Math.max(rf, 0), dungeon.progress.floorLimit);
             dungeon.progress.floor = Math.min(Math.max(sf, 1), dungeon.progress.floorLimit);
             dungeon.progress.room = 1;
+            resetRoomKillQuota();
             // Cap derives from position (next bossEvery boundary, min 100) —
             // starting above the NG+ threshold must not stall the floor
             const _lim = ((typeof BAL !== "undefined" && BAL.limits) || {});
@@ -617,13 +722,14 @@ const enterDungeon = () => {
         // otherwise null out `enemy` and crash every combat code path.
         let restored = false;
         try {
-            const savedEnemy = JSON.parse(localStorage.getItem("enemyData"));
+            const _snap = (typeof __gameSnapshot !== "undefined" && __gameSnapshot) || {};
+            const savedEnemy = JSON.parse(_snap.enemyData);
             const es = savedEnemy && savedEnemy.stats;
             const rw = savedEnemy && savedEnemy.rewards;
             if (es && typeof es === "object" && savedEnemy.image && typeof savedEnemy.image === "object"
                 && typeof savedEnemy.image.name === "string" && savedEnemy.image.name.length > 0
                 && rw && typeof rw === "object"
-                && Number.isFinite(es.hp) && Number.isFinite(es.hpMax) && es.hpMax > 0
+                && Number.isFinite(es.hp) && es.hp > 0 && Number.isFinite(es.hpMax) && es.hpMax > 0
                 && es.atkSpd > 0 && es.atk >= 0 && es.def >= 0
                 && Number.isFinite(rw.exp) && Number.isFinite(rw.gold)) {
                 es.hpPercent = Math.round((es.hp / es.hpMax) * 100);
@@ -645,27 +751,33 @@ const enterDungeon = () => {
     playerLoadStats();
 }
 
-// Save all the data into local storage
+// Save all the data into the in-memory snapshot — the cloud (cloudsave.js)
+// is the only persistent home for game state; localStorage keeps settings
+// and credentials only.
 const saveData = () => {
     if (window.__wiping) return;
-    // localStorage throws on quota/private-mode — a failed save must not
-    // break the game loop (combat, events, level-ups all call this).
+    // Serialization can throw on hostile/circular state — a failed save must
+    // not break the game loop (combat, events, level-ups all call this).
     try {
-        const playerData = JSON.stringify(player);
-        const dungeonData = JSON.stringify(dungeon);
-        const enemyData = JSON.stringify(enemy);
-        const volumeData = JSON.stringify(volume);
-        localStorage.setItem("playerData", playerData);
-        localStorage.setItem("dungeonData", dungeonData);
-        localStorage.setItem("enemyData", enemyData);
-        localStorage.setItem("volumeData", volumeData);
+        if (player && typeof __gameSnapshot !== "undefined" && __gameSnapshot) {
+            __gameSnapshot.playerData = JSON.stringify(player);
+            __gameSnapshot.dungeonData = JSON.stringify(dungeon);
+            // Write enemyData only when a real enemy is live — the eval-time
+            // placeholder (name null) would clobber the in-combat enemy that
+            // enterDungeon restores from the cloud-loaded snapshot.
+            if (enemy && enemy.name != null) __gameSnapshot.enemyData = JSON.stringify(enemy);
+            if (typeof markSaveDirty === "function") markSaveDirty();
+        }
+        // Volume is a device preference, not progress — stays local
+        localStorage.setItem("volumeData", JSON.stringify(volume));
     } catch (e) {}
 }
 
 // Persist state when the page is hidden/closed — mobile browsers suspend
 // timers, so the throttled periodic save may not run before unload.
+// cloudsave.js owns the keepalive push (it calls saveData itself); this is
+// just the local flush.
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveData(); });
-window.addEventListener("pagehide", saveData);
 
 // Calculate every player stat
 const calculateStats = () => {
@@ -765,6 +877,7 @@ const progressReset = () => {
     dungeon.progress.floorLimit = Math.max(1, _lim.floorLimit ?? 100, Math.ceil(dungeon.progress.floor / _be) * _be);
     dungeon.progress.room = 1;
     dungeon.replayFloor = 0;
+    resetRoomKillQuota();
     delete dungeon.preReplayFloor;
     dungeon.loopCycle = 0;
     dungeon.statistics.kills = 0;
@@ -965,10 +1078,13 @@ const allocationPopup = () => {
                 <select id="select-replay">
                     <option value="0">${t("run.replayOff")}</option>
                     ${(() => {
-                        // dungeon isn't loaded from the save until enterDungeon —
-                        // read cleared floors straight from localStorage here
+                        // dungeon isn't normalized until enterDungeon — read
+                        // cleared floors straight from the save snapshot here
                         let cleared = {};
-                        try { cleared = (JSON.parse(localStorage.getItem("dungeonData") || "null") || {}).clearedFloors || {}; } catch (e) {}
+                        try {
+                            const _snap = (typeof __gameSnapshot !== "undefined" && __gameSnapshot) || {};
+                            cleared = (JSON.parse(_snap.dungeonData || "null") || {}).clearedFloors || {};
+                        } catch (e) {}
                         return Object.keys(cleared).map(Number).sort((a, b) => a - b)
                             .map(f => `<option value="${f}">${t("dgn.floor")} ${f}</option>`).join("");
                     })()}
@@ -1305,6 +1421,20 @@ const objectValidation = (persist = true) => {
     if (player.difficulty == undefined) {
         player.difficulty = "normal";
     }
+    normalizeLoginBonus();
+    // Persist the derived difficulty unlock onto the player: saves from before
+    // maxDiffTier existed derive it from dungeon.clearedTiers, but the boss
+    // kill only writes it when the derivation doesn't already cover the tier —
+    // keeping the player-side copy current makes the unlock survive even if
+    // the dungeon meta is lost.
+    if (!Number.isFinite(player.maxDiffTier)) player.maxDiffTier = 0;
+    player.maxDiffTier = Math.max(0, Math.min(DIFFICULTY_TIERS.length - 1, Math.floor(player.maxDiffTier)));
+    if (typeof maxDiffTier === "function") {
+        const derivedTier = maxDiffTier();
+        if (derivedTier > player.maxDiffTier) {
+            player.maxDiffTier = derivedTier;
+        }
+    }
     if (player.cls == undefined) {
         player.cls = "warrior";
     }
@@ -1341,6 +1471,6 @@ const objectValidation = (persist = true) => {
     player.crystals = Math.max(0, Number(player.crystals) || 0);
     player.lvl = Math.max(1, Math.floor(Number(player.lvl) || 1));
     // persist=false for per-tick combat callers: they run several times a
-    // second and a full localStorage write each time thrashes mobile main threads.
+    // second and a full snapshot serialize each time thrashes mobile main threads.
     if (persist) saveData();
 }

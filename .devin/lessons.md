@@ -27,3 +27,11 @@
 - 2026-12-07 [grep失敗] : unable to access path: C:\Users\aduka\Downloads\dungeon-clawler\dungeon-crawler-rpg-od-main\tests
 - 2026-12-07 [bug] 「リロール金が高い/装備レベルが仕様と違う」→ balance.jsだけ見て判断不可。balance-override.js(ユーザー生成差分)が rerollBase=1000・loot.lvlPerFloor=4 で黙って上書きしていた。バランス系の調査・計測は必ずoverride込みで行うこと(tools系も読み込みに追加済み)
 - 2026-12-07 [バグ→設計] 譲渡atk+50000装備でfloor6ワンパン不可=バグでなくapplyDynamicCounters(enemy.js)がヒットを敵HP8%帯に収めるMonHun式カウンター設計。装備適用確認済
+- 2026-12-08 [webfetch失敗] : HTTP request failed with status: 404
+- 2026-12-08 [検証失敗] npm test
+- 2026-12-08 [検証失敗] npm test
+- 2026-12-08 [bug] 難易度解放と周回フロア消失: タイトル画面のsaveDataが初期化shellのdungeonでdungeonDataを上書きしていた→script load時hydrate+player.maxDiffTier永続化で再発防止
+- 2026-12-08 [bug] 死亡後も呪いが残る疑い: 旧トーテム由来のenemyScalingを帯基準へ無条件クランプする方式に統一
+- 2026-12-08 [検証失敗] npm test
+- 2026-12-08 [検証失敗] npm test
+- 2026-12-08 [検証失敗] npm test

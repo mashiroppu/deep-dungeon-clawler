@@ -138,6 +138,13 @@ const BALANCE = {
         enemyAtkSpdCap: 2.5, // 敵攻撃速度の上限
     },
 
+    // ===== ログインボーナス =====
+    //   dailyCrystals        : 1日1回の付与量(端末のローカル日付基準)
+    //   streakDays           : 連続ログインボーナスの到達日数
+    //   streakBonusCrystals  : streakDays ちょうどに到達した時だけ daily に追加される量
+    //     連続8日目以降では追加されず、1日欠かしてstreakが1に戻った後の再到達では再度付く
+    loginBonus: { dailyCrystals: 50, streakDays: 7, streakBonusCrystals: 100 },
+
     // ===== 装備affix範囲(全キー列挙) =====
     //   min/max : 値の抽選範囲 / w : 抽選の重み(大きいほど出やすい)
     //   hpRegen : hpTradeDmg(TRIAL)のペアaffix
@@ -148,8 +155,7 @@ const BALANCE = {
         atkSpd:    { min: 3,  max: 8,  w: 2 },
         vamp:      { min: 1,  max: 3,  w: 2 },
         critRate:  { min: 1,  max: 4,  w: 2 },
-        // critDmgは2帯: 通常1-5%、hiChanceの確率で上位帯6-10%(レアロール)
-        critDmg:   { min: 1,  max: 5,  w: 2, hiMin: 6, hiMax: 10, hiChance: 0.15 },
+        critDmg:   { min: 5,  max: 25, w: 2 },
         penPct:    { min: 1,  max: 5,  w: 1 },
         thorns:    { min: 0.1,max: 0.3,w: 1 },
         dodge:     { min: 2,  max: 6,  w: 1 },
@@ -212,6 +218,8 @@ const BALANCE = {
     gearStats: {
         hpBase: 40, atkDefBase: 16, atkSpdBase: 3, crVampBase: 2,
         caps: { atkSpd: 15, vamp: 8, critRate: 10 },
+        // critDmgだけはレベルスケーリングせず、基礎ステータスもaffixも1行5-25%に固定
+        critDmgRoll: { min: 5, max: 25 },
         gearScaleFloor: 1.1, gearScaleCap: 2,
         affixCount: { Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 },
         heirloomAffixMult: 1.5,
@@ -233,10 +241,14 @@ const BALANCE = {
     //   weights : 抽選イベントの重み(enemy=戦闘 nothing=空振り monarch=ボス遭遇等)
     //     ※整数カウントとして扱う(0.5→1, 0.4→0)。表に無いキーは無視
     //   door    : 扉を開けた結果の重み(mimic=敵 chest=宝箱 empty=無事通過)。全0→常にempty
+    //   killReq : ルーム進行に必要な撃破数の抽選重み(キー=体数、値=重み)
+    //     ボス部屋(room==roomLimit)はノルマ免除。weights側の撃破可能イベントが
+    //     全0の場合はソフトロック防止でノルマ自動達成扱い
     dungeonEvents: {
         blacksmithChance: 0.03, challengeChance: 0.01,
         weights: { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1 },
         door: { mimic: 1, chest: 1, empty: 1 },
+        killReq: { 3: 30, 4: 50, 5: 20 },
     },
 
     // ===== ウォーホーン(敵強化⇄報酬) =====
@@ -274,11 +286,14 @@ const BALANCE = {
 
     // ===== 鍛冶屋 =====
     //   goldTiers : ゴールド強化の段階表(cost=価格G pct=強化率)
-    //   wardCost  : ワード付与のクリスタル価格 / rankUpCost : ランクアップ価格
+    //   wardCost  : ワード付与のクリスタル価格
+    //   rankUpCost : クリスタルレベル強化の初回価格 / rankUpCostStep : 1回毎の価格上昇
     //   levelUpMax: 1アイテムのクリスタル強化上限 / levelUpPct : 1回のlv上昇率
+    //   levelUpMinGain/levelUpMaxGain : 1回のlv上昇量の下限/上限
     smith: {
         goldTiers: [ { cost: 10000, pct: 1 / 10 }, { cost: 25000, pct: 1 / 8 }, { cost: 50000, pct: 1 / 6 }, { cost: 100000, pct: 1 / 4 }, { cost: 500000, pct: 1 / 2 } ],
-        wardCost: 50, rankUpCost: 10, levelUpMax: 10, levelUpPct: 0.25,
+        wardCost: 50, rankUpCost: 10, rankUpCostStep: 5,
+        levelUpMax: 5, levelUpPct: 0.25, levelUpMinGain: 5, levelUpMaxGain: 50,
     },
 
     // ===== 敵出現率 =====
@@ -289,7 +304,7 @@ const BALANCE = {
     //   ※floorLimitはNG+サイクル(10階毎)で伸長。旧セーブの初期値200のみロード時に再計算される
     //   floorLimit : NG+開始フロア(100=OMEGA到達点。以降10階毎にNG+1) / roomLimit : 1Fの部屋数
     //   bossEvery  : N階毎のステージボス(10の倍数のみ) / levelCap : プレイヤーlv上限
-    limits: { floorLimit: 100, roomLimit: 20, bossEvery: 10, levelCap: 150 },
+    limits: { floorLimit: 100, roomLimit: 10, bossEvery: 10, levelCap: 150 },
 
     // ===== 処理間隔 =====
     //   eventMs : 探索イベント抽選の間隔ms / abilityMs : アビリティCD回復tick

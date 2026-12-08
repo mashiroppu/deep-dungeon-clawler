@@ -1,0 +1,374 @@
+// Progression persistence test: full script chain (incl. main/equipment) under
+// DOM/localStorage stubs. Covers regressions in run-meta persistence:
+//   1. title-screen saveData must not wipe clearedTiers/clearedFloors
+//   2. curse (enemyScaling) clamps to the band baseline, warhorn resets per band
+//   3. blacksmith crystal level-up: cost escalation, cap, gain clamp, no per-visit limit
+//   4. roomLimit is adopted from the balance config, not the save
+// Run: node test_progression.js   (also part of `npm test`)
+const fs = require("fs");
+const path = require("path");
+
+function fakeEl() {
+    return {
+        innerHTML: "", textContent: "", className: "", style: {},
+        dataset: {}, value: "", disabled: false,
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        appendChild() {}, remove() {}, addEventListener() {},
+        querySelector: () => fakeEl(), querySelectorAll: () => [],
+        scrollTop: 0, scrollHeight: 0, parentNode: null,
+        onclick: null, focus() {}, setSelectionRange() {}, select() {},
+    };
+}
+const elements = new Map();
+const getEl = (sel) => {
+    if (!elements.has(sel)) elements.set(sel, fakeEl());
+    return elements.get(sel);
+};
+global.document = {
+    querySelector: (s) => getEl(s),
+    querySelectorAll: () => [],
+    getElementById: (s) => getEl("#" + s),
+    createElement: () => fakeEl(),
+    body: fakeEl(),
+    addEventListener() {},
+    hidden: false,
+};
+global.localStorage = {
+    _d: {},
+    getItem(k) { return this._d[k] ?? null; },
+    setItem(k, v) { this._d[k] = String(v); },
+    removeItem(k) { delete this._d[k]; },
+};
+// Cloud-only save model: game-state keys live in __gameSnapshot (the cloud
+// payload); localStorage keeps settings/credentials only. Mirror the three
+// game keys so existing seeds/assertions stay unchanged.
+global.__gameSnapshot = { playerData: null, dungeonData: null, enemyData: null };
+const __gameKeys = ["playerData", "dungeonData", "enemyData"];
+const _lsGet = global.localStorage.getItem.bind(global.localStorage);
+const _lsSet = global.localStorage.setItem.bind(global.localStorage);
+const _lsRemove = global.localStorage.removeItem.bind(global.localStorage);
+global.localStorage.getItem = (k) => __gameKeys.includes(k) ? (__gameSnapshot[k] ?? null) : _lsGet(k);
+global.localStorage.setItem = (k, v) => { if (__gameKeys.includes(k)) __gameSnapshot[k] = String(v); else _lsSet(k, v); };
+global.localStorage.removeItem = (k) => { if (__gameKeys.includes(k)) __gameSnapshot[k] = null; else _lsRemove(k); };
+global.window = global;
+global.__cloudDisabled = true; // cloudsave.js loads but must never hit the network
+global.addEventListener = () => {};
+global.performance = { now: () => Date.now() };
+global.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+global.cancelAnimationFrame = (id) => clearTimeout(id);
+global.navigator = { clipboard: { writeText: async () => {} } };
+global.Howl = class {
+    constructor() { this._playing = false; }
+    play() { this._playing = true; return 0; }
+    pause() { this._playing = false; }
+    stop() { this._playing = false; }
+    unload() {}
+    on() {}
+    volume() { return this; }
+    rate() { return this; }
+    seek() { return this; }
+    playing() { return this._playing; }
+};
+global.Howler = { volume() {} };
+
+const cleared = {};
+for (let f = 1; f <= 20; f++) cleared[f] = true;
+const seedPlayer = () => ({
+    name: "Repro", lvl: 50, cls: "warrior", difficulty: "normal",
+    stats: { hp: 5000, hpMax: 5000, atk: 500, def: 200, atkSpd: 1.2, vamp: 0, critRate: 10, critDmg: 60, dodge: 0, pen: 0 },
+    baseStats: { hp: 5000, atk: 500, def: 200, atkSpd: 1.2, vamp: 0, critRate: 10, critDmg: 60, dodge: 0, pen: 0 },
+    bonusStats: { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0, dodge: 0 },
+    equippedStats: {},
+    exp: { expCurr: 0, expMax: 100, expCurrLvl: 0, expMaxLvl: 100, lvlGained: 0 },
+    inventory: { consumables: [], equipment: [] }, wardedItems: [], equipped: [],
+    gold: 1000, crystals: 500, playtime: 0, kills: 0, deaths: 1, skills: [], ngPlus: 0,
+    inCombat: false, abilityRanks: {}, blessing: 1, combatBuffs: [],
+});
+const seedDungeon = () => ({
+    progress: { floor: 1, room: 1, floorLimit: 200, roomLimit: 5 },
+    clearedFloors: JSON.parse(JSON.stringify(cleared)),
+    clearedTiers: { 0: true },
+    replayFloor: 0,
+    warhorn: { hp: 0, atk: 0, def: 0 },
+    settings: { enemyBaseLvl: 1, enemyLvlGap: 5, enemyBaseStats: 1, enemyScaling: 1.0 },
+    status: { exploring: false, paused: true, event: false },
+    statistics: { kills: 0, runtime: 0, items: 0, goldEarned: 0, damageTaken: 0 },
+    backlog: [], action: 0, curseBand: 0,
+});
+
+const loadGame = () => {
+    const files = ["balance.js", "balance-override.js", "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js", "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "dungeon.js", "enemy.js", "transfer.js", "main.js"];
+    let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
+    src += `
+;hydratePlayer(); hydrateDungeon(); // boot-order hydration (was eval-time via localStorage)
+globalThis.__test = {
+    initialDungeonLoad, loadDungeonProgress, progressReset, objectValidation,
+    maxDiffTier, levelUpItem, lvUpCost, saveData, claimDailyLoginBonus,
+    hydratePlayer, hydrateDungeon, transferSecret, updateTransferBadge,
+    createEquipment, AFFIXES, rescaleItemStats,
+    rollRoomKillReq, resetRoomKillQuota, incrementRoom, dungeonEvent, hpValidation,
+    set enemy(v) { enemy = v; }, set enemyDead(v) { enemyDead = v; },
+    get dungeon() { return dungeon; },
+    get player() { return player; },
+    stopTimers() { if (dungeonTimer) clearInterval(dungeonTimer); if (playTimer) clearInterval(playTimer); },
+    setVolume,
+};
+`;
+    eval(src);
+    globalThis.__test.setVolume();
+    return globalThis.__test;
+};
+
+let passed = 0;
+const ok = (cond, name) => {
+    if (!cond) throw new Error(`FAIL: ${name}`);
+    passed++;
+    console.log(`  ok - ${name}`);
+};
+
+// ---------- Test 1: title-screen saveData must not wipe dungeon meta ----------
+console.log("Test 1: save-wipe regression (hydration)");
+localStorage.setItem("playerData", JSON.stringify(seedPlayer()));
+localStorage.setItem("dungeonData", JSON.stringify(seedDungeon()));
+let T = loadGame();
+ok(T.dungeon.clearedTiers && T.dungeon.clearedTiers[0] === true, "dungeon hydrated at script load (clearedTiers present before enterDungeon)");
+ok(Object.keys(T.dungeon.clearedFloors || {}).length === 20, `clearedFloors hydrated (got ${Object.keys(T.dungeon.clearedFloors || {}).length})`);
+T.objectValidation(); // the allocation-confirm path used to wipe the save here
+const afterSave = JSON.parse(localStorage.getItem("dungeonData"));
+ok(afterSave.clearedTiers && afterSave.clearedTiers[0] === true, "clearedTiers survives objectValidation saveData");
+ok(Object.keys(afterSave.clearedFloors || {}).length === 20, "clearedFloors survives objectValidation saveData");
+ok(T.player.maxDiffTier === 1, `difficulty unlock persisted to player (got ${T.player.maxDiffTier})`);
+T.stopTimers();
+
+// ---------- Test 1b: orphaned dungeon progress must not carry into a new character ----------
+// player.js drops corrupt playerData; a fresh character then starts over — the
+// hydration must not adopt the orphaned dungeonData in that case.
+console.log("Test 1b: orphan dungeon hydration guard");
+localStorage.removeItem("playerData");
+localStorage.setItem("dungeonData", JSON.stringify(seedDungeon()));
+const T2 = loadGame();
+ok(!T2.dungeon.clearedTiers || !T2.dungeon.clearedTiers[0], "orphan dungeon not hydrated without a player");
+ok(Object.keys(T2.dungeon.clearedFloors || {}).length === 0, "orphan clearedFloors not hydrated");
+T2.stopTimers();
+// restore the player-bearing save for the remaining tests on the first context
+localStorage.setItem("playerData", JSON.stringify(seedPlayer()));
+
+// ---------- Test 2: curse clamps to band baseline ----------
+console.log("Test 2: curse clamp");
+const legacy = seedDungeon();
+legacy.progress.floor = 5;
+legacy.settings.enemyScaling = 1.5; // legacy totem remnant — no longer earnable
+delete legacy.curseBand;
+localStorage.setItem("dungeonData", JSON.stringify(legacy));
+// re-eval fresh so hydration picks up the doctored save — simplest: reload scripts in a fresh context is
+// not trivial in one process, so call initialDungeonLoad which re-reads the save
+T.initialDungeonLoad();
+T.stopTimers();
+ok(T.dungeon.settings.enemyScaling === 1.0, `legacy curse clamped to baseline (got ${T.dungeon.settings.enemyScaling})`);
+// mid-band manipulation must also clamp on the next progress load
+T.dungeon.settings.enemyScaling = 1.9;
+T.loadDungeonProgress();
+ok(T.dungeon.settings.enemyScaling === 1.0, `mid-band curse clamped (got ${T.dungeon.settings.enemyScaling})`);
+// band change still wipes the warhorn
+T.dungeon.warhorn = { hp: 3, atk: 2, def: 1 };
+T.dungeon.progress.floor = 21; // tier 0 -> 1
+T.loadDungeonProgress();
+ok(JSON.stringify(T.dungeon.warhorn) === JSON.stringify({ hp: 0, atk: 0, def: 0 }), "warhorn wiped on band change");
+ok(T.dungeon.settings.enemyScaling === 1.0, `band scaling correct (got ${T.dungeon.settings.enemyScaling})`);
+
+// ---------- Test 3: blacksmith crystal level-up ----------
+console.log("Test 3: blacksmith crystal level-up");
+T.player.crystals = 500;
+const mkItem = (lvl) => JSON.stringify({
+    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Rare",
+    lvl, tier: 1, value: 1000, stats: [{ atk: 100 }], affixes: [], uid: "test_" + lvl,
+});
+T.player.inventory.equipment = [mkItem(10), mkItem(100), mkItem(300)].map(x => x);
+// Lv10 item: 25% = 2.5 -> clamped to min gain +5
+T.player.inventory.equipment[0] = mkItem(10);
+ok(T.levelUpItem("inv", 0) === true, "first level-up succeeds");
+let it = JSON.parse(T.player.inventory.equipment[0]);
+ok(it.lvl === 15, `Lv10 gain clamped to +5 (got ${it.lvl})`);
+ok(T.player.crystals === 490, `first cost is 10 (got ${500 - T.player.crystals})`);
+// cost escalates: second enhance on the SAME item costs 15
+ok(T.levelUpItem("inv", 0) === true, "second level-up in the same visit succeeds (no per-visit limit)");
+it = JSON.parse(T.player.inventory.equipment[0]);
+ok(T.player.crystals === 475, `second cost is 15 (total 25, got ${500 - T.player.crystals})`);
+// Lv100 item: 25% = 25 -> +25 (inside the clamp band)
+T.levelUpItem("inv", 1);
+it = JSON.parse(T.player.inventory.equipment[1]);
+ok(it.lvl === 125, `Lv100 gain is +25 (got ${it.lvl})`);
+// Lv300 item: 25% = 75 -> clamped to max gain +50
+T.levelUpItem("inv", 2);
+it = JSON.parse(T.player.inventory.equipment[2]);
+ok(it.lvl === 350, `Lv300 gain clamped to +50 (got ${it.lvl})`);
+// cap: 5 enhancements then MAX — burn the remaining 4 on the Lv300 item
+for (let i = 0; i < 4; i++) T.levelUpItem("inv", 2);
+it = JSON.parse(T.player.inventory.equipment[2]);
+ok((it.lvUps || 0) === 5, `lvUps capped counter at 5 (got ${it.lvUps})`);
+const crystalsBefore = T.player.crystals;
+ok(T.levelUpItem("inv", 2) === false, "6th enhancement denied (cap 5)");
+ok(T.player.crystals === crystalsBefore, "denied enhancement costs nothing");
+// escalating cost sequence sanity: 10/15/20/25/30 per item
+ok(T.lvUpCost({ lvUps: 0 }) === 10 && T.lvUpCost({ lvUps: 4 }) === 30, "cost sequence 10..30");
+// crystal level-up must not scale equipment C.DMG: in-band rolls are kept,
+// legacy out-of-band values normalize into the 5-25 band on first enhance
+T.player.inventory.equipment[3] = JSON.stringify({
+    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Rare",
+    lvl: 100, tier: 1, value: 1000, stats: [{ critDmg: 24 }], affixes: [], uid: "test_cdmg",
+});
+ok(T.levelUpItem("inv", 3) === true, "C.DMG item level-up succeeds");
+it = JSON.parse(T.player.inventory.equipment[3]);
+ok(it.stats[0].critDmg === 24, `rescaled C.DMG keeps its rolled value (got ${it.stats[0].critDmg})`);
+T.player.inventory.equipment[4] = JSON.stringify({
+    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Rare",
+    lvl: 100, tier: 1, value: 1000, stats: [{ critDmg: 40 }], affixes: [], uid: "test_cdmg_legacy",
+});
+ok(T.levelUpItem("inv", 4) === true, "legacy C.DMG item level-up succeeds");
+it = JSON.parse(T.player.inventory.equipment[4]);
+ok(it.stats[0].critDmg === 25, `legacy C.DMG 40 clamps down to band max (got ${it.stats[0].critDmg})`);
+
+// ---------- Test 4: roomLimit adopted from config ----------
+console.log("Test 4: roomLimit config adoption");
+const rl = seedDungeon();
+rl.progress.roomLimit = 5; // stale saved value from before the config change
+localStorage.setItem("dungeonData", JSON.stringify(rl));
+T.initialDungeonLoad();
+T.stopTimers();
+ok(T.dungeon.progress.roomLimit === 10, `roomLimit follows config (got ${T.dungeon.progress.roomLimit})`);
+ok(T.dungeon.progress.room >= 1 && T.dungeon.progress.room <= T.dungeon.progress.roomLimit, "room stays in range");
+
+// ---------- Test 5: equipment C.DMG generation stays in the 5-25 band ----------
+console.log("Test 5: equipment C.DMG roll band");
+T.player.inventory.equipment = [];
+let _seed = 123456789;
+const _origRandom = Math.random;
+Math.random = () => {
+    _seed = (_seed * 1664525 + 1013904223) >>> 0;
+    return _seed / 4294967296;
+};
+try {
+    for (let i = 0; i < 300; i++) T.createEquipment();
+} finally {
+    Math.random = _origRandom;
+}
+const generated = T.player.inventory.equipment.map(s => JSON.parse(s));
+const baseCdmg = [];
+const affixCdmg = [];
+for (const item of generated) {
+    const baseCount = item.stats.length - (item.affixes || []).length;
+    for (let i = 0; i < baseCount; i++) {
+        if (Number.isFinite(item.stats[i].critDmg)) baseCdmg.push(item.stats[i].critDmg);
+    }
+    for (const a of item.affixes || []) {
+        if (a.key === "critDmg") affixCdmg.push(a.value);
+    }
+}
+ok(baseCdmg.length > 0, "generated at least one base C.DMG roll");
+ok(baseCdmg.every(v => v >= 5 && v <= 25), `base C.DMG values in 5-25 (min ${Math.min(...baseCdmg)}, max ${Math.max(...baseCdmg)})`);
+ok(affixCdmg.every(v => v >= 5 && v <= 25), `affix C.DMG values in 5-25 (n=${affixCdmg.length})`);
+const cdAffixDef = T.AFFIXES.find(a => a.key === "critDmg");
+ok(cdAffixDef.min === 5 && cdAffixDef.max === 25 && cdAffixDef.hiMin == null, "critDmg affix config is a single 5-25 band");
+
+// ---------- Test 6: daily login bonus ----------
+console.log("Test 6: daily login bonus");
+T.player.crystals = 0;
+T.player.loginBonus = { lastClaim: null, streak: 0 };
+let reward = T.claimDailyLoginBonus(new Date(2026, 0, 1));
+ok(reward.claimed && reward.amount === 50 && reward.streak === 1, `first daily claim is +50 streak1 (got ${reward.amount}/${reward.streak})`);
+reward = T.claimDailyLoginBonus(new Date(2026, 0, 1));
+ok(!reward.claimed && reward.alreadyClaimed && T.player.crystals === 50, "same-day repeat does not pay twice");
+for (let d = 2; d <= 7; d++) reward = T.claimDailyLoginBonus(new Date(2026, 0, d));
+ok(reward.amount === 150 && reward.streak === 7 && reward.bonus === 100, `7-day milestone pays 50+100 once (got ${reward.amount})`);
+ok(T.player.crystals === 450, `day-7 total crystals correct (got ${T.player.crystals})`);
+reward = T.claimDailyLoginBonus(new Date(2026, 0, 8));
+ok(reward.amount === 50 && reward.bonus === 0 && reward.streak === 8, `continued day-8 streak has no repeated milestone bonus (got ${reward.amount})`);
+reward = T.claimDailyLoginBonus(new Date(2026, 0, 10)); // Jan 9 missing
+ok(reward.streak === 1 && reward.amount === 50, `missed day resets streak to 1 (got ${reward.streak})`);
+for (let d = 11; d <= 16; d++) reward = T.claimDailyLoginBonus(new Date(2026, 0, d));
+ok(reward.streak === 7 && reward.bonus === 100, "milestone can be earned again after a reset/rebuilt streak");
+
+// ---------- Test 7: room kill quota (door gate) ----------
+console.log("Test 7: room kill quota");
+// weighted roll distribution: only 3/4/5 at ~30/50/20 (seeded RNG like Test 5)
+_seed = 987654321;
+Math.random = () => { _seed = (_seed * 1664525 + 1013904223) >>> 0; return _seed / 4294967296; };
+const reqCounts = {};
+try { for (let i = 0; i < 900; i++) { const r = T.rollRoomKillReq(); reqCounts[r] = (reqCounts[r] || 0) + 1; } } finally { Math.random = _origRandom; }
+ok(Object.keys(reqCounts).every(k => ["3", "4", "5"].includes(k)), `quota values only 3/4/5 (got ${JSON.stringify(reqCounts)})`);
+ok(Math.abs((reqCounts[3] || 0) / 900 - 0.3) < 0.07 && Math.abs((reqCounts[4] || 0) / 900 - 0.5) < 0.07 && Math.abs((reqCounts[5] || 0) / 900 - 0.2) < 0.07, `quota distribution ~30/50/20 (got ${JSON.stringify(reqCounts)})`);
+// incrementRoom resets the counter and re-rolls for the new room
+T.dungeon.progress.room = 3; T.dungeon.progress.roomKills = 5; T.dungeon.progress.roomKillReq = 5;
+T.incrementRoom();
+ok(T.dungeon.progress.room === 4 && T.dungeon.progress.roomKills === 0 && [3, 4, 5].includes(T.dungeon.progress.roomKillReq), `room advance resets quota (room ${T.dungeon.progress.room}, req ${T.dungeon.progress.roomKillReq})`);
+// the boss room (roomLimit) is exempt
+T.dungeon.progress.room = T.dungeon.progress.roomLimit - 1;
+T.incrementRoom();
+ok(T.dungeon.progress.room === T.dungeon.progress.roomLimit && T.dungeon.progress.roomKillReq === 0, `boss room exempt (room ${T.dungeon.progress.room}, req ${T.dungeon.progress.roomKillReq})`);
+ok(!elements.get("#roomCount").innerHTML.includes("("), `boss room header hides quota (got "${elements.get("#roomCount").innerHTML}")`);
+// floor wrap re-rolls for room 1 of the next floor
+T.incrementRoom();
+ok(T.dungeon.progress.room === 1 && [3, 4, 5].includes(T.dungeon.progress.roomKillReq), `wrap to room 1 rolls fresh quota (floor ${T.dungeon.progress.floor}, req ${T.dungeon.progress.roomKillReq})`);
+ok(elements.get("#roomCount").innerHTML.includes("("), `room 1 header shows fresh quota (got "${elements.get("#roomCount").innerHTML}")`);
+// the door event is gated on the quota: unmet -> never appears, met -> forced
+BAL.dungeonEvents.blacksmithChance = 0; BAL.dungeonEvents.challengeChance = 0;
+T.dungeon.status.exploring = true; T.dungeon.status.event = false;
+T.dungeon.progress.roomKillReq = 5; T.dungeon.progress.roomKills = 0; T.dungeon.action = 6;
+T.dungeon.backlog.length = 0;
+for (let i = 0; i < 40; i++) { T.dungeonEvent(); T.dungeon.status.event = false; }
+ok(!T.dungeon.backlog.some(m => /扉|door/i.test(m)), "door never appears while quota unmet");
+T.dungeon.progress.roomKills = 5; T.dungeon.action = 6;
+T.dungeonEvent();
+ok(T.dungeon.backlog.slice(-3).some(m => /扉|door/i.test(m)), "door appears immediately once quota met");
+BAL.dungeonEvents.blacksmithChance = 0.03; BAL.dungeonEvents.challengeChance = 0.01;
+T.dungeon.status.exploring = false;
+// old saves without the fields get a fresh quota on load
+const noQuota = seedDungeon();
+delete noQuota.progress.roomKills; delete noQuota.progress.roomKillReq;
+noQuota.progress.room = 3;
+localStorage.setItem("dungeonData", JSON.stringify(noQuota));
+T.initialDungeonLoad(); T.stopTimers();
+ok(T.dungeon.progress.roomKillReq >= 1 && T.dungeon.progress.roomKillReq <= 99 && T.dungeon.progress.roomKills === 0, `old save gets fresh quota (req ${T.dungeon.progress.roomKillReq})`);
+// a save parked on the boss room is forced to req 0
+const bossSave = seedDungeon();
+bossSave.progress.room = 10; bossSave.progress.roomKillReq = 9; bossSave.progress.roomKills = 9;
+localStorage.setItem("dungeonData", JSON.stringify(bossSave));
+T.initialDungeonLoad(); T.stopTimers();
+ok(T.dungeon.progress.roomKillReq === 0, `boss-room save req forced 0 (got ${T.dungeon.progress.roomKillReq})`);
+// progressReset (death/new run) starts room 1 with a rolled quota
+T.progressReset();
+ok(T.dungeon.progress.room === 1 && T.dungeon.progress.roomKills === 0 && [3, 4, 5].includes(T.dungeon.progress.roomKillReq), `progressReset rolls fresh quota (req ${T.dungeon.progress.roomKillReq})`);
+// floor-cap guardians don't feed the next room's quota; room enemies do
+T.dungeon.progress.room = 2; T.dungeon.progress.roomKills = 0; T.dungeon.progress.roomKillReq = 3;
+const mkDead = (name, bossKind) => ({ name, bossKind, stageBoss: false, named: false, mods: [], stats: { hp: 0, hpMax: 100, atk: 0, def: 0, atkSpd: 1, vamp: 0 }, rewards: { exp: 10, gold: 10, drop: false }, crystalDrop: false, challengeSkip: 0 });
+T.enemyDead = false; T.player.inCombat = true;
+T.enemy = mkDead("Floor Guardian", "guardian");
+T.hpValidation();
+ok(T.dungeon.progress.roomKills === 0, `guardian kill does not feed next room quota (got ${T.dungeon.progress.roomKills})`);
+T.enemyDead = false;
+T.enemy = mkDead("Slime", null);
+T.hpValidation();
+ok(T.dungeon.progress.roomKills === 1, `trash kill counts toward quota (got ${T.dungeon.progress.roomKills})`);
+
+// ---------- Test 8: transfer secret separation + inbox badge ----------
+console.log("Test 8: transfer secret separation + inbox badge");
+// Legacy saves carried the transfer secret inside playerData (→ the cloud
+// payload). It must migrate to the obfuscated credential key on first read.
+T.player.transfer = { id: "tester", secret: "legacy-secret-1234", registered: true };
+ok(T.transferSecret() === "legacy-secret-1234", "transferSecret reads migrated secret");
+ok(!("secret" in T.player.transfer), "secret removed from player payload (won't reach cloud)");
+ok(localStorage.getItem("_kc2"), "secret persisted under obfuscated credential key");
+// Round-trip: a hydrated player without the field still authenticates
+T.player.transfer = { id: "tester", registered: true };
+ok(T.transferSecret() === "legacy-secret-1234", "secret restored from credential store");
+// Badge mirrors the polled unclaimed count (visibility-toggled, no layout shift)
+const badge = document.querySelector("#tr-badge");
+T.updateTransferBadge(3);
+ok(badge.textContent === "3" && badge.style.visibility === "visible", `badge shows count 3 (got "${badge.textContent}")`);
+T.updateTransferBadge(0);
+ok(badge.style.visibility === "hidden" && badge.textContent === "0", "badge hides at count 0");
+T.updateTransferBadge(12);
+ok(badge.textContent === "9+", `badge caps at 9+ (got "${badge.textContent}")`);
+
+console.log(`\nALL PROGRESSION TESTS PASSED (${passed} assertions)`);
+process.exit(0);

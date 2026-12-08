@@ -4,19 +4,45 @@
 // gated RPC functions (see supabase/setup.sql), so nobody can read or claim
 // another player's inbox.
 //
-// The ID + secret live on the player object itself, so they persist in both
-// local saves and cloud saves. Losing the save means losing the secret — the
-// ID can never be reclaimed. That is an accepted trade-off of a serverless
-// auth design.
+// The ID lives on the player object (cloud save); the secret lives in its
+// own obfuscated localStorage key (_kc2) so it never rides inside the cloud
+// payload. Losing the secret means the ID can never be reclaimed — an
+// accepted trade-off of a serverless auth design.
 
 // ----- State helpers -----
 
 const transferState = () => {
     if (!player.transfer || typeof player.transfer !== "object") {
-        player.transfer = { id: null, secret: null, registered: false };
+        player.transfer = { id: null, registered: false };
     }
     return player.transfer;
 };
+
+// The secret is a credential, not game data: it lives in its own obfuscated
+// localStorage key (cloudsave.js _credGet/_credSet) and never inside the
+// save payload — a leaked cloud save can no longer hijack the ID. Legacy
+// saves that still carry player.transfer.secret are migrated on first read.
+const transferSecret = () => {
+    const st = transferState();
+    let s = _credGet(_obfKeySecret);
+    if (!s && st.secret) {
+        s = st.secret;
+        _credSet(_obfKeySecret, s);
+    }
+    if (st.secret) {
+        delete st.secret;
+        // A push may already be armed on the old serialized payload — rewrite
+        // the snapshot now so the migrated secret can't ride it to the cloud.
+        try {
+            if (typeof __gameSnapshot !== "undefined" && __gameSnapshot) {
+                __gameSnapshot.playerData = JSON.stringify(player);
+            }
+        } catch (e) {}
+    }
+    return s;
+};
+const transferSecretSet = (s) => _credSet(_obfKeySecret, s);
+const transferSecretClear = () => { try { localStorage.removeItem(_obfKeySecret); } catch (e) {} };
 
 const transferIdValid = (id) => /^[a-z0-9_-]{3,16}$/.test(id);
 
@@ -47,11 +73,11 @@ const transferRpc = async (fn, body) => {
 // after a network failure is safe. Returns true when registered.
 const transferRegister = async () => {
     const st = transferState();
-    if (!st.id || !st.secret) return false;
+    if (!st.id || !transferSecret()) return false;
     try {
         const r = await transferRpc("register_player", {
             p_id: st.id,
-            p_secret: st.secret,
+            p_secret: transferSecret(),
             p_profile: transferProfile(),
         });
         if (r.ok) {
@@ -84,15 +110,15 @@ const transferClaimId = async (rawId) => {
     // attempt actually succeeded server-side but the response was lost, the
     // old secret is the only proof of ownership — regenerating it here would
     // lock the player out of their own ID forever.
-    if (!st.secret || st._claimId !== id) {
-        st.secret = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+    if (!transferSecret() || st._claimId !== id) {
+        transferSecretSet(_newUuid());
     }
     st._claimId = id;
     st.registered = false;
     st.taken = false;
     saveData();
     try {
-        const r = await transferRpc("register_player", { p_id: id, p_secret: st.secret, p_profile: transferProfile() });
+        const r = await transferRpc("register_player", { p_id: id, p_secret: transferSecret(), p_profile: transferProfile() });
         if (r.ok) {
             st.registered = true;
             saveData();
@@ -101,7 +127,7 @@ const transferClaimId = async (rawId) => {
         if (r.error === "taken") {
             // Roll the claim back: this ID belongs to someone else
             st.id = null;
-            st.secret = null;
+            transferSecretClear();
             saveData();
             return "taken";
         }
@@ -109,13 +135,14 @@ const transferClaimId = async (rawId) => {
     return "network";
 };
 
-// Retry pending registration once per game load.
+// Retry pending registration once per boot — invoked by main.js proceed()
+// AFTER hydration (a window.load listener here would fire while player is
+// still null, since hydration happens inside the async boot sequence).
 const transferBootRetry = () => {
     try {
         if (player && transferState().id && !transferState().registered) transferRegister();
     } catch (e) {}
 };
-window.addEventListener("load", transferBootRetry);
 
 // ----- Item helpers -----
 
@@ -160,19 +187,19 @@ const transferSearch = async (q) => {
 
 const transferSend = async (toId, itemObj) => {
     const st = transferState();
-    return transferRpc("send_item", { p_from: st.id, p_secret: st.secret, p_to: toId, p_item: itemObj });
+    return transferRpc("send_item", { p_from: st.id, p_secret: transferSecret(), p_to: toId, p_item: itemObj });
 };
 
 const transferInbox = async () => {
     const st = transferState();
-    const r = await transferRpc("inbox", { p_id: st.id, p_secret: st.secret });
+    const r = await transferRpc("inbox", { p_id: st.id, p_secret: transferSecret() });
     if (!r.ok) throw new Error(r.error || "inbox");
     return Array.isArray(r.items) ? r.items : [];
 };
 
 const transferClaim = async (transferId) => {
     const st = transferState();
-    const r = await transferRpc("claim_item", { p_id: st.id, p_secret: st.secret, p_transfer: transferId });
+    const r = await transferRpc("claim_item", { p_id: st.id, p_secret: transferSecret(), p_transfer: transferId });
     if (!r.ok) return null;
     // The server is a transit point, not a trusted source — validate and
     // rebuild the item exactly like the old paste-import did.
@@ -187,22 +214,26 @@ const transferClaim = async (transferId) => {
 
 // ----- UI -----
 
-const showTransferModal = () => {
+const showTransferModal = (tab) => {
     sfxOpen.play();
     menuModalElement.style.display = "none";
     defaultModalElement.style.display = "flex";
-    renderTransferRoot();
+    renderTransferRoot(tab);
 };
 
 const closeTransferModal = () => {
     sfxDecline.play();
     defaultModalElement.style.display = "none";
     defaultModalElement.innerHTML = "";
-    menuModalElement.style.display = "flex";
+    // Re-show the menu only when it actually has content — opened from the
+    // boot inbox-notice there is no menu behind us, and force-showing the
+    // empty container would blanket the title screen in a click-eating
+    // fullscreen overlay.
+    if (menuModalElement.innerHTML.trim()) menuModalElement.style.display = "flex";
 };
 
 // Root: registration pane when unregistered, otherwise the send/inbox tabs.
-const renderTransferRoot = () => {
+const renderTransferRoot = (tab) => {
     const st = transferState();
     if (!st.id || (st.taken && !st.registered)) {
         renderTransferRegister("");
@@ -219,8 +250,8 @@ const renderTransferRoot = () => {
     }
     // Profile drift (name changes, levels) is corrected lazily whenever the
     // modal opens — cheap and keeps the directory reasonably fresh.
-    transferRpc("update_profile", { p_id: st.id, p_secret: st.secret, p_profile: transferProfile() }).catch(() => {});
-    renderTransferTabs("send");
+    transferRpc("update_profile", { p_id: st.id, p_secret: transferSecret(), p_profile: transferProfile() }).catch(() => {});
+    renderTransferTabs(tab || "send");
 };
 
 const renderTransferRegister = (notice) => {
@@ -429,3 +460,110 @@ const renderTransferInbox = async () => {
         };
     });
 };
+
+// ----- Arrival notification -----
+
+// Polled state for this page-load. -1 = never successfully polled.
+let __lastInboxCount = -1;
+let __inboxNoticeShown = false;
+
+// Reflect the unclaimed count on the menu button badge. Safe to call any
+// time — the badge only exists while the menu modal is open.
+const updateTransferBadge = (n) => {
+    const count = (typeof n === "number" && n >= 0) ? n : Math.max(0, __lastInboxCount);
+    const b = document.querySelector("#tr-badge");
+    if (!b) return;
+    b.textContent = count > 9 ? "9+" : String(count);
+    b.style.visibility = count > 0 ? "visible" : "hidden";
+};
+
+// Poll the cheap count endpoint. announce=true turns an increase since the
+// last poll into a dungeon log line + sfx (badge always mirrors the count).
+const transferPollInbox = async (announce) => {
+    try {
+        const st = transferState();
+        if (!st.id || !st.registered || !transferSecret()) return -1;
+        const r = await transferRpc("inbox_count", { p_id: st.id, p_secret: transferSecret() });
+        if (!r || !r.ok) return -1;
+        const n = Number.isFinite(r.count) ? r.count : 0;
+        if (announce && __lastInboxCount >= 0 && n > __lastInboxCount) {
+            addDungeonLog(t("tr.logArrived"));
+            sfxItem.play();
+        }
+        __lastInboxCount = n;
+        updateTransferBadge(n);
+        return n;
+    } catch (e) { return -1; }
+};
+
+// One-time boot modal: "items arrived" → open the inbox tab or dismiss.
+// Queues behind any already-open modal (the login bonus uses the same
+// element and may legitimately be up first).
+const showInboxNotice = (count, depth) => {
+    const d = depth || 0;
+    if (__inboxNoticeShown || !defaultModalElement || d > 80) return;
+    // Defer while anything is in front — an open modal, the menu, or the
+    // dungeon itself (this notice is a title-screen thing; mid-run arrivals
+    // get the log line + badge instead).
+    const dungeonUp = (() => {
+        try { const el = document.querySelector("#dungeon-main"); return el && el.style.display === "flex"; }
+        catch (e) { return false; }
+    })();
+    const menuUp = menuModalElement && menuModalElement.style.display === "flex";
+    if (defaultModalElement.style.display === "flex" || menuUp || dungeonUp) {
+        setTimeout(() => showInboxNotice(count, d + 1), 1500);
+        return;
+    }
+    __inboxNoticeShown = true;
+    sfxItem.play();
+    const dimTarget = document.querySelector("#title-screen");
+    if (dimTarget && dimTarget.style.display === "flex") dimTarget.style.filter = "brightness(50%)";
+    defaultModalElement.style.display = "flex";
+    defaultModalElement.innerHTML = `
+    <div class="content" id="inbox-notice-tab">
+        <div class="content-head">
+            <h3><i class="fa fa-box-open"></i> ${t("tr.noticeTitle")}</h3>
+        </div>
+        <p>${tParams("tr.noticeBody", { n: count })}</p>
+        <div class="button-container">
+            <button id="inbox-open">${t("tr.noticeOpen")}</button>
+            <button id="inbox-later">${t("tr.noticeLater")}</button>
+        </div>
+    </div>`;
+    const undim = () => { if (dimTarget) dimTarget.style.filter = "brightness(100%)"; };
+    document.querySelector("#inbox-later").onclick = () => {
+        sfxDecline.play();
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        undim();
+    };
+    document.querySelector("#inbox-open").onclick = () => {
+        sfxConfirm.play();
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        undim();
+        // Reuse the transfer modal flow — it pauses/resumes exploration the
+        // same way the menu does, and lands straight on the inbox tab.
+        menuModalElement.style.display = "none";
+        showTransferModal("inbox");
+    };
+};
+
+// Called from the boot sequence after hydration (main.js). Registration may
+// still be in flight (transferBootRetry), so retry briefly before giving up.
+const bootInboxNotice = (attempts) => {
+    const tries = attempts == null ? 6 : attempts;
+    transferPollInbox(false).then(n => {
+        if (n > 0) { showInboxNotice(n); return; }
+        // -1 covers network errors AND "no ID registered yet". Retry only
+        // while an ID exists (registration may still be completing via
+        // transferBootRetry); a player without an ID can never have an inbox.
+        if (n === -1 && tries > 0) {
+            try { if (!transferState().id) return; } catch (e) { return; }
+            setTimeout(() => bootInboxNotice(tries - 1), 5000);
+        }
+    });
+};
+
+// While playing: keep the badge fresh and announce mid-session arrivals.
+setInterval(() => { transferPollInbox(true); }, 3 * 60 * 1000);

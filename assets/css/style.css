@@ -441,8 +441,8 @@ button:focus {
     padding: 0;
     gap: 0;
     height: 38.5rem;
-    width: 44.2rem;
-    max-width: min(44.2rem, 94vw);
+    width: 34.2rem;
+    max-width: min(34.2rem, 94vw);
 }
 
 #inventory .content .inventorySlots {

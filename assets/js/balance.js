@@ -251,6 +251,11 @@ const BALANCE = {
         killReq: { 3: 30, 4: 50, 5: 20 },
     },
 
+    // ===== オート探索 =====
+    //   crystalPerHour : 実働1時間あたりの消費クリスタル(開始時にも先払い)
+    //   hourSec        : 1課金単位の秒数(実働時間のみ計上・ポーズ中は止まる)
+    auto: { crystalPerHour: 5, hourSec: 3600 },
+
     // ===== ウォーホーン(敵強化⇄報酬) =====
     //   maxPicks : 各ステータスの最大回数 / rewardPerPick : 1回毎の報酬+5%
     //   hpTable/sdTable : 段階毎の強化%表(hp / atk&def)

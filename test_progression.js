@@ -107,9 +107,13 @@ globalThis.__test = {
     hydratePlayer, hydrateDungeon, transferSecret, updateTransferBadge,
     createEquipment, AFFIXES, rescaleItemStats,
     rollRoomKillReq, resetRoomKillQuota, incrementRoom, dungeonEvent, hpValidation,
-    updateSellSelectedLabel, sellSelectedUids, tagCharLimit,
+    updateSellSelectedLabel, sellSelectedUids, tagCharLimit, playerExpGain,
+    setAutoExplore, autoTick, showDungeonSettingsModal,
+    get autoExplore() { return autoExplore; },
+    get autoChoice() { return autoChoice; }, set autoChoice(v) { autoChoice = v; },
     get sellSelectMode() { return sellSelectMode; }, set sellSelectMode(v) { sellSelectMode = v; },
     set enemy(v) { enemy = v; }, set enemyDead(v) { enemyDead = v; },
+    set endCombatAction(v) { endCombatAction = v; }, set playerDead(v) { playerDead = v; },
     get dungeon() { return dungeon; },
     get player() { return player; },
     stopTimers() { if (dungeonTimer) clearInterval(dungeonTimer); if (playTimer) clearInterval(playTimer); },
@@ -402,6 +406,80 @@ ok(elements.get("#sell-all").innerHTML === "Sell", `sell-all restores Sell label
 // Tag limit: Japanese/full-width chars cap at 8, ASCII keeps 9
 ok(T.tagCharLimit("あいうえおかきくけこ") === 8 && T.tagCharLimit("abcdefghi") === 9, "ja tags cap at 8, ascii at 9");
 ok(T.tagCharLimit("abcあ") === 8, "mixed tag containing ja caps at 8");
+
+// ---------- Test 10: auto-explore (billing, event resolution, lv deferral) ----------
+console.log("Test 10: auto-explore");
+const hourSec = (globalThis.BAL && BAL.auto && BAL.auto.hourSec) || 3600;
+const autoCost = (globalThis.BAL && BAL.auto && BAL.auto.crystalPerHour) || 5;
+// Activation prepays the first hour
+T.player.crystals = 100;
+ok(T.setAutoExplore(true) === true && T.autoExplore.on === true, "auto turns on");
+ok(T.player.crystals === 100 - autoCost, `activation prepays ${autoCost} crystals (got ${T.player.crystals})`);
+// Persisted as a settings key (not in the save payload)
+ok(JSON.parse(localStorage.getItem("autoExplore")).on === true, "auto state persisted to settings key");
+// Insufficient crystals refuse activation (fresh toggle after stop)
+T.autoExplore.secs = 0;
+// Pending decision: auto tick clicks the branch's designated button
+T.endCombatAction = null; // leftover claim from earlier combat tests
+T.dungeon.status.exploring = true;
+T.dungeon.status.paused = false;
+T.dungeon.status.event = true;
+let autoClicked = 0;
+document.querySelector("#choice1").onclick = () => { autoClicked++; T.dungeon.status.event = false; };
+T.autoChoice = "#choice1";
+T.autoTick();
+ok(autoClicked === 1 && T.autoChoice === null, "auto tick resolves pending event via autoChoice");
+// Victory claim is auto-clicked too
+let claimed = 0;
+T.endCombatAction = () => { claimed++; };
+T.autoTick();
+ok(claimed === 1, "auto tick claims combat victory");
+// Meter only runs while actively exploring
+T.dungeon.status.exploring = false;
+const secsPaused = T.autoExplore.secs;
+T.autoTick();
+ok(T.autoExplore.secs === secsPaused, "meter pauses when not exploring");
+T.dungeon.status.exploring = true;
+// Meter persists at 5s granularity so a reload loses seconds, not minutes
+T.autoExplore.secs = 4;
+T.autoTick(); // -> 5, hits the persist mark
+ok(JSON.parse(localStorage.getItem("autoExplore")).secs === 5, "meter persisted at 5s mark");
+// Hourly recharge
+T.autoExplore.secs = hourSec - 1;
+const cryBefore = T.player.crystals;
+T.autoTick();
+ok(T.player.crystals === cryBefore - autoCost && T.autoExplore.secs === 0, `hourly charge deducts ${autoCost} (got ${T.player.crystals})`);
+// Broke -> auto stops itself
+T.player.crystals = 0;
+T.autoExplore.secs = hourSec - 1;
+T.autoTick();
+ok(T.autoExplore.on === false, "auto stops on insufficient crystals");
+// Deferred level-up: popup suppressed while auto, batch offered on stop
+T.player.crystals = 50;
+T.setAutoExplore(true);
+T.enemy = { rewards: { exp: 500 } };
+const lv0 = T.player.lvl;
+T.playerExpGain();
+ok(T.player.lvl > lv0 && T.player.exp.lvlGained > 0, "levels accumulate during auto");
+ok(document.querySelector("#lvlupPanel").style.display !== "flex", "lvlup popup suppressed during auto");
+T.setAutoExplore(false);
+ok(document.querySelector("#lvlupPanel").style.display === "flex", "bulk lvlup popup opens when auto stops");
+// Regression: stale autoChoice must NOT resolve during combat (status.event
+// stays true through the fight — consuming it would open the event gate)
+T.player.crystals = 50;
+T.setAutoExplore(true);
+T.dungeon.status.event = true;
+T.autoChoice = "#choice1";
+T.player.inCombat = true;
+T.autoTick();
+ok(T.dungeon.status.event === true, "stale autoChoice not consumed mid-combat");
+T.player.inCombat = false;
+// Regression: stopping auto with a pending panel abandons it (no soft-lock)
+T.dungeon.status.event = true;
+T.autoChoice = "#choice1";
+T.setAutoExplore(false);
+ok(T.dungeon.status.event === false && T.autoChoice === null, "auto-off abandons pending panel");
+T.dungeon.status.exploring = false;
 
 console.log(`\nALL PROGRESSION TESTS PASSED (${passed} assertions)`);
 process.exit(0);

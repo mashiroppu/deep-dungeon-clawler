@@ -223,6 +223,23 @@ setInterval(() => {
             delete player.abilityCds[a.id];
         }
     }
+    // Auto-explore: fire the first ready ability in loadout order. Ally-cast
+    // abilities go to whichever of player/supporter has the lower HP share.
+    if (typeof autoExplore !== "undefined" && autoExplore.on && autoExplore.ability !== false
+        && player.inCombat && !enemyDead && !playerDead) {
+        for (const a of equippedAbilities()) {
+            if (!abilityReady(a.id)) continue;
+            let tgt = "player";
+            if (a.ally && supporterAlive()) {
+                const s = supporterCurrent();
+                const sPct = (s.stats.hp || 0) / Math.max(1, s.stats.hpMax || 1);
+                const pPct = (player.stats.hp || 0) / Math.max(1, player.stats.hpMax || 1);
+                if (sPct < pPct) tgt = "supporter";
+            }
+            useAbility(a.id, tgt);
+            break;
+        }
+    }
     updateAbilityBar();
 }, (((typeof BAL !== "undefined" && BAL.tick) || {}).abilityMs ?? 200));
 const equippedAbilities = () => {
@@ -825,7 +842,8 @@ const renderAbilityBar = () => {
 const showLoadoutModal = () => {
     if (player.inCombat) { sfxDeny.play(); return; }
     const unlocked = unlockedAbilities();
-    if (!unlocked.length) return;
+    if (!unlocked.length) { sfxDeny.play(); return; }
+    sfxOpen.play();
     // Pause exploration while the picker is open — same contract as other modals
     dungeon.status.exploring = false;
     const closeOverlay = () => { overlay.remove(); continueExploring(); };

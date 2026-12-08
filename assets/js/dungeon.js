@@ -1,5 +1,5 @@
 const dungeonActivity = document.querySelector("#dungeonActivity");
-const dungeonReplayBtn = document.querySelector("#dungeonReplay");
+const dungeonSettingsBtn = document.querySelector("#dungeonSettings");
 const dungeonAction = document.querySelector("#dungeonAction");
 const dungeonTime = document.querySelector("#dungeonTime");
 const floorCount = document.querySelector("#floorCount");
@@ -71,13 +71,20 @@ dungeonActivity.addEventListener('click', function () {
 // Button next to pause: opens a picker for the floor to loop (or Off).
 // Replay state lives on dungeon.replayFloor; preReplayFloor remembers the
 // floor you were on when replay was enabled so turning it off can return.
-const updateReplayButton = () => {
-    if (!dungeonReplayBtn) return;
+const updateSettingsButton = () => {
+    if (!dungeonSettingsBtn) return;
+    dungeonSettingsBtn.textContent = t("dgn.settingsBtn");
     const rf = dungeon.replayFloor || 0;
-    dungeonReplayBtn.textContent = rf > 0 ? `${t("dgn.replayBtn")} ${rf}` : t("dgn.replayBtn");
+    dungeonSettingsBtn.classList.toggle("on", autoExplore.on || rf > 0);
+    // .on shows SOMETHING is active but not what — the title says which
+    const parts = [];
+    if (rf > 0) parts.push(`${t("run.replay")} ${rf}`);
+    if (autoExplore.on) parts.push(t("dgn.autoTitle"));
+    dungeonSettingsBtn.title = parts.join(" / ");
 };
 
-const showReplayModal = () => {
+// Exploration settings: floor replay picker + auto-explore controls, one modal
+const showDungeonSettingsModal = () => {
     // Can't switch floors mid-fight. A pending decision panel is allowed:
     // confirming a floor change abandons it (see applyReplayFloor).
     if (player.inCombat) {
@@ -90,40 +97,68 @@ const showReplayModal = () => {
     dimDungeon.style.filter = "brightness(50%)";
     defaultModalElement.style.display = "flex";
 
-    const curFloor = dungeon.progress.floor;
-    const floors = Object.keys(dungeon.clearedFloors || {}).map(Number).filter(f => f !== curFloor).sort((a, b) => a - b);
-    defaultModalElement.innerHTML = `
+    const cost = autoCfg().crystalPerHour ?? 5;
+    const hour = Math.max(1, autoCfg().hourSec ?? 3600);
+    const fmtSec = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    const gemIcon = '<i class="fas fa-gem" style="color:#7ec8e3"></i>';
+    // Body re-renders after a floor switch so the "current floor" option
+    // label and the floor list never go stale
+    const render = () => {
+        const curFloor = dungeon.progress.floor;
+        const floors = Object.keys(dungeon.clearedFloors || {}).map(Number).filter(f => f !== curFloor).sort((a, b) => a - b);
+        const pendingLv = (player.exp && player.exp.lvlGained) || 0;
+        defaultModalElement.innerHTML = `
     <div class="content">
         <div class="content-head">
-            <h3>${t("dgn.replayTitle")}</h3>
-            <p id="replay-close"><i class="fa fa-xmark"></i></p>
+            <h3>${t("dgn.settingsTitle")}</h3>
+            <p id="dset-close"><i class="fa fa-xmark"></i></p>
         </div>
-        <div class="row">
-            <p>${t("run.replay")}</p>
-            <select id="replay-select">
-                <option value="0">${t("run.replayOff")}</option>
-                <option value="${curFloor}" ${curFloor === dungeon.replayFloor ? "selected" : ""}>${tParams("dgn.replayCurrent", { floor: curFloor })}</option>
-                ${floors.map(f => `<option value="${f}" ${f === dungeon.replayFloor ? "selected" : ""}>${t("dgn.floor")} ${f}</option>`).join("")}
-            </select>
+        <p class="dset-sec">${t("run.replay")}</p>
+        <select id="dset-replay" class="dset-sel">
+            <option value="0">${t("run.replayOff")}</option>
+            <option value="${curFloor}" ${curFloor === dungeon.replayFloor ? "selected" : ""}>${tParams("dgn.replayCurrent", { floor: curFloor })}</option>
+            ${floors.map(f => `<option value="${f}" ${f === dungeon.replayFloor ? "selected" : ""}>${t("dgn.floor")} ${f}</option>`).join("")}
+        </select>
+        <p class="dset-sec">${t("dgn.autoTitle")}</p>
+        <p class="legacy-hint">${tParams("dgn.autoCost", { n: cost })}</p>
+        <p class="legacy-hint">${tParams("dgn.autoStatus", { t: fmtSec(autoExplore.secs), r: fmtSec(Math.max(0, hour - autoExplore.secs)) })}</p>
+        <div class="row auto-opt-row">
+            <p>${t("dgn.autoAbility")}</p>
+            <input type="checkbox" id="dset-ability" ${autoExplore.ability !== false ? "checked" : ""}>
         </div>
+        ${pendingLv > 0 ? `<div class="row auto-opt-row"><p>${tParams("dgn.autoPendingLv", { n: pendingLv })}</p><button id="dset-allocate">${t("dgn.autoAllocate")}</button></div>` : ""}
         <div class="button-container">
-            <button id="replay-confirm">${t("common.confirm")}</button>
+            <button id="dset-toggle">${autoExplore.on ? t("dgn.autoStop") : `${gemIcon} ${tParams("dgn.autoStart", { n: cost })}`}</button>
         </div>
     </div>`;
-
+        document.querySelector("#dset-close").onclick = () => { sfxDecline.play(); close(); };
+        document.querySelector("#dset-replay").onchange = function () {
+            applyReplayFloor(Number(this.value) || 0);
+            render();
+        };
+        document.querySelector("#dset-ability").onchange = function () {
+            autoExplore.ability = this.checked;
+            saveAuto();
+        };
+        const alloc = document.querySelector("#dset-allocate");
+        if (alloc) alloc.onclick = () => { sfxConfirm.play(); close(); lvlupPopup(); };
+        document.querySelector("#dset-toggle").onclick = () => {
+            if (setAutoExplore(!autoExplore.on)) { sfxConfirm.play(); close(); }
+        };
+    };
     const close = () => {
         defaultModalElement.style.display = "none";
         defaultModalElement.innerHTML = "";
-        dimDungeon.style.filter = "brightness(100%)";
+        // Keep the dim if auto-resolve just engaged a battle (combat owns it)
+        dimDungeon.style.filter = player.inCombat ? "brightness(50%)" : "brightness(100%)";
         continueExploring();
     };
-    document.querySelector("#replay-close").onclick = () => { sfxDecline.play(); close(); };
-    document.querySelector("#replay-confirm").onclick = () => {
-        const v = Number(document.querySelector("#replay-select").value) || 0;
-        applyReplayFloor(v);
-        close();
-    };
+    render();
 };
+
+dungeonSettingsBtn.addEventListener('click', function () {
+    showDungeonSettingsModal();
+});
 
 const applyReplayFloor = (v) => {
     const wasReplay = (dungeon.replayFloor || 0) > 0;
@@ -155,15 +190,126 @@ const applyReplayFloor = (v) => {
     if (dungeon.status.event) {
         dungeon.status.event = false;
         dungeon.action = 0;
+        autoChoice = null;
     }
     loadDungeonProgress();
-    updateReplayButton();
+    updateSettingsButton();
     saveData();
 };
 
-dungeonReplayBtn.addEventListener('click', function () {
-    showReplayModal();
-});
+// ========== Auto-explore (crystal-metered hands-off mode) ==========
+// autoExplore is a SETTINGS blob (localStorage "autoExplore", like
+// battleSpeed) — never part of the validated save. Cost model: 5 crystals
+// upfront buys the first hour; every further hourSec of ACTIVE exploring
+// costs another chunk. Pausing (exploring=false) pauses the meter too.
+let autoExplore = { on: false, secs: 0, ability: true };
+// Which live button auto would press on the pending decision panel —
+// set by each event branch; consumed once then cleared.
+let autoChoice = null;
+const autoCfg = () => ((typeof BAL !== "undefined" && BAL.auto) || {});
+const AUTO_LS_KEY = "autoExplore";
+const saveAuto = () => {
+    try { localStorage.setItem(AUTO_LS_KEY, JSON.stringify({ on: autoExplore.on, secs: autoExplore.secs, ability: autoExplore.ability !== false })); } catch (e) {}
+};
+const loadAuto = () => {
+    try {
+        const v = JSON.parse(localStorage.getItem(AUTO_LS_KEY));
+        if (v && typeof v === "object") {
+            autoExplore.on = !!v.on;
+            autoExplore.secs = Math.max(0, Math.floor(Number(v.secs) || 0));
+            autoExplore.ability = v.ability !== false;
+        }
+    } catch (e) {}
+};
+// Action line: while auto runs it owns the label (plus pending Lv picks);
+// otherwise restore the normal exploring/resting label.
+const updateAutoLabel = () => {
+    if (!dungeonAction) return;
+    if (autoExplore.on && dungeon.status.exploring) {
+        const pending = (player && player.exp && player.exp.lvlGained) || 0;
+        dungeonAction.innerHTML = t("dgn.autoRunning")
+            + (pending > 0 ? ` <span class="auto-lv">${tParams("dgn.autoPendingLv", { n: pending })}</span>` : "");
+    } else {
+        dungeonAction.innerHTML = dungeon.status.exploring ? t("dgn.exploring") : t("dgn.resting");
+    }
+};
+// Consume a pending decision panel via its stored policy. The inCombat and
+// endCombatAction guards matter: status.event stays true through combat AND
+// through the post-kill victory-pending window, and clicking/ignoring there
+// would open the event gate mid-fight or orphan the claim button.
+const autoResolvePending = () => {
+    if (!(dungeon.status.event && autoChoice && !player.inCombat && !endCombatAction)) return;
+    const sel = autoChoice;
+    autoChoice = null;
+    const b = document.querySelector(sel);
+    if (b && typeof b.onclick === "function") b.onclick();
+    else ignoreEvent(); // panel already re-rendered away — abandon safely
+};
+const setAutoExplore = (on) => {
+    if (on) {
+        const cost = autoCfg().crystalPerHour ?? 5;
+        if ((player.crystals || 0) < cost) { sfxDeny.play(); return false; }
+        player.crystals -= cost;
+        autoExplore.on = true;
+        autoExplore.secs = 0;
+        // Resolve a pending panel via policy BEFORE the log line — the
+        // addDungeonLog re-render would orphan its buttons
+        autoResolvePending();
+        addDungeonLog(tParams("dgn.autoOn", { n: cost }));
+    } else {
+        if (!autoExplore.on) return true;
+        autoExplore.on = false;
+        // Abandon a pending decision the same way applyReplayFloor does —
+        // logging below re-renders and would soft-lock the orphaned panel
+        if (dungeon.status.event && !player.inCombat && !endCombatAction) {
+            dungeon.status.event = false;
+            dungeon.action = 0;
+        }
+        autoChoice = null;
+        addDungeonLog(t("dgn.autoOff"));
+        // Level-up picks deferred during auto are offered as one batch now —
+        // mid-combat they stay deferred and the next exp gain re-triggers it
+        if (player && (player.exp.lvlGained || 0) > 0 && !player.inCombat) lvlupPopup();
+    }
+    saveAuto();
+    saveData();
+    updateSettingsButton();
+    updateAutoLabel();
+    return true;
+};
+// Runs inside the 1s dungeonCounter tick — state is re-validated every call,
+// so no timers can outlive death/pause (quality gate a).
+const autoTick = () => {
+    if (!autoExplore.on) return;
+    if (dungeon.status.exploring && !dungeon.status.paused && !playerDead) {
+        autoExplore.secs++;
+        const hour = Math.max(1, autoCfg().hourSec ?? 3600);
+        if (autoExplore.secs >= hour) {
+            const cost = autoCfg().crystalPerHour ?? 5;
+            if ((player.crystals || 0) >= cost) {
+                player.crystals -= cost;
+                autoExplore.secs -= hour;
+                addDungeonLog(tParams("dgn.autoCharged", { n: cost }));
+                saveData();
+            } else {
+                addDungeonLog(t("dgn.autoNoCrystal"));
+                setAutoExplore(false);
+                return;
+            }
+        }
+        if (autoExplore.secs % 5 === 0) saveAuto(); // persist — same 5s cadence as the throttled saveData above, so a reload loses at most a few seconds of meter
+        // Auto-claim combat victory FIRST — its status.event=true must not
+        // trip the panel resolver (the death button stays manual so the
+        // player sees the kill log before the run ends)
+        if (endCombatAction && !playerDead) {
+            const a = endCombatAction;
+            endCombatAction = null;
+            a();
+        }
+        autoResolvePending();
+    }
+    updateAutoLabel();
+};
 
 // Sets up the initial dungeon
 const initialDungeonLoad = () => {
@@ -254,6 +400,11 @@ const initialDungeonLoad = () => {
         updateDungeonLog();
     }
     loadDungeonProgress();
+    // Auto-explore is a persisted setting (like battleSpeed): the meter and
+    // ON state survive reloads, pending choice tokens never do
+    autoChoice = null;
+    loadAuto();
+    updateSettingsButton();
     dungeonAction.innerHTML = t("dgn.resting");
     dungeonActivity.innerHTML = t("dgn.explore");
     dungeonTime.innerHTML = formatDayTime(dungeon.statistics.runtime);
@@ -289,6 +440,7 @@ const dungeonCounter = () => {
     // debounced cloud push they arm isn't free. Everything else calls
     // saveData() on change anyway.
     if (dungeon.statistics.runtime % 5 === 0) saveData();
+    autoTick();
 }
 
 // Loads the floor and room count
@@ -324,7 +476,7 @@ const loadDungeonProgress = () => {
     dungeon.curseBand = band;
     floorCount.innerHTML = `${t("dgn.floor")} ${dungeon.progress.floor}`;
     updateRoomKillLabel();
-    updateReplayButton();
+    updateSettingsButton();
 }
 
 // ========== Events in the Dungeon ==========
@@ -361,6 +513,7 @@ const dungeonEvent = () => {
         switch (event) {
             case "nextroom":
                 dungeon.status.event = true;
+                autoChoice = "#choice1"; // auto: always enter (mimic/chest/empty roll inside)
                 choices = `
                     <div class="decision-panel">
                         <button id="choice1">${t("dgn.c.enter")}</button>
@@ -399,6 +552,7 @@ const dungeonEvent = () => {
                                     <button id="choice2">${t("dgn.c.ignore")}</button>
                                 </div>`;
                             addDungeonLog(t("dgn.log.roomChest"), choices);
+                            autoChoice = "#choice1"; // auto: open the room chest too
                             document.querySelector("#choice1").onclick = function () {
                                 chestEvent();
                             }
@@ -420,6 +574,7 @@ const dungeonEvent = () => {
                 break;
             case "treasure":
                 dungeon.status.event = true;
+                autoChoice = "#choice1"; // auto: open chests
                 choices = `
                     <div class="decision-panel">
                         <button id="choice1">${t("dgn.c.openChest")}</button>
@@ -438,6 +593,7 @@ const dungeonEvent = () => {
                 break;
             case "enemy":
                 dungeon.status.event = true;
+                autoChoice = "#choice1"; // auto: always engage
                 choices = `
                     <div class="decision-panel">
                         <button id="choice1">${t("dgn.c.engage")}</button>
@@ -460,6 +616,7 @@ const dungeonEvent = () => {
                 eventRoll = _bsPool.length ? _bsPool[Math.floor(Math.random() * _bsPool.length)] : "nothing";
                 if (eventRoll === "offer") {
                     dungeon.status.event = true;
+                    autoChoice = "#choice2"; // auto: never spend gold on blessings silently
                     blessingValidation();
                     const _bl = blessingCfg();
                     let cost = player.blessing * ((_bl.costScale ?? 500) * (player.blessing * (_bl.costRate ?? 0.5))) + (_bl.costBase ?? 750);
@@ -495,6 +652,7 @@ const dungeonEvent = () => {
                 eventRoll = randomizeNum(1, 7);
                 if (eventRoll == 1) {
                     dungeon.status.event = true;
+                    autoChoice = "#choice1"; // auto: enter the mysterious boss (user chose both-enter)
                     choices = `
                             <div class="decision-panel">
                                 <button id="choice1">${t("dgn.c.enter")}</button>
@@ -524,6 +682,7 @@ const challengeCfg = () => ((typeof BAL !== "undefined" && BAL.challenge) || {})
 const blacksmithReady = () => Math.random() < (dungeonEventsCfg().blacksmithChance ?? 0.03);
 const blacksmithEvent = () => {
     dungeon.status.event = true;
+    autoChoice = "#choice2"; // auto: skip the shop (it needs interactive input anyway)
     const choices = `
         <div class="decision-panel">
             <button id="choice1">${t("dgn.c.visit")}</button>
@@ -587,6 +746,7 @@ const specialBossBattle = () => {
 const challengeReady = () => !(dungeon.replayFloor > 0) && Math.random() < (dungeonEventsCfg().challengeChance ?? 0.01);
 const challengeEvent = () => {
     dungeon.status.event = true;
+    autoChoice = "#choice1"; // auto: enter the challenge room (user chose both-enter)
     const choices = `
         <div class="decision-panel">
             <button id="choice1">${t("dgn.c.enter")}</button>
@@ -706,6 +866,7 @@ const statBlessing = () => {
 // Picks are permanent until the difficulty band changes.
 const warhornEvent = () => {
     dungeon.status.event = true;
+    autoChoice = "#wh-ignore"; // auto: never buff enemies silently
     dungeon.warhorn = dungeon.warhorn || { hp: 0, atk: 0, def: 0 };
     const labels = { hp: "HP", atk: "ATK", def: "DEF" };
     const rewardPct = Math.round((warhornRewardMult() - 1) * 100);
@@ -741,6 +902,7 @@ const warhornGain = (stat) => {
 const ignoreEvent = () => {
     sfxConfirm.play();
     dungeon.status.event = false;
+    autoChoice = null;
     addDungeonLog(t("dgn.log.ignore"));
 }
 

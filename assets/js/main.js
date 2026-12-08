@@ -331,7 +331,7 @@ window.addEventListener("load", function () {
             </div>
             <button id="player-menu"><i class="fas fa-user"></i>${player.name}</button>
             <button id="stats">${t("menu.run")}</button>
-            <button id="volume-btn">${t("menu.settings")}</button>
+            <button id="volume-btn">${t("menu.volume")}</button>
             <button id="transfer-btn">${t("menu.transfer")}<span id="tr-badge" class="tr-badge" style="visibility:hidden"></span></button>
             <button id="cloud-btn">${t("menu.cloud")}</button>
             <button id="lang-btn">${t("menu.lang")}: ${LANG === "ja" ? "日本語" : "English"}</button>
@@ -733,7 +733,7 @@ const enterDungeon = () => {
             saveData();
         }
         loadDungeonProgress();
-        updateReplayButton();
+        updateSettingsButton();
     }
     if (player.inCombat) {
         // Restore the in-progress enemy, but only if the save actually contains

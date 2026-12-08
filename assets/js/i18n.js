@@ -39,9 +39,22 @@ const STRINGS = {
     "dgn.room":             { en: "Room", ja: "ルーム" },
     "dgn.killReq":          { en: "foes {k}/{n}", ja: "敵 {k}/{n}" },
     "dgn.dayTime":          { en: "Day {d} {t}", ja: "{d}日 {t}" },
-    "dgn.replayBtn":        { en: "Replay", ja: "周回" },
-    "dgn.replayTitle":      { en: "Floor Replay", ja: "階層周回" },
     "dgn.replayCurrent":    { en: "This floor ({floor})", ja: "現在のフロア（{floor}）" },
+    "dgn.settingsBtn":      { en: "Settings", ja: "設定" },
+    "dgn.settingsTitle":    { en: "Explore Settings", ja: "探索設定" },
+    "dgn.autoTitle":        { en: "Auto-Explore", ja: "オート探索" },
+    "dgn.autoCost":         { en: "Costs {n} crystals on start + every hour of active auto time (pausing also pauses the meter)", ja: "開始時+実働1時間ごとにクリスタル{n}を消費（停止中はメーターも停止）" },
+    "dgn.autoStatus":       { en: "Auto time {t} / next charge in {r}", ja: "オート累計 {t} / 次課金まで {r}" },
+    "dgn.autoAbility":      { en: "Auto-cast abilities when ready", ja: "アビリティを使用可能になり次第自動発動" },
+    "dgn.autoStart":        { en: "Start ({n})", ja: "開始（{n}）" },
+    "dgn.autoStop":         { en: "Stop", ja: "停止" },
+    "dgn.autoRunning":      { en: "Auto-exploring...", ja: "オート探索中..." },
+    "dgn.autoPendingLv":    { en: "+{n} Lv pick(s) pending", ja: "Lv+{n}の振り分け保留中" },
+    "dgn.autoAllocate":     { en: "Allocate", ja: "振り分け" },
+    "dgn.autoOn":           { en: "Auto-explore ON (-{n} crystals)", ja: "オート探索を開始しました（クリスタル-{n}）" },
+    "dgn.autoOff":          { en: "Auto-explore OFF", ja: "オート探索を停止しました" },
+    "dgn.autoCharged":      { en: "Auto-explore: -{n} crystals (1h)", ja: "オート探索: クリスタル-{n}（1時間分）" },
+    "dgn.autoNoCrystal":    { en: "Auto-explore stopped: not enough crystals", ja: "クリスタル不足のためオート探索を停止しました" },
 
     // ---- Stats panel ----
     "stats.title":          { en: "Stats", ja: "ステータス" },
@@ -630,10 +643,11 @@ const applyStaticI18n = () => {
     // Dungeon header controls reflect current pause state
     if (typeof dungeon !== "undefined" && dungeonActivity) {
         dungeonActivity.textContent = dungeon.status.paused ? t("dgn.explore") : t("dgn.pause");
-        if (typeof updateReplayButton === "function") updateReplayButton();
+        if (typeof updateSettingsButton === "function") updateSettingsButton();
         if (typeof loadDungeonProgress === "function") loadDungeonProgress();
         if (typeof dungeonAction !== "undefined" && dungeonAction) {
             dungeonAction.textContent = dungeon.status.paused ? t("dgn.resting") : t("dgn.exploring");
         }
+        if (typeof updateAutoLabel === "function") updateAutoLabel();
     }
 };

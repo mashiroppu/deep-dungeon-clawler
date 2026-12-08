@@ -77,7 +77,9 @@ const playerExpGain = () => {
     while (player.exp.expCurr >= player.exp.expMax && player.lvl < levelCap()) {
         playerLvlUp();
     }
-    if (leveled) {
+    // Auto-explore defers the pick batch: lvlGained keeps accumulating and
+    // turning auto off (or the modal's Allocate button) opens one bulk popup
+    if (leveled && !(typeof autoExplore !== "undefined" && autoExplore.on)) {
         lvlupPopup();
     }
     checkAbilityUnlocks(prevAbilities);

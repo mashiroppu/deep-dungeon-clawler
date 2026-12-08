@@ -1436,6 +1436,102 @@ button:active {
     box-shadow: 0 1px 0 #0a0a10;
 }
 
+/* ---- Login bonus: 7-day stamp card ---- */
+.lb-streak {
+    font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    font-size: 0.72rem;
+    color: #ffb45c;
+    text-shadow: 0 1px 0 #000;
+    margin: 0.4rem 0 1.25rem;
+}
+.lb-streak i { color: #ff7a3c; }
+.lb-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    justify-content: center;
+    margin: 0.5rem 0 0.9rem;
+}
+.lb-cell {
+    position: relative;
+    width: 1.9rem;
+    height: 2.4rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    border: 1px solid var(--panel-edge);
+    background: linear-gradient(180deg, rgba(34, 34, 52, 0.9), rgba(18, 18, 28, 0.95));
+    border-radius: 2px;
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+}
+.lb-mark { font-size: 0.8rem; }
+.lb-num {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.45rem;
+    color: var(--ink);
+    opacity: 0.8;
+}
+.lb-done {
+    border-color: var(--gold-dim);
+    background: linear-gradient(180deg, #3a2f14, #241a10);
+}
+.lb-done .lb-mark { color: var(--gold); text-shadow: 0 0 6px rgba(212, 175, 55, 0.6); }
+.lb-done .lb-num { color: var(--gold); opacity: 1; }
+.lb-today {
+    border-color: var(--gold);
+    box-shadow: 0 0 8px rgba(212, 175, 55, 0.55), inset 0 0 8px rgba(212, 175, 55, 0.2);
+    /* One-shot press-in sells the stamp moment, then settles into idle pulse */
+    animation: lb-stampin 0.28s ease-out, lb-pulse 1.2s ease-in-out 0.35s infinite;
+}
+.lb-today .lb-mark { color: #7ec8e3; text-shadow: 0 0 8px rgba(126, 200, 227, 0.7); }
+.lb-today .lb-num { color: #fff; opacity: 1; }
+.lb-future { opacity: 0.4; }
+.lb-future .lb-mark { color: #6a6a80; }
+.lb-bonus .lb-mark { color: var(--gold-dim); }
+.lb-bonus.lb-done .lb-mark,
+.lb-bonus.lb-today .lb-mark { color: var(--gold); }
+.lb-tag {
+    position: absolute;
+    top: -0.75rem;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    font-size: 0.38rem;
+    color: var(--gold);
+    text-shadow: 0 1px 0 #000;
+    white-space: nowrap;
+}
+.lb-bonus-line {
+    color: #ffd24a;
+    text-shadow: 0 0 10px rgba(255, 210, 74, 0.35);
+    margin: 0.3rem 0;
+}
+.lb-total {
+    font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    font-size: 0.85rem;
+    color: var(--gold);
+    text-shadow: 0 2px 0 #000, 0 0 12px rgba(212, 175, 55, 0.3);
+    margin: 0.5rem 0;
+}
+@keyframes lb-pulse {
+    50% { box-shadow: 0 0 16px rgba(212, 175, 55, 0.85), inset 0 0 10px rgba(212, 175, 55, 0.3); }
+}
+@keyframes lb-stampin {
+    0% { transform: scale(1.6); filter: brightness(2.2); }
+    100% { transform: scale(1); filter: brightness(1); }
+}
+/* Complete card (streak past the milestone): the streak number is what
+   advanced today — one bright flare on the streak line keeps the claim
+   moment alive without pretending a cell was stamped */
+.lb-flare {
+    animation: lb-flare 0.55s ease-out 1;
+}
+@keyframes lb-flare {
+    30% { text-shadow: 0 1px 0 #000, 0 0 18px rgba(255, 180, 92, 0.9); }
+}
+
 /* ---- HP / EXP bars: smooth JRPG-style gradients ---- */
 .empty-bar.bb-hp {
     position: relative;
@@ -1816,6 +1912,20 @@ html, body {
     font-size: 0.96rem;
     padding: 0.45rem 0.7rem 0.5rem;
 }
+/* Selective-sell count/gold: fixed reserved width so marking items never
+   reflows the header row (label prefix stays, only this span's text varies) */
+#sell-all .sell-sel-info {
+    display: inline-block;
+    /* sized for the worst realistic label: " (99) 999.9M" + coin icon ≈ 7.3rem */
+    min-width: 7.5rem;
+    text-align: left;
+}
+/* Select-mode toggle ON state (preset-btn.on recipe: gold border + gold text) */
+#sell-select-mode.on {
+    border-color: #ffd700;
+    color: #ffd700;
+    background: linear-gradient(180deg, #3d3d58 0%, #26263a 100%);
+}
 
 /* Inventory control bar: selects share leftover width, buttons never wrap
    (otherwise the auto-salvage label collapses into a vertical button) */
@@ -1823,6 +1933,13 @@ html, body {
     flex: 1 1 0;
     min-width: 0;
     width: auto;
+    /* shave 0.2rem off each filter box (0.1rem per side) to ease crowding */
+    margin: 0 0.1rem;
+}
+/* Rarity filter is disabled (not hidden) while in select mode */
+#inventory .content-head select:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 #inventory .content-head button {
     flex-shrink: 0;

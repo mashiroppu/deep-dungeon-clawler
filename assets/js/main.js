@@ -52,23 +52,42 @@ const showLoginBonusModal = (reward) => {
     sfxItem.play();
     const dimTarget = document.querySelector("#title-screen");
     if (dimTarget) dimTarget.style.filter = "brightness(50%)";
+    // Stamp card: one cell per streak day, cycling each streakDays run.
+    // Today's cell is the claimed stamp; earlier cells are stamped, later
+    // cells dimmed; the last cell carries the milestone gift. Once the
+    // milestone is passed (streak > days) the card renders fully stamped —
+    // the bonus only fires on the exact milestone day, so a dimmed gift on
+    // a fresh-looking card would promise a reward that can't be claimed.
+    const days = Math.max(1, Math.floor(Number(reward.streakDays) || 7));
+    const complete = reward.streak > days;
+    const pos = ((Math.max(1, reward.streak) - 1) % days) + 1;
+    let cells = "";
+    for (let i = 1; i <= days; i++) {
+        const isBonus = i === days;
+        const state = complete || i < pos ? "lb-done" : i === pos ? "lb-today" : "lb-future";
+        const icon = complete ? (isBonus ? "fa-gift" : "fa-check") : (i < pos ? "fa-check" : isBonus ? "fa-gift" : "fa-gem");
+        cells += `<div class="lb-cell ${state}${isBonus ? " lb-bonus" : ""}"><i class="fa ${icon} lb-mark"></i><span class="lb-num">${i}</span>${!complete && i === pos ? `<span class="lb-tag">${t("login.today")}</span>` : ""}</div>`;
+    }
     defaultModalElement.style.display = "flex";
     defaultModalElement.innerHTML = `
     <div class="content" id="login-bonus-tab">
         <div class="content-head">
             <h3><i class="fas fa-gem" style="color:#7ec8e3"></i> ${t("login.title")}</h3>
         </div>
-        <p>${tParams("login.daily", { n: reward.daily })}</p>
-        ${reward.bonus > 0 ? `<p>${tParams("login.streakBonus", { days: reward.streakDays, n: reward.bonus })}</p>` : ""}
-        <p><b>${tParams("login.total", { n: reward.amount })}</b></p>
-        <p class="legacy-hint">${tParams("login.streak", { n: reward.streak, s: reward.streak === 1 ? "" : "s" })}</p>
-        ${reward.streak < reward.streakDays ? `<p class="legacy-hint">${tParams("login.next", { days: reward.streakDays, n: reward.milestoneBonus })}</p>` : ""}
+        <p class="lb-streak${complete ? " lb-flare" : ""}"><i class="fa fa-fire"></i> ${tParams("login.streak", { n: reward.streak, s: reward.streak === 1 ? "" : "s" })}</p>
+        <div class="lb-grid">${cells}</div>
+        ${reward.bonus > 0
+            ? `<p class="lb-bonus-line"><i class="fa fa-gift"></i> ${tParams("login.streakBonus", { days: reward.streakDays, n: reward.bonus })}</p>`
+            : complete
+                ? `<p class="legacy-hint">${tParams("login.daily", { n: reward.daily })}</p>`
+                : `<p class="legacy-hint">${tParams("login.next", { days: reward.streakDays, n: reward.milestoneBonus })}</p>`}
+        <p class="lb-total">${tParams("login.total", { n: reward.amount })}</p>
         <div class="button-container">
             <button id="login-bonus-close">${t("common.close")}</button>
         </div>
     </div>`;
     const tab = document.querySelector("#login-bonus-tab");
-    if (tab) tab.style.width = "15rem";
+    if (tab) tab.style.width = "19rem";
     document.querySelector("#login-bonus-close").onclick = () => {
         sfxConfirm.play();
         defaultModalElement.style.display = "none";

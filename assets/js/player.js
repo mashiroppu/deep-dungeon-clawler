@@ -211,6 +211,38 @@ const openInventory = () => {
     dimDungeon.style.filter = "brightness(50%)";
 
     sellAllElement.onclick = function () {
+        // Select mode: the same button sells only the marked items instead
+        if (sellSelectMode) {
+            const _sel = sellSelectedCount();
+            if (!_sel.n) { sfxDeny.play(); return; }
+            sfxOpen.play();
+            openInv.style.filter = "brightness(50%)";
+            defaultModalElement.style.display = "flex";
+            defaultModalElement.innerHTML = `
+            <div class="content">
+                <p>${tParams("inv.sellSelQ", { n: _sel.n })}</p>
+                <div class="button-container">
+                    <button id="sell-confirm">${t("inv.sellSel")}</button>
+                    <button id="sell-cancel">${t("common.cancel")}</button>
+                </div>
+            </div>`;
+            document.querySelector('#sell-confirm').onclick = function () {
+                sellSelected(sellSelectedUids);
+                sellSelectedUids.clear();
+                updateSellSelectedLabel();
+                defaultModalElement.style.display = "none";
+                defaultModalElement.innerHTML = "";
+                openInv.style.filter = "brightness(100%)";
+                showInventory();
+            };
+            document.querySelector('#sell-cancel').onclick = function () {
+                sfxDecline.play();
+                defaultModalElement.style.display = "none";
+                defaultModalElement.innerHTML = "";
+                openInv.style.filter = "brightness(100%)";
+            };
+            return;
+        }
         sfxOpen.play();
         openInv.style.filter = "brightness(50%)";
         let rarity = sellRarityElement.value;
@@ -266,43 +298,20 @@ const openInventory = () => {
         sfxOpen.play();
         sellSelectMode = !sellSelectMode;
         if (!sellSelectMode) sellSelectedUids.clear();
-        sellSelectModeElement.innerHTML = sellSelectMode ? t("inv.selectOn") : t("inv.select");
+        // Static label + gold "on" state: no reflow, and the rarity filter is
+        // disabled (it's ignored while in select mode) so it doesn't look live
+        sellSelectModeElement.classList.toggle("on", sellSelectMode);
+        sellRarityElement.disabled = sellSelectMode;
+        updateSellSelectedLabel();
         showInventory();
-    };
-    if (sellSelectedBtnElement) sellSelectedBtnElement.onclick = function () {
-        const _sel = sellSelectedCount();
-        if (!_sel.n) { sfxDeny.play(); return; }
-        sfxOpen.play();
-        openInv.style.filter = "brightness(50%)";
-        defaultModalElement.style.display = "flex";
-        defaultModalElement.innerHTML = `
-        <div class="content">
-            <p>${tParams("inv.sellSelQ", { n: _sel.n })}</p>
-            <div class="button-container">
-                <button id="sell-confirm">${t("inv.sellSel")}</button>
-                <button id="sell-cancel">${t("common.cancel")}</button>
-            </div>
-        </div>`;
-        document.querySelector('#sell-confirm').onclick = function () {
-            sellSelected(sellSelectedUids);
-            sellSelectedUids.clear();
-            updateSellSelectedLabel();
-            defaultModalElement.style.display = "none";
-            defaultModalElement.innerHTML = "";
-            openInv.style.filter = "brightness(100%)";
-            showInventory();
-        };
-        document.querySelector('#sell-cancel').onclick = function () {
-            sfxDecline.play();
-            defaultModalElement.style.display = "none";
-            defaultModalElement.innerHTML = "";
-            openInv.style.filter = "brightness(100%)";
-        };
     };
     if (equipBestElement) equipBestElement.onclick = function () {
         equipBest();
         updateSellSelectedLabel();
     };
+    // Select mode persists across close/reopen — restore dependent states
+    sellRarityElement.disabled = sellSelectMode;
+    if (sellSelectModeElement) sellSelectModeElement.classList.toggle("on", sellSelectMode);
     updateSellSelectedLabel();
     // The modal was hidden during prior playerLoadStats() calls, so its
     // lists are stale — render them now that it is open.

@@ -103,10 +103,12 @@ const loadGame = () => {
 ;hydratePlayer(); hydrateDungeon(); // boot-order hydration (was eval-time via localStorage)
 globalThis.__test = {
     initialDungeonLoad, loadDungeonProgress, progressReset, objectValidation,
-    maxDiffTier, levelUpItem, lvUpCost, saveData, claimDailyLoginBonus,
+    maxDiffTier, levelUpItem, lvUpCost, saveData, claimDailyLoginBonus, showLoginBonusModal,
     hydratePlayer, hydrateDungeon, transferSecret, updateTransferBadge,
     createEquipment, AFFIXES, rescaleItemStats,
     rollRoomKillReq, resetRoomKillQuota, incrementRoom, dungeonEvent, hpValidation,
+    updateSellSelectedLabel, sellSelectedUids, tagCharLimit,
+    get sellSelectMode() { return sellSelectMode; }, set sellSelectMode(v) { sellSelectMode = v; },
     set enemy(v) { enemy = v; }, set enemyDead(v) { enemyDead = v; },
     get dungeon() { return dungeon; },
     get player() { return player; },
@@ -287,6 +289,17 @@ reward = T.claimDailyLoginBonus(new Date(2026, 0, 10)); // Jan 9 missing
 ok(reward.streak === 1 && reward.amount === 50, `missed day resets streak to 1 (got ${reward.streak})`);
 for (let d = 11; d <= 16; d++) reward = T.claimDailyLoginBonus(new Date(2026, 0, d));
 ok(reward.streak === 7 && reward.bonus === 100, "milestone can be earned again after a reset/rebuilt streak");
+// Stamp-card modal renders the claim state (Howls already stub-inited by loadGame)
+T.showLoginBonusModal(reward); // streak 7 milestone claim
+const lb = document.querySelector("#defaultModal");
+ok(lb.innerHTML.includes('id="login-bonus-tab"'), "stamp modal renders");
+ok((lb.innerHTML.match(/lb-cell/g) || []).length === 7, `stamp card has 7 cells (got ${(lb.innerHTML.match(/lb-cell/g) || []).length})`);
+ok(lb.innerHTML.includes("lb-today") && lb.innerHTML.includes("fa-gift") && lb.innerHTML.includes("lb-tag"), "day-7 cell is today+gift tagged");
+ok(lb.innerHTML.includes("lb-done"), "earlier days render stamped");
+// streak 8 (past milestone): card renders fully stamped — no fake pending gift
+T.showLoginBonusModal({ claimed: true, streak: 8, amount: 50, daily: 50, bonus: 0, streakDays: 7, milestoneBonus: 100 });
+ok(!lb.innerHTML.includes("lb-today") && !lb.innerHTML.includes("lb-future"), "post-milestone card shows all stamped (no misleading pending gift)");
+ok(lb.innerHTML.includes("login") || lb.innerHTML.includes("legacy-hint"), "post-milestone hint shows daily line");
 
 // ---------- Test 7: room kill quota (door gate) ----------
 console.log("Test 7: room kill quota");
@@ -369,6 +382,26 @@ T.updateTransferBadge(0);
 ok(badge.style.visibility === "hidden" && badge.textContent === "0", "badge hides at count 0");
 T.updateTransferBadge(12);
 ok(badge.textContent === "9+", `badge caps at 9+ (got "${badge.textContent}")`);
+
+// ---------- Test 9: merged sell button + tag length ----------
+console.log("Test 9: merged sell button + tag char limit");
+// In select mode the single Sell button becomes the selective-sell button
+T.sellSelectMode = true;
+T.updateSellSelectedLabel();
+ok(elements.get("#sell-all").innerHTML.startsWith("Sell Sel.") && elements.get("#sell-all").innerHTML.includes("sell-sel-info"), `sell-all shows selective label in select mode (got "${elements.get("#sell-all").innerHTML}")`);
+// With a selected item the label carries count + gold
+T.player.inventory.equipment.push(JSON.stringify({ uid: "u-test", value: 123, rarity: "Common", type: "Weapon", locked: false }));
+T.sellSelectedUids.add("u-test");
+T.updateSellSelectedLabel();
+ok(elements.get("#sell-all").innerHTML.includes("(1)"), `sell-all shows selected count (got "${elements.get("#sell-all").innerHTML}")`);
+// Leaving select mode restores the normal Sell label
+T.sellSelectMode = false;
+T.sellSelectedUids.clear();
+T.updateSellSelectedLabel();
+ok(elements.get("#sell-all").innerHTML === "Sell", `sell-all restores Sell label (got "${elements.get("#sell-all").innerHTML}")`);
+// Tag limit: Japanese/full-width chars cap at 8, ASCII keeps 9
+ok(T.tagCharLimit("あいうえおかきくけこ") === 8 && T.tagCharLimit("abcdefghi") === 9, "ja tags cap at 8, ascii at 9");
+ok(T.tagCharLimit("abcあ") === 8, "mixed tag containing ja caps at 8");
 
 console.log(`\nALL PROGRESSION TESTS PASSED (${passed} assertions)`);
 process.exit(0);

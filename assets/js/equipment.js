@@ -703,7 +703,7 @@ const showItemInfo = (item, icon, type, i) => {
                     ${curTags.map((tg, ti) => `<span class="tag-badge">${tg}<b class="tag-x" data-untag="${ti}">×</b></span>`).join("")}
                 </div>
                 <div class="tag-add-row">
-                    <input type="text" id="tag-input" list="tag-suggest" maxlength="9" placeholder="${t("eq.tagPh")}" autocomplete="off">
+                    <input type="text" id="tag-input" list="tag-suggest" maxlength="9" placeholder="${t("eq.tagPh")}" autocomplete="off" oninput="this.maxLength = tagCharLimit(this.value); if (this.value.length > this.maxLength) this.value = this.value.slice(0, this.maxLength);">
                     <datalist id="tag-suggest">${[...allTags].sort().map(tg => `<option value="${tg}">`).join("")}</datalist>
                     <button id="tag-add">+</button>
                 </div>
@@ -721,7 +721,8 @@ const showItemInfo = (item, icon, type, i) => {
                 };
             });
             const addTag = () => {
-                const v = document.querySelector("#tag-input").value.trim().slice(0, 9).replace(/[<>]/g, "");
+                const raw = document.querySelector("#tag-input").value.trim().replace(/[<>]/g, "");
+                const v = raw.slice(0, tagCharLimit(raw));
                 if (!v || curTags.length >= 3 || curTags.some(tg => tg.toLowerCase() === v.toLowerCase())) { sfxDeny.play(); return; }
                 curTags.push(v);
                 item.tags = curTags;
@@ -757,6 +758,10 @@ const showItemInfo = (item, icon, type, i) => {
         continueExploring();
     };
 }
+
+// Tags containing Japanese/full-width chars are capped at 8 chars (wide
+// glyphs crowd the badge row); ASCII-only tags keep the 9-char limit.
+const tagCharLimit = (s) => /[぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/.test(s) ? 8 : 9;
 
 // Collect every tag used on inventory/equipped items (for filter + suggestions)
 const allItemTags = () => {
@@ -794,11 +799,16 @@ const sellSelectedCount = () => {
     }
     return { n, gold };
 };
+// The single Sell button doubles as the selective-sell button while
+// sellSelectMode is on — its label then shows the live count/gold total.
+// The count/gold lives in a fixed-width span so marking items can't reflow
+// the header row (project rule: no layout jank).
 const updateSellSelectedLabel = () => {
-    const btn = document.getElementById("sell-selected-btn");
+    const btn = document.getElementById("sell-all");
     if (!btn) return;
+    if (!sellSelectMode) { btn.innerHTML = t("inv.sell"); return; }
     const { n, gold } = sellSelectedCount();
-    btn.innerHTML = n > 0 ? `${t("inv.sellSel")} (${n}) ${nFormatter(gold)}<i class="fas fa-coins" style="color: #FFD700;"></i>` : t("inv.sellSel");
+    btn.innerHTML = `${t("inv.sellSel")}<span class="sell-sel-info">${n > 0 ? ` (${n}) ${nFormatter(gold)}<i class="fas fa-coins" style="color: #FFD700;"></i>` : ""}</span>`;
 };
 
 const showInventory = () => {

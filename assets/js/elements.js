@@ -17,7 +17,6 @@ const sellAllElement = document.querySelector("#sell-all");
 const sellRarityElement = document.querySelector('#sell-rarity');
 const salvageCfgElement = document.querySelector("#salvage-cfg");
 const sellSelectModeElement = document.querySelector("#sell-select-mode");
-const sellSelectedBtnElement = document.querySelector("#sell-selected-btn");
 const equipBestElement = document.querySelector("#equip-best");
 const openInventoryElement = document.querySelector("#btn-open-inventory");
 const loadoutElement = document.querySelector("#btn-loadout");

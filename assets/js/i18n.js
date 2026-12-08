@@ -28,6 +28,7 @@ const STRINGS = {
     "login.streak":         { en: "Login streak: {n} day{s}", ja: "連続ログイン: {n}日" },
     "login.total":          { en: "Total: +{n} crystals", ja: "合計: クリスタル+{n}" },
     "login.next":           { en: "Reach {days} consecutive days for a +{n} crystal bonus.", ja: "{days}日連続でクリスタル+{n}のボーナス。" },
+    "login.today":          { en: "TODAY", ja: "今日" },
 
     // ---- Dungeon header ----
     "dgn.explore":          { en: "Explore", ja: "探索" },
@@ -57,8 +58,7 @@ const STRINGS = {
     "inv.select":           { en: "Select", ja: "選択" },
     "inv.sellSel":          { en: "Sell Sel.", ja: "選択売却" },
     "inv.sellSelQ":         { en: "Sell the {n} selected items?", ja: "選択した{n}個のアイテムを売却しますか？" },
-    "inv.equipBest":        { en: "Equip Best", ja: "最強装備" },
-    "inv.selectOn":         { en: "Selecting...", ja: "選択中..." },
+    "inv.equipBest":        { en: "Best", ja: "最強" },
 
     // ---- Menu modal ----
     "menu.title":           { en: "Menu", ja: "メニュー" },

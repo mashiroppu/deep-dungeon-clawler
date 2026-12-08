@@ -668,3 +668,187 @@ begin
 end;
 $$;
 grant execute on function public.save_game(text, jsonb, jsonb) to anon;
+
+-- =====================================================================
+-- RPC abuse throttling
+-- The anon key is public (it ships in the bundle), so anyone can call the
+-- RPCs in a loop without touching the game. Quotas can't be stolen — but
+-- unbounded writes could still exhaust free-tier storage/egress. These
+-- fixed-window counters bound the two real vectors: new-save-ID minting
+-- (fills the saves table) and player-ID minting (pollutes the directory).
+-- =====================================================================
+
+create table if not exists public.rpc_throttle (
+    key          text primary key,
+    window_start timestamptz not null,
+    count        int not null
+);
+
+alter table public.rpc_throttle enable row level security;
+
+-- Fixed-window check-and-increment. The row lock serializes concurrent
+-- calls so counts can't race; window expiry resets the counter.
+create or replace function public._throttle_ok(p_key text, p_limit int, p_window interval)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_start timestamptz;
+    v_count int;
+begin
+    insert into public.rpc_throttle (key, window_start, count)
+    values (p_key, now(), 0)
+    on conflict (key) do nothing;
+    select window_start, count into v_start, v_count
+        from public.rpc_throttle where key = p_key for update;
+    if v_start + p_window <= now() then
+        update public.rpc_throttle set window_start = now(), count = 1
+            where key = p_key;
+        return true;
+    end if;
+    if v_count >= p_limit then return false; end if;
+    update public.rpc_throttle set count = count + 1 where key = p_key;
+    return true;
+end;
+$$;
+
+-- Internal helpers are NOT RPCs: EXECUTE is granted to PUBLIC by default,
+-- AND Supabase's ALTER DEFAULT PRIVILEGES additionally grants EXECUTE to
+-- anon/authenticated at CREATE time — so revoking only PUBLIC leaves them
+-- callable as /rest/v1/rpc/* (an attacker could reset or burn the throttle
+-- counters). Revoke all three; definer functions still call them internally
+-- (EXECUTE is checked as the function owner, postgres).
+revoke execute on function public._throttle_ok(text, int, interval) from public, anon, authenticated;
+revoke all on public.rpc_throttle from public, anon, authenticated;
+revoke execute on function public._save_obj(jsonb, text) from public, anon, authenticated;
+revoke execute on function public._num_ok(jsonb, text, numeric) from public, anon, authenticated;
+revoke execute on function public.validate_game_save(jsonb) from public, anon, authenticated;
+revoke execute on function public.clean_profile(jsonb) from public, anon, authenticated;
+revoke execute on function public.item_shape_ok(jsonb) from public, anon, authenticated;
+
+-- Registration with a global mint cap. Only genuinely NEW IDs consume the
+-- quota — the idempotent same-secret retry above returns before this, so
+-- honest retries never get throttled.
+create or replace function public.register_player(p_id text, p_secret text, p_profile jsonb default '{}')
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_id text := lower(trim(p_id));
+    v_secret text;
+begin
+    if v_id !~ '^[a-z0-9_-]{3,16}$' then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if length(coalesce(p_secret, '')) < 16 then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+
+    select secret into v_secret from public.players where id = v_id;
+    if found then
+        if v_secret = p_secret then
+            return json_build_object('ok', true, 'id', v_id, 'existing', true);
+        end if;
+        return json_build_object('ok', false, 'error', 'taken');
+    end if;
+
+    -- 10 brand-new IDs per minute globally. A legit user registers once.
+    if not public._throttle_ok('register_new', 10, interval '1 minute') then
+        return json_build_object('ok', false, 'error', 'rate_limited');
+    end if;
+
+    insert into public.players (id, secret, profile)
+    values (v_id, p_secret, public.clean_profile(p_profile));
+    return json_build_object('ok', true, 'id', v_id, 'existing', false);
+exception
+    when unique_violation then
+        return json_build_object('ok', false, 'error', 'taken');
+end;
+$$;
+grant execute on function public.register_player(text, text, jsonb) to anon;
+
+-- Save-game with a minimum interval per ID plus a global cap on new IDs.
+-- throttle BEFORE validation: a burst gets rejected by the cheap check.
+create or replace function public.save_game(p_id text, p_data jsonb, p_flags jsonb default '{}'::jsonb)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_old jsonb;
+    v_updated timestamptz;
+    v_old_p jsonb;
+    v_new_p jsonb;
+    v_suspect int := 0;
+begin
+    if p_id is null or length(p_id) < 16 or length(p_id) > 64 then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if p_data is null or length(p_data::text) > 512000 then
+        return json_build_object('ok', false, 'error', 'too_large');
+    end if;
+
+    -- One locked row read serves both the throttle and the delta checks:
+    -- FOR UPDATE serializes concurrent same-ID saves so the interval check
+    -- can't be bypassed by parallel requests.
+    select data, updated_at into v_old, v_updated
+        from public.saves where id = p_id for update;
+    if found then
+        -- Min 1s between writes to the same save. Legit saves are >= 5s
+        -- apart; pagehide/visibilitychange can double-fire but carry an
+        -- identical snapshot, so the rejected duplicate loses nothing.
+        -- NULL updated_at (legacy rows) fails open — the upsert sets it.
+        if v_updated is not null and now() - v_updated < interval '1 second' then
+            return json_build_object('ok', false, 'error', 'rate_limited');
+        end if;
+    else
+        -- New-ID minting fills storage 512KB at a time; bound it globally.
+        if not public._throttle_ok('save_new', 10, interval '1 minute') then
+            return json_build_object('ok', false, 'error', 'rate_limited');
+        end if;
+    end if;
+
+    if not public.validate_game_save(p_data) then
+        return json_build_object('ok', false, 'error', 'bad_save');
+    end if;
+
+    if v_old is not null then
+        begin
+            v_old_p := public._save_obj(v_old, 'playerData');
+            v_new_p := public._save_obj(p_data, 'playerData');
+            if v_old_p is not null and v_new_p is not null
+               and (v_old_p -> '__invalid') is null and (v_new_p -> '__invalid') is null then
+                if coalesce((v_new_p ->> 'lvl')::numeric, 0) - coalesce((v_old_p ->> 'lvl')::numeric, 0) > 200 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+                if coalesce((v_new_p ->> 'crystals')::numeric, 0) - coalesce((v_old_p ->> 'crystals')::numeric, 0) > 5000 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+                if coalesce((v_new_p ->> 'kills')::numeric, 0) - coalesce((v_old_p ->> 'kills')::numeric, 0) > 500 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+            end if;
+        exception when others then
+            null; -- delta checks are best-effort; never block a save on them
+        end;
+    end if;
+
+    v_suspect := case when coalesce(p_flags ->> 'suspect', '') ~ '^\d{1,6}$'
+                      then least((p_flags ->> 'suspect')::int, 100000)
+                      else 0 end;
+
+    insert into public.saves (id, data, updated_at, suspicion)
+    values (p_id, p_data, now(), v_suspect)
+    on conflict (id) do update
+        set data = excluded.data,
+            updated_at = excluded.updated_at,
+            suspicion = greatest(public.saves.suspicion, excluded.suspicion);
+    return json_build_object('ok', true);
+end;
+$$;
+grant execute on function public.save_game(text, jsonb, jsonb) to anon;

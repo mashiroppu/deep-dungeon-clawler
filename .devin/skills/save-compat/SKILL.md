@@ -36,6 +36,7 @@ allowed-tools:
 - **dungeonData フィールド** → `dungeon.js initialDungeonLoad()` の numOr/clamp 群に追加。`roomLimit<=0` 等のソフトロック値は必ず下限クランプ
 - **enemyData フィールド** → `main.js enterDungeon()` の戦闘復帰バリデーション(image.name文字列・hp/hpMax有限・rewards有限)を確認
 - **アイテム/装備フィールド** → inventory/equipped配列を通じてセーブされる。equipment.js の生成側と equipmentInfo 表示側の両方を確認
+- **サーバー側(クラウドセーブ)** → `supabase/setup.sql` の `validate_game_save` は playerData のキーを許可リストで検査する。player に新フィールドを追加したら許可リストにも追加し、Supabase で setup.sql を再実行する(漏れると全セーブが `bad_save` で拒否される)
 
 ### 3. エッジケースの確認
 

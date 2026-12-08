@@ -503,10 +503,51 @@ declare
     v_item_txt text;
     v_key text;
 begin
+    -- Top level: exactly the snapshot keys cloudsave.js sends (JSON strings
+    -- or null). Unknown keys were a free 512KB blob slot per row.
+    if p_data is null or jsonb_typeof(p_data) <> 'object' then return false; end if;
+    for v_key in select k from jsonb_object_keys(p_data) k loop
+        if v_key not in ('playerData', 'dungeonData', 'enemyData') then return false; end if;
+        if jsonb_typeof(p_data -> v_key) not in ('string', 'null') then return false; end if;
+    end loop;
+
     -- playerData: required once present; object with bounded fields
     v_p := public._save_obj(p_data, 'playerData');
     if v_p is not null then
         if (v_p -> '__invalid') is not null then return false; end if;
+        -- Key allowlist = every field the client writes on `player`
+        -- (main.js creation + objectValidation + runtime state). ADDING A
+        -- PLAYER FIELD REQUIRES ADDING IT HERE, or every save is rejected.
+        for v_key in select k from jsonb_object_keys(v_p) k loop
+            if v_key <> all (array[
+                'name','lvl','stats','baseStats','equippedStats','bonusStats','tempStats',
+                'exp','inventory','wardedItems','storage','equipped','gold','crystals',
+                'loginBonus','playtime','kills','deaths','skills','ngPlus','inCombat',
+                'allocated','cls','difficulty','maxDiffTier','blessing','levelCapUpgrades',
+                'abilityRanks','abilityCds','abilityCharges','abilityRecs','abilityLoadout',
+                'abilityPresets','combatBuffs','hate','shield','hot','surgeNext',
+                'supporter','supporterId','salvage','transfer','crystalWard',
+                'lastRunResult','pendingStartFloor','pendingReplayFloor','reviveUsedBands',
+                'invulnUntil','invulnTrueUntil','momentumStacks','hunterStacks',
+                'burstStacks','bladeDanceStacks','secondWindUsed','adrenalineUsed',
+                'openerReady'
+            ]) then
+                return false;
+            end if;
+        end loop;
+        -- String caps: name is width-limited in the UI (16), item JSON strings
+        -- match send_item's 8000-byte cap, everything else is short state.
+        if (v_p ->> 'name') is not null and length(v_p ->> 'name') > 64 then return false; end if;
+        if exists (select 1 from jsonb_path_query(v_p - 'inventory' - 'wardedItems' - 'storage',
+                       'strict $.** ? (@.type() == "string")') s
+                   where length(s #>> '{}') > 2000) then
+            return false;
+        end if;
+        if exists (select 1 from jsonb_path_query(jsonb_build_array(v_p -> 'inventory', v_p -> 'wardedItems', v_p -> 'storage'),
+                       'strict $.** ? (@.type() == "string")') s
+                   where length(s #>> '{}') > 8000) then
+            return false;
+        end if;
         -- Note: 'exp' is a nested object ({expCurr,...}), not a number —
         -- checking it as numeric would reject every legit save.
         foreach v_key in array array['lvl','gold','crystals','kills','deaths','playtime','ngPlus','levelCapUpgrades','blessing'] loop
@@ -563,6 +604,10 @@ begin
     v_d := public._save_obj(p_data, 'dungeonData');
     if v_d is not null then
         if (v_d -> '__invalid') is not null then return false; end if;
+        if exists (select 1 from jsonb_path_query(v_d, 'strict $.** ? (@.type() == "string")') s
+                   where length(s #>> '{}') > 2000) then
+            return false;
+        end if;
         if (v_d -> 'progress') is not null then
             if jsonb_typeof(v_d -> 'progress') <> 'object' then return false; end if;
             foreach v_key in array array['floor','room','floorLimit','roomLimit'] loop
@@ -582,6 +627,10 @@ begin
     v_e := public._save_obj(p_data, 'enemyData');
     if v_e is not null then
         if (v_e -> '__invalid') is not null then return false; end if;
+        if exists (select 1 from jsonb_path_query(v_e, 'strict $.** ? (@.type() == "string")') s
+                   where length(s #>> '{}') > 2000) then
+            return false;
+        end if;
         if (v_e -> 'stats') is not null then
             if jsonb_typeof(v_e -> 'stats') <> 'object' then return false; end if;
             for v_key in select k from jsonb_object_keys(v_e -> 'stats') k loop
@@ -728,8 +777,120 @@ revoke execute on function public.validate_game_save(jsonb) from public, anon, a
 revoke execute on function public.clean_profile(jsonb) from public, anon, authenticated;
 revoke execute on function public.item_shape_ok(jsonb) from public, anon, authenticated;
 
--- Registration with a global mint cap. Only genuinely NEW IDs consume the
--- quota — the idempotent same-secret retry above returns before this, so
+-- ----- Per-caller new-ID quota + saves capacity -----
+-- A single global mint counter let one anonymous caller burn the whole
+-- quota every minute and lock every new player out. New IDs are now
+-- counted per caller first, with a larger global ceiling behind it.
+
+create index if not exists rpc_throttle_window_idx on public.rpc_throttle (window_start);
+
+-- Caller bucket from the client IP. cf-connecting-ip is set by Cloudflare
+-- in front of Supabase and overwritten on every request, so the client
+-- can't forge it (x-forwarded-for is deliberately NOT used: its leftmost
+-- entry is client-supplied). IPv6 is grouped by /64 — one host gets a
+-- whole /64 for free. Returns NULL when no usable IP is present.
+create or replace function public._caller_bucket()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+    v_raw text;
+    v_ip inet;
+begin
+    begin
+        v_raw := current_setting('request.headers', true)::json ->> 'cf-connecting-ip';
+        v_ip := nullif(trim(v_raw), '')::inet;
+    exception when others then
+        return null;
+    end;
+    if v_ip is null then return null; end if;
+    if family(v_ip) = 6 then return network(set_masklen(v_ip, 64))::text; end if;
+    return host(v_ip);
+end;
+$$;
+
+-- New-ID quota: p_per_caller per 10 minutes per caller bucket, then
+-- p_global per minute overall. Requests without an IP share one bucket
+-- capped at the old global rate (10/min), so a missing header never
+-- tightens things for honest players. A caller over its own quota is
+-- rejected BEFORE touching the global counter, so it can't drain it.
+create or replace function public._new_id_ok(p_kind text, p_per_caller int, p_global int)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_bucket text := public._caller_bucket();
+begin
+    if v_bucket is null then
+        if not public._throttle_ok(p_kind || ':noip', 10, interval '1 minute') then
+            return false;
+        end if;
+    elsif not public._throttle_ok(p_kind || ':ip:' || v_bucket, p_per_caller, interval '10 minutes') then
+        return false;
+    end if;
+    if not public._throttle_ok(p_kind, p_global, interval '1 minute') then
+        return false;
+    end if;
+    -- Per-caller counters are one row per IP; drop expired ones so the
+    -- throttle table itself can't grow without bound. Runs at most
+    -- p_global times a minute (only after the global check passed).
+    delete from public.rpc_throttle
+        where key like '%:ip:%' and window_start < now() - interval '1 hour';
+    return true;
+end;
+$$;
+
+-- Total-volume bounds for `saves` (Supabase free tier = 500MB database).
+-- New IDs stop at 50k rows or 300MB; past 400MB, existing rows may still
+-- be saved at the same or smaller size, but can't grow. Rate limits only
+-- slow minting down — these caps are what keep storage finite.
+create or replace function public._saves_capacity_ok(p_new_row boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+    if p_new_row then
+        return pg_total_relation_size('public.saves') < 300 * 1024 * 1024
+           and (select count(*) from public.saves) < 50000;
+    end if;
+    return pg_total_relation_size('public.saves') < 400 * 1024 * 1024;
+end;
+$$;
+
+-- Operator-only cleanup of abandoned saves (run manually from the SQL
+-- editor, e.g. `select public.prune_stale_saves(365);`). Never callable
+-- through the API, never scheduled automatically: there is no login, so a
+-- deleted save is gone for good. Minimum age 30 days as a safety net.
+create or replace function public.prune_stale_saves(p_days int)
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_deleted int;
+begin
+    delete from public.saves
+        where updated_at < now() - make_interval(days => greatest(coalesce(p_days, 365), 30));
+    get diagnostics v_deleted = row_count;
+    return v_deleted;
+end;
+$$;
+
+revoke execute on function public._caller_bucket() from public, anon, authenticated;
+revoke execute on function public._new_id_ok(text, int, int) from public, anon, authenticated;
+revoke execute on function public._saves_capacity_ok(boolean) from public, anon, authenticated;
+revoke execute on function public.prune_stale_saves(int) from public, anon, authenticated;
+
+-- Registration with a per-caller + global mint cap. Only genuinely NEW
+-- IDs consume the quota — the idempotent same-secret retry above returns before this, so
 -- honest retries never get throttled.
 create or replace function public.register_player(p_id text, p_secret text, p_profile jsonb default '{}')
 returns json
@@ -756,8 +917,9 @@ begin
         return json_build_object('ok', false, 'error', 'taken');
     end if;
 
-    -- 10 brand-new IDs per minute globally. A legit user registers once.
-    if not public._throttle_ok('register_new', 10, interval '1 minute') then
+    -- 5 brand-new IDs per caller per 10 min, 30/min globally. A legit
+    -- user registers once.
+    if not public._new_id_ok('register_new', 5, 30) then
         return json_build_object('ok', false, 'error', 'rate_limited');
     end if;
 
@@ -806,10 +968,23 @@ begin
         if v_updated is not null and now() - v_updated < interval '1 second' then
             return json_build_object('ok', false, 'error', 'rate_limited');
         end if;
+        -- Near the storage ceiling, rows may be rewritten but not grown.
+        if length(p_data::text) > length(v_old::text) and not public._saves_capacity_ok(false) then
+            return json_build_object('ok', false, 'error', 'capacity');
+        end if;
     else
-        -- New-ID minting fills storage 512KB at a time; bound it globally.
-        if not public._throttle_ok('save_new', 10, interval '1 minute') then
+        -- A brand-new character's first save is a few KB; 64KB leaves room
+        -- for a delayed first sync. Existing rows keep 512KB because a full
+        -- legit inventory (300+24+200 items) already serializes to ~375KB.
+        if length(p_data::text) > 65536 then
+            return json_build_object('ok', false, 'error', 'too_large');
+        end if;
+        -- New-ID minting: per-caller quota, global ceiling, total capacity.
+        if not public._new_id_ok('save_new', 5, 30) then
             return json_build_object('ok', false, 'error', 'rate_limited');
+        end if;
+        if not public._saves_capacity_ok(true) then
+            return json_build_object('ok', false, 'error', 'capacity');
         end if;
     end if;
 

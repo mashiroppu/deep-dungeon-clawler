@@ -17,7 +17,7 @@ const mustApprove = [
     "git status", "  git status  ", "git diff", "git diff --stat HEAD~1", "git log --oneline -5",
     "git show HEAD", "ls", "ls -la assets/js", "cat package.json", "pwd",
     "grep -rn objectValidation assets/js", "rg -n enterDungeon", "find . -name test_smoke.js -type f",
-    "node --version", "npm test", "npm run test", "npm run build", "npm ls",
+    "node --version", "npm ls",
 ];
 
 const mustNotApprove = [
@@ -28,6 +28,10 @@ const mustNotApprove = [
     "echo $(id)", "cat $(id)", "echo `id`", "ls `id`", "cat ${HOME}",
     "find . -delete", "find . -exec rm {} ;", "find . -execdir sh -c id ;", "find . -ok rm {} ;",
     "find . -okdir rm {} ;", "find . -fprint out.txt", "find . -fprintf out.txt %p",
+    // バックスラッシュはシェルが除去するので拒否オプションの偽装に使える
+    "find . -de\\lete", "find . -ex\\ec rm {} ;", "rg --p\\re=sh x", "git diff --out\\put=x", "cat C:\\x",
+    // リポジトリ定義スクリプトの実行
+    "npm test", "npm run test", "npm run build", "npm run test:phases",
     // リダイレクト
     "cat package.json > out.txt", "ls >> out.txt", "cat < /etc/passwd", "git log --oneline>x",
     // 引数オプションでの副作用

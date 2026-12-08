@@ -11,7 +11,8 @@
 
 // コマンド全体がこの文字だけで構成されていること（空白はスペース/タブのみ）。
 // シェル連結・置換・リダイレクト・グロブ展開・cmd.exe/PowerShell の展開記号を一切通さない。
-const SAFE_CHARS = /^[A-Za-z0-9_.\/\\:=,+~ \t-]+$/;
+// バックスラッシュも不可（bash が除去するため `-de\lete` が `-delete` として実行され、拒否リストを抜ける）。
+const SAFE_CHARS = /^[A-Za-z0-9_.\/:=,+~ \t-]+$/;
 
 // 完全一致で承認する固定コマンド（空白は 1 つに正規化して比較）
 const FIXED = new Set([
@@ -27,9 +28,7 @@ const FIXED = new Set([
   "where node", "where npm", "where git", "where python",
   // npm の読み取り系
   "npm ls", "npm list", "npm outdated",
-  // プロジェクトのテスト・ビルド
-  "npm test", "npm run test", "npm run build",
-  "npm run test:phases", "npm run test:bosses", "npm run test:smoke", "npm run test:hate",
+  // npm test / npm run * はリポジトリ定義のスクリプトを実行するため自動承認しない
 ]);
 
 // 引数付きで承認するコマンド。値は「このトークンがあれば非承認」の判定。

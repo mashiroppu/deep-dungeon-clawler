@@ -147,20 +147,38 @@ const hpValidation = () => {
             saveData();
         }
 
-        // Challenge Room: victory skips ahead by rooms within the floor —
-        // clamped one short of the cap so a boss-door room is never landed on
+        // Challenge Room: victory skips ahead by BATTLES, not rooms — the kill
+        // budget is spent against each room's kill quota exactly as if the
+        // fights had been won, carrying into the next room on completion.
+        // Auto-advance stops one short of the boss room: crossing into it is
+        // the player's own door choice, same as the old room skip.
         if (enemy.challengeSkip > 0) {
-            const startRoom = dungeon.progress.room;
-            const target = Math.min(startRoom + enemy.challengeSkip, dungeon.progress.roomLimit - 1);
-            if (target > startRoom) {
-                dungeon.progress.room = target;
-                resetRoomKillQuota();
-                const advanced = target - startRoom;
-                addCombatLog(tParams("dgn.log.challengeClear", { n: advanced }));
-                addDungeonLog(tParams("dgn.log.challengeClear", { n: advanced }));
+            let budget = enemy.challengeSkip;
+            const spent = budget;
+            enemy.challengeSkip = 0;
+            while (budget > 0) {
+                const req = dungeon.progress.roomKillReq || 0;
+                if (req <= 0) break; // boss room / quota-less — nothing to spend on
+                const need = req - (dungeon.progress.roomKills || 0);
+                const use = Math.min(Math.max(need, 0), budget);
+                if (use > 0) {
+                    dungeon.progress.roomKills += use;
+                    budget -= use;
+                }
+                if ((dungeon.progress.roomKills || 0) >= req) {
+                    // Quota met. Budget left means we keep walking doors — except
+                    // into the boss room, which stays the player's own choice.
+                    if (budget > 0 && dungeon.progress.room + 1 < dungeon.progress.roomLimit) incrementRoom();
+                    else break;
+                } else break;
+            }
+            if (spent - budget > 0) {
+                const n = spent - budget;
+                addCombatLog(tParams("dgn.log.challengeClear", { n }));
+                addDungeonLog(tParams("dgn.log.challengeClear", { n }));
                 loadDungeonProgress();
             }
-            enemy.challengeSkip = 0;
+            updateRoomKillLabel();
         }
 
         // Recover % of players health on kill (balance.js: misc.victoryHealPct)

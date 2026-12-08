@@ -367,6 +367,35 @@ T.enemy = mkDead("Slime", null);
 T.hpValidation();
 ok(T.dungeon.progress.roomKills === 1, `trash kill counts toward quota (got ${T.dungeon.progress.roomKills})`);
 
+// Challenge skip is a BATTLE budget carried across rooms' kill quotas —
+// deterministic quota 3 via patched weights. The victory itself already fed +1.
+const _origKillReqW = BAL.dungeonEvents.killReq;
+BAL.dungeonEvents.killReq = { 3: 100 };
+T.dungeon.progress.roomLimit = 10;
+T.dungeon.progress.room = 2; T.dungeon.progress.roomKills = 1; T.dungeon.progress.roomKillReq = 3;
+T.enemyDead = false; T.player.inCombat = true;
+const chalA = mkDead("Challenger", null); chalA.challengeSkip = 10;
+T.enemy = chalA;
+T.hpValidation();
+// victory +1 (kills 2/3) then budget 10: 1 finishes room 2, 3+3 clear rooms 3-4, 3 fill room 5 exactly
+ok(T.dungeon.progress.room === 5 && T.dungeon.progress.roomKills === 3, `challenge skip carries 10 battles across rooms (room ${T.dungeon.progress.room}, kills ${T.dungeon.progress.roomKills})`);
+// Exact-fill edge: budget empties exactly on quota — stay in place, the door is the player's
+T.dungeon.progress.room = 2; T.dungeon.progress.roomKills = 0; T.dungeon.progress.roomKillReq = 3;
+T.enemyDead = false; T.player.inCombat = true;
+const chalB = mkDead("Challenger", null); chalB.challengeSkip = 2;
+T.enemy = chalB;
+T.hpValidation();
+ok(T.dungeon.progress.room === 2 && T.dungeon.progress.roomKills === 3, `exact-fill skip leaves full quota behind (room ${T.dungeon.progress.room}, kills ${T.dungeon.progress.roomKills})`);
+// Boss-room clamp: leftover budget never auto-crosses into the boss room
+T.dungeon.progress.room = 9; T.dungeon.progress.roomKills = 0; T.dungeon.progress.roomKillReq = 3;
+T.enemyDead = false; T.player.inCombat = true;
+const chalC = mkDead("Challenger", null); chalC.challengeSkip = 10;
+T.enemy = chalC;
+T.hpValidation();
+ok(T.dungeon.progress.room === 9 && T.dungeon.progress.roomKills === 3, `skip halts at the boss-room door (room ${T.dungeon.progress.room}, kills ${T.dungeon.progress.roomKills})`);
+BAL.dungeonEvents.killReq = _origKillReqW;
+T.dungeon.progress.room = 1; T.dungeon.progress.roomKills = 0; T.dungeon.progress.roomKillReq = 3;
+
 // ---------- Test 8: transfer secret separation + inbox badge ----------
 console.log("Test 8: transfer secret separation + inbox badge");
 // Legacy saves carried the transfer secret inside playerData (→ the cloud

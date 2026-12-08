@@ -65,15 +65,12 @@ const BALANCE = {
     // ===== 敵ランク・成長倍率 =====
     //   elite/guardian/sboss : そのランクへのステータス乗算(eliteのrewardはEXP/GOLD倍率)
     //   floorDiv : 敵HPのフロア伸び = floor/floorDiv(小さいほど序盤からHPが伸びる)
-    //   lvlGap   : プレイヤーlv > 敵lv 時の敵追従補正
-    //     perLvl=1lv差毎の%加算 cap=倍率上限 critRateCap/critDmgCap=クリ補正の上限
     //   ngPlus   : NG+1周毎の強化率(stat=ステータス reward=報酬)
     enemyRank: {
         elite:    { hp: 1.6, atk: 1.4, def: 1.4, atkSpd: 1.15, reward: 2.2 },
         guardian: { hp: 1.5, atk: 1.3, def: 1.3, critRate: 1.1, critDmg: 1.2 },
         sboss:    { hp: 6, atk: 2, def: 2, critRate: 1.1, critDmg: 1.3 },
         floorDiv: 3,
-        lvlGap: { perLvl: 0.07, cap: 3, critRateCap: 50, critDmgPerLvl: 2, critDmgCap: 300 },
         ngPlus: { stat: 0.3, reward: 0.15 },
     },
 
@@ -318,7 +315,9 @@ const BALANCE = {
 
     // ===== 経験値曲線 =====
     //   次レベル必要量 += floor(expMax*growth + flat - expMax)。capLv到達後はincCap固定
-    expCurve: { growth: 1.1, flat: 100, incCap: 1000000 },
+    //   growth 1.12: 実測simで floor20~35 / floor100~82 (実プレイは+追加EXP源でやや高い)。
+    //   1.1 だと floor100 で lvl95+ になり終盤レベルが過剰に伸びた (2025-07 実測調整)
+    expCurve: { growth: 1.12, flat: 100, incCap: 1000000 },
 
     // ===== レベル毎の自動成長 =====
     lvlGain: { hp: 4, atk: 2, def: 2, atkSpd: 0.15, critRate: 0.1, critDmg: 0.25 },
@@ -341,8 +340,8 @@ const BALANCE = {
     chest: { mimic: 1, equip: 1, gold: 1, empty: 1, goldMin: 50, goldMax: 500 },
 
     // ===== チャレンジ部屋 =====
-    //   statBoost : モナークの強化倍率 / skip : 報酬としてのスキップ部屋数
-    challenge: { statBoost: 1.33, skip: 5 },
+    //   statBoost : モナークの強化倍率 / skip : 報酬としてのスキップ戦闘数(キルクォータに消費)
+    challenge: { statBoost: 1.33, skip: 10 },
 
     // ===== スキル(新規作成時の選択肢)効果値 =====
     // 説明文(cc.skill.*)もこの値から生成されるので整合が保たれる

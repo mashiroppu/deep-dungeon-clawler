@@ -19,6 +19,7 @@ const suites = [
     "test_targeting",
     "test_itemimport",
     "test_progression",
+    "test_permission_gate",
 ];
 
 for (const s of suites) {

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>css playground — 目視検証ギャラリー</title>
+<style>
+    /* ギャラリーシェル自体は中立。スニペットは iframe 内でゲームCSSを読む */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        background: #0a0a0f;
+        color: #ccc;
+        font-family: 'Segoe UI', 'Yu Gothic', sans-serif;
+        font-size: 14px;
+        padding: 1rem 1.5rem;
+    }
+    h1 { font-size: 1.1rem; color: #d4af37; margin-bottom: 0.3rem; }
+    .note { color: #777; font-size: 0.8rem; margin-bottom: 1.2rem; }
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        gap: 1rem;
+    }
+    .cell {
+        background: #14141c;
+        border: 1px solid #2a2a3a;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+    .cell header {
+        padding: 0.35rem 0.6rem;
+        background: #1c1c28;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.78rem;
+    }
+    .cell header a { color: #7ec8e3; text-decoration: none; }
+    .cell header a:hover { text-decoration: underline; }
+    .cell iframe {
+        width: 100%;
+        height: 260px;
+        border: 0;
+        display: block;
+        background: #0b0b12;
+    }
+    .cell.tall iframe { height: 420px; }
+    .missing { color: #c66; padding: 2rem; }
+</style>
+</head>
+<body>
+<h1>css playground</h1>
+<p class="note">
+    各セルは iframe 内でゲーム実CSS（assets/css/style.css）+ 実フォントを読んだ独立環境。
+    技法を変えたらスニペットを更新してリロード — 目視が検証の本質。
+    高さが必要なセルはヘッダの [tall] をクリック。
+</p>
+<div class="grid" id="grid"></div>
+<script>
+fetch("/api/snippets").then(r => r.json()).then(files => {
+    const grid = document.getElementById("grid");
+    if (!files.length) {
+        grid.innerHTML = '<p class="missing">snippets/ にスニペットがありません</p>';
+        return;
+    }
+    for (const f of files) {
+        if (f.startsWith("_")) continue;  // _base 等の共有部品はギャラリーに出さない
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.innerHTML =
+            `<header><span>${f}</span><span>` +
+            `<a href="/snippets/${f}" target="_blank">単独で開く</a> ` +
+            `<a href="#" data-tall>[tall]</a></span></header>` +
+            `<iframe src="/snippets/${f}" loading="lazy"></iframe>`;
+        cell.querySelector("[data-tall]").addEventListener("click", (e) => {
+            e.preventDefault();
+            cell.classList.toggle("tall");
+        });
+        grid.appendChild(cell);
+    }
+}).catch(e => {
+    document.getElementById("grid").innerHTML =
+        '<p class="missing">/api/snippets に接続できません — serve.js 経由で開いていますか？</p>';
+});
+</script>
+</body>
+</html>

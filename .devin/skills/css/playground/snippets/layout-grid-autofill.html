@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    .grid-demo {
+        display: grid;
+        /* auto-fill + minmax: 幅に応じて列数が自動で増減する。
+           インベントリのスロット並びの実用パターン */
+        grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+        gap: 6px;
+        width: 100%;
+        margin-bottom: 8px;
+    }
+    .slot {
+        aspect-ratio: 1;      /* 正方形を維持 — height を書かない */
+        background: linear-gradient(180deg, rgba(34,34,52,0.9), rgba(18,18,28,0.95));
+        border: 1px solid var(--panel-edge);
+        border-radius: 2px;
+        display: grid;
+        place-items: center;
+        color: #b0a58c;
+        font-size: 14px;
+    }
+    .areas-demo {
+        display: grid;
+        grid-template-areas:
+            "head head"
+            "side main";
+        grid-template-columns: 80px 1fr;
+        gap: 6px;
+        width: 100%;
+    }
+    .areas-demo > div { padding: 8px; font-size: 10px; color: #ece7d8; background: #1b1b28; border: 1px solid #34344e; }
+    .a-head { grid-area: head; }
+    .a-side { grid-area: side; }
+    .a-main { grid-area: main; }
+</style>
+</head>
+<body>
+<div class="demo-label">layout-grid-autofill — repeat(auto-fill, minmax()) ＋ aspect-ratio</div>
+<div class="grid-demo">
+    <div class="slot">⚔</div><div class="slot">🛡</div><div class="slot">💍</div>
+    <div class="slot">🧪</div><div class="slot">📿</div><div class="slot">🗡</div>
+    <div class="slot">👑</div>
+</div>
+
+<div class="demo-label">grid-template-areas — 構造が見える形で書ける</div>
+<div class="areas-demo">
+    <div class="a-head">head（横断）</div>
+    <div class="a-side">side</div>
+    <div class="a-main">main</div>
+</div>
+
+<div class="demo-note">
+    auto-fill と auto-fit の違い: 空の列を残すか潰すか。残りアイテムを左寄せしたい
+    インベントリ系は auto-fill、全体を均等に広げたい時は auto-fit。
+    aspect-ratio は高さを幅から導く — 正方形スロットに必須。
+</div>
+</body>
+</html>

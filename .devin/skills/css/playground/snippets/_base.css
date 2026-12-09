@@ -1,0 +1,46 @@
+/* _base.css — スニペット共通の足場（ギャラリーには出ない） */
+/* ゲーム実CSS（style.css）と併用。デモ領域のレイアウトだけを担う */
+
+body {
+    padding: 14px;
+    min-height: 100vh;
+}
+
+.demo-label {
+    font-family: monospace;
+    font-size: 10px;
+    color: #666;
+    margin-bottom: 10px;
+    letter-spacing: 0.05em;
+}
+
+.demo-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.demo-box {
+    /* 技法デモ用の被験体ボックス */
+    width: 80px;
+    height: 80px;
+    background: linear-gradient(180deg, #3d3d58 0%, #26263a 100%);
+    border: 1px solid #4a4a63;
+}
+
+.demo-stage {
+    /* デモの舞台。はみ出し・配置系の検証用に枠を明示 */
+    border: 1px dashed #444;
+    position: relative;
+    padding: 10px;
+    margin-bottom: 12px;
+}
+
+.demo-note {
+    font-size: 11px;
+    color: #999;
+    line-height: 1.5;
+    margin-top: 8px;
+}

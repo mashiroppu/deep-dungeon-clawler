@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    body { padding: 1rem; background: radial-gradient(120% 90% at 50% 0%, #1c1c30, #0b0b12 55%, #05050a); }
+    .row { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+    .cell { width: 21rem; }
+    .battle-bar.empty-bar { width: 100%; }
+    .demo-panel { padding: .7rem; }
+    .items button { width: 2rem; height: 2rem; }
+    #lvlupSelect { position: static; display: flex; flex-direction: column; gap: .4rem; background: none; border: 0; box-shadow: none; width: auto; max-width: none; }
+    #lvlupSelect > button { width: 100%; }
+    .lb-grid { width: 10rem; }
+    #death-result-tab { position: relative; padding: .7rem; }
+    .tr-tabs button { min-width: 5rem; }
+</style>
+</head>
+<body>
+<h1>micro animations</h1>
+<div class="row">
+    <section class="cell demo-panel primary-panel">
+        <h2>combat bars / buttons</h2>
+        <div class="battle-bar empty-bar hp bb-hp">
+            <div class="battle-bar dmg bb-hp" style="--fill:.72"></div>
+            <div class="battle-bar current bb-hp" style="--fill:.42"></div>
+            <div class="bar-text">&nbsp;420/1000 (42%)</div>
+        </div>
+        <div class="battle-bar empty-bar bb-xb"><div class="battle-bar current bb-xb" style="--fill:.63"></div></div>
+        <div id="ability-bar" style="display:flex;gap:4px;margin-top:.5rem">
+            <button class="ability-btn ability-cast"><i class="ra ra-sword"></i><span class="charges">x2</span></button>
+            <button class="ability-btn on-cd"><i class="ra ra-shield"></i><span class="cd">4.2</span></button>
+        </div>
+        <p class="dmg-numbers crit" style="position:relative;display:inline-block;left:2rem">9999</p>
+        <p class="dmg-numbers heal" style="position:relative;display:inline-block;left:3rem">+350</p>
+    </section>
+
+    <section class="cell demo-panel primary-panel">
+        <h2>loot / rarity / inventory</h2>
+        <div class="primary-panel loot-drop-panel" style="padding:.5rem">
+            <h4 class="Legendary"><b>Legendary Plate</b></h4>
+            <h5 class="Legendary"><b>Lv.44 Tier 3</b></h5>
+            <ul><li>ATK +120</li><li>ECHO +24.5%</li></ul>
+        </div>
+        <div class="items" style="display:flex;gap:.4rem;margin-top:.6rem">
+            <button class="Rare equip-slot-pop">R</button>
+            <button class="Epic">E</button>
+            <button class="Legendary">L</button>
+            <button class="Heirloom">H</button>
+        </div>
+        <p><span class="currency-up">12,340</span> / <span class="currency-down">98</span></p>
+    </section>
+
+    <section class="cell demo-panel primary-panel">
+        <h2>level-up / allocation</h2>
+        <div class="content" id="lvlupSelect">
+            <h1>LEVEL UP</h1>
+            <button><h3>ATK UP</h3><p>ATK +8%</p></button>
+            <button><h3>DEF UP</h3><p>DEF +8%</p></button>
+            <button><h3>HP UP</h3><p>HP +10%</p></button>
+        </div>
+        <button class="alloc-bump" style="margin-top:.5rem">+</button>
+        <span class="num-pop">3</span>
+    </section>
+
+    <section class="cell demo-panel primary-panel">
+        <h2>login / death / tabs</h2>
+        <div class="lb-grid">
+            <div class="lb-cell lb-done"><i class="fa fa-check lb-mark"></i><span class="lb-num">1</span></div>
+            <div class="lb-cell lb-done"><i class="fa fa-check lb-mark"></i><span class="lb-num">2</span></div>
+            <div class="lb-cell lb-today"><i class="fa fa-gem lb-mark"></i><span class="lb-num">3</span><span class="lb-tag">TODAY</span></div>
+            <div class="lb-cell lb-future"><i class="fa fa-gem lb-mark"></i><span class="lb-num">4</span></div>
+        </div>
+        <div class="content" id="death-result-tab">
+            <h3>Run Result</h3><p>Floor 42</p><p>Kills 123</p>
+        </div>
+        <div class="button-container tr-tabs" style="margin-top:.6rem">
+            <button id="tr-tab-send" disabled><span>Send</span></button>
+            <button id="tr-tab-inbox"><span>Inbox</span></button>
+        </div>
+    </section>
+</div>
+</body>
+</html>

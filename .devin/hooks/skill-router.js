@@ -130,6 +130,18 @@ const ROUTES = [
     ],
   },
   {
+    skill: "css",
+    keywords: [
+      "css", "stylesheet", "スタイルシート", "flexbox", "フレックス", "センタリング",
+      "中央寄せ", "左右中央", "z-index", "スタッキング", "積層", "重なり順",
+      "アニメーション", "transition", "keyframes", "トランジション", "カクつく", "カクつき",
+      "ガタつく", "ガタつき", "レイアウトシフト", "はみ出す", "はみ出し",
+      "スクロールバー", "ホバー効果", "ポジショニング", "余白が効かない",
+      "marginが効かない", "崩れてる", "レイアウト崩れ", "clamp", "container query",
+      "コンテナクエリ", "グリッドレイアウト", "grid-template",
+    ],
+  },
+  {
     skill: "cost-report",
     keywords: [
       "コスト", "cost", "無駄遣い", "トークン消費", "トークン", "cost-report",

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    /* ===== デバッグ事例1: margin collapse（相殺） =====
+       縦方向の隣接marginは「足されず、大きい方に相殺される」。
+       20+20=40 ではなく 20 になる */
+    .mc-parent {
+        background: rgba(200, 60, 60, 0.25);
+        margin-bottom: 4px;
+    }
+    .mc-child {
+        margin: 20px 0;   /* 親の外に突き抜けることがある */
+        background: #26263a;
+        font-size: 9px;
+        color: #999;
+        padding: 2px 6px;
+    }
+    .mc-fixed {
+        /* padding か border があると collapse は起きない */
+        padding: 1px 0;
+    }
+
+    /* ===== デバッグ事例2: absolute が意図しない祖先基準になる =====
+       absolute は「最も近い position:static 以外の祖先」基準。
+       transform/filter を持つ祖先も基準になる（意外と知られていない） */
+    .abs-outer {
+        position: relative;
+        width: 300px; height: 60px;
+        border: 1px dashed #444;
+    }
+    .abs-mid {
+        /* transform を入れるとこいつが基準に化ける */
+        transform: translateX(10px);
+        height: 100%;
+    }
+    .abs-target {
+        position: absolute;
+        top: 0; left: 0;
+        background: rgba(212, 175, 55, 0.3);
+        border: 1px solid #c9a227;
+        font-size: 9px;
+        padding: 2px;
+    }
+
+    /* ===== デバッグ事例3: ボックスが親を突き抜ける =====
+       width:100% + padding は box-sizing 次第ではみ出す。
+       このゲームは * { box-sizing: border-box } で回避済み */
+    .bs-no {
+        width: 100%;
+        padding: 0 30px;
+        background: rgba(200, 60, 60, 0.3);
+        font-size: 9px;
+        box-sizing: content-box;  /* 悪い例: padding分はみ出す */
+    }
+    .bs-yes {
+        width: 100%;
+        padding: 0 30px;
+        background: rgba(60, 200, 100, 0.25);
+        font-size: 9px;
+        box-sizing: border-box;   /* 良い例: 内側に収まる */
+    }
+</style>
+</head>
+<body>
+<div class="demo-label">debug-common — 詰まりやすい3大構造バグ</div>
+
+<div class="demo-label">1. margin collapse: 子のmarginが親（赤）を突き抜ける</div>
+<div class="mc-parent"><div class="mc-child">margin:20px — 親の外に影響</div></div>
+<div class="mc-parent mc-fixed"><div class="mc-child">親にpadding 1px — collapse停止</div></div>
+
+<div class="demo-label">2. absolute基準: transform持ち祖先に吸われる</div>
+<div class="abs-outer">
+    <div class="abs-mid">
+        <div class="abs-target">top:0 left:0 — outer基準のつもりが transform 持ちの mid 基準に</div>
+    </div>
+</div>
+
+<div class="demo-label">3. box-sizing: content-box は padding 分はみ出す</div>
+<div class="demo-stage" style="width:280px">
+    <div class="bs-no">content-box（赤: はみ出し）</div>
+    <div class="bs-yes">border-box（緑: 収まる）</div>
+</div>
+
+<div class="demo-note">
+    このゲームは * { box-sizing: border-box } を最初に入れている（正解）。
+    transform/filter/perspective は「absolute/fixed の基準コンテナ」を作る —
+    モーダル内で固定配置が効かない時はまず祖先の transform を疑う。
+</div>
+</body>
+</html>

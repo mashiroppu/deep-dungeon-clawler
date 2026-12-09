@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>example: equipment-card — 装備カード（写経用複合コンポーネント）</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+    body { padding: 20px; display: flex; gap: 20px; flex-wrap: wrap;
+         align-items: flex-start;   /* 等高に伸びて下が空洞になるのを防ぐ */ }
+
+    /* ================================================================
+       装備カード — 複合例。以下の技法を統合:
+       - パネルの層構造（tokens.md）          - レアリティ色の枠
+       - grid による内部レイアウト            - ホバーの微強調（transform不使用でガタつき回避）
+       写経する時はコメントの意図ごと読むこと。色は tokens.md の実測値のみ使用
+       ================================================================ */
+    .eq-card {
+        width: 230px;
+        padding: 10px 12px;
+        border-radius: 2px;
+        /* パネル構造: tokens.md「暗い石」そのまま */
+        background: linear-gradient(180deg, rgba(34, 34, 52, 0.9), rgba(18, 18, 28, 0.95));
+        border: 1px solid var(--panel-edge);
+        box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.03);
+        color: var(--ink);
+        transition: border-color .15s ease;
+    }
+    .eq-card:hover {
+        border-color: var(--gold-dim);   /* 幅を変えない — ガタつかない */
+    }
+
+    /* レアリティは「枠の左3pxの筋」で示す — 面を色で埋めないのがこのゲームの美意識 */
+    .eq-card.rar-epic       { border-left: 3px solid #a335ee; }
+    .eq-card.rar-legendary  { border-left: 3px solid #ffd700; }
+
+    .eq-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 6px;
+        /* 見出しとレベルのベースラインを揃える */
+    }
+    .eq-name {
+        font-size: 12px;
+        text-shadow: 0 1px 0 #000;
+    }
+    .eq-name.Epic      { color: #a335ee; }
+    .eq-name.Legendary { color: #ffd700; }
+    .eq-lvl {
+        font-family: 'Press Start 2P', monospace;
+        font-size: 8px;
+        color: #b0a58c;
+        letter-spacing: 1px;   /* ピクセルフォントの数字は詰まるので識別性優先 */
+        /* tabular 的な幅安定: ピクセルフォントは元々等幅なので桁ガタつきは天然に防げる */
+    }
+
+    .eq-stats {
+        display: grid;
+        grid-template-columns: 1fr auto;   /* ラベルと値の2列 */
+        gap: 2px 12px;
+        font-size: 11px;
+    }
+    .eq-stats .k { color: #b0a58c; }
+    .eq-stats .v {
+        text-align: right;
+        font-variant-numeric: tabular-nums;  /* 数値の桁ガタつき防止（等幅でなくても効く） */
+    }
+    .eq-stats .v.plus { color: #7ec8e3; }    /* 強化値はアクセント色 */
+
+    .eq-affix {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);  /* 区切りは極薄く */
+        font-size: 10px;
+        color: #ece7d8;
+        opacity: 0.85;
+    }
+    .eq-affix li {
+        display: flex;
+        gap: 4px;
+        line-height: 1.5;
+    }
+    .eq-affix li::before {
+        content: "◆";
+        color: var(--gold-dim);
+        font-size: 8px;
+    }
+
+    /* フッター: 売価。カード下端を「情報」で締める — 空きを闇にしない */
+    .eq-foot {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+        color: #b0a58c;
+    }
+    .eq-foot .price { color: var(--gold); }   /* 金額は金 — UIの金の正しい使い所 */
+</style>
+</head>
+<body>
+
+<div class="eq-card rar-epic">
+    <div class="eq-head">
+        <span class="eq-name Epic">深淵の長剣</span>
+        <span class="eq-lvl">Lv.45</span>
+    </div>
+    <div class="eq-stats">
+        <span class="k">攻撃力</span><span class="v">1,240 <span class="plus">+186</span></span>
+        <span class="k">攻撃速度</span><span class="v">+12%</span>
+        <span class="k">クリティカル</span><span class="v">+8%</span>
+    </div>
+    <ul class="eq-affix">
+        <li>与ダメージ +15%</li>
+        <li>キル時 HP 2% 回復</li>
+    </ul>
+    <div class="eq-foot"><span>売価</span><span class="price">12,400 G</span></div>
+</div>
+
+<div class="eq-card rar-legendary">
+    <div class="eq-head">
+        <span class="eq-name Legendary">覇王の盾</span>
+        <span class="eq-lvl">Lv.78</span>
+    </div>
+    <div class="eq-stats">
+        <span class="k">防御力</span><span class="v">3,880 <span class="plus">+582</span></span>
+        <span class="k">HP</span><span class="v">+9,200</span>
+        <span class="k">棘ダメージ</span><span class="v">+14%</span>
+    </div>
+    <ul class="eq-affix">
+        <li>被ダメージ -8%</li>
+        <li>ガーディアン戦時 防御 +20%</li>
+        <li>再生 +1.5%/s</li>
+    </ul>
+    <div class="eq-foot"><span>売価</span><span class="price">98,600 G</span></div>
+</div>
+
+</body>
+</html>

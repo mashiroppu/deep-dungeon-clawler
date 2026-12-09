@@ -27,6 +27,7 @@
 - `w` — 出現重み。**パターン: 通常ステータス 1-3、特殊proc/シグネチャ 0.35**
 - `pair`（任意）— ペアで付く副次効果: `pair: { key, label, min, max }`（hpTradeDmg+hpRegen が実例）
 - `hidden`（任意）— 表示しない隠し効果（secretAtk実例。HIDDEN_STAT_KEYS にも追加）
+- `valueWeights`（任意）— 値ごとの重み付け抽選テーブル（slow実例: `[18,22,16,14,12,10,6,2]` = 値1〜8の確率%）。指定時は一様ロールとhiChanceをバイパスし、index i = 値(min+i) を `pickWeightedIndex` で抽選。Heirloom倍率は乗る。テーブル長は `max-min+1` と一致させること（ずれると値が静かにシフトする）。BAL override ループもコピー対応済み
 
 ## 3つのカテゴリと重みの流儀
 

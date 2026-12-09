@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    .stage2 {
+        position: relative;
+        width: 330px;
+        height: 100px;
+        border: 1px dashed #444;
+        margin-bottom: 6px;
+    }
+    .card {
+        position: absolute;
+        width: 90px; height: 60px;
+        font-size: 9px; color: #fff;
+        padding: 4px;
+    }
+    .red  { background: #8a2020; top: 10px; left: 20px; }
+    .blue { background: #20408a; top: 30px; left: 60px; }
+    .gold { background: #8a6d3b; top: 50px; left: 100px; }
+
+    /* 失敗例: blue の z-index:9999 が効かない。
+       red の中に入っている blue は、red 自体の z-index の中に閉じ込められる。
+       「積層コンテキストは入れ子の外に出られない」 */
+    .war-outer { z-index: 1; }
+    .war-inner { z-index: 9999; }
+    .war-sibling { z-index: 2; }
+
+    /* 成功例: isolation で意図的に境界を作るか、
+       そもそも入れ子にしない（平坦にする）のがプロの解 */
+    .flat-1 { z-index: 1; }
+    .flat-2 { z-index: 3; }
+    .flat-3 { z-index: 2; }
+</style>
+</head>
+<body>
+<div class="demo-label">layout-stacking-context — z-index:9999 が効かない理由</div>
+
+<div class="demo-label">失敗: 青は赤の<b>中</b>。z-index 9999 でも金(z2)の下</div>
+<div class="stage2">
+    <div class="card red war-outer">赤 z1
+        <div class="card blue war-inner" style="top:20px;left:30px">青 z9999</div>
+    </div>
+    <div class="card gold war-sibling">金 z2</div>
+</div>
+
+<div class="demo-label">成功: 平坦にすれば z-index は素直に効く</div>
+<div class="stage2">
+    <div class="card red flat-1">赤 z1</div>
+    <div class="card blue flat-2" style="top:30px;left:60px">青 z3</div>
+    <div class="card gold flat-3">金 z2</div>
+</div>
+
+<div class="demo-note">
+    z-index は<b>同じ積層コンテキストの中でしか</b>競えない。transform/opacity&lt;1/
+    position+z-index 等は新しい積層コンテキストを作り、子はその中に閉じ込められる。
+    z-index の数値競争（9999合戦）は設計ミスの兆候。解決は DOM を平坦に近づけること。
+</div>
+</body>
+</html>

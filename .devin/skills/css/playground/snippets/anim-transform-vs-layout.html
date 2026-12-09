@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    .lane {
+        position: relative;
+        width: 100%;
+        height: 34px;
+        border: 1px solid #34344e;
+        margin-bottom: 4px;
+        background: #101018;
+    }
+    .runner {
+        position: absolute;
+        top: 4px; left: 0;
+        height: 24px;
+        display: flex; align-items: center;
+        font-size: 9px; color: #fff;
+        padding: 0 8px;
+        white-space: nowrap;
+    }
+    /* 悪い例: width をアニメーション — 毎フレーム レイアウト計算（reflow）が走り、
+       周りの要素も巻き込む。重いページでカクつく原因 */
+    .bad {
+        background: #8a2020;
+        animation: grow-width 2s ease-in-out infinite alternate;
+    }
+    @keyframes grow-width {
+        from { width: 80px; }
+        to   { width: 300px; }
+    }
+    /* 良い例: transform: scaleX — レイアウト不変。見た目だけ変わる。
+       ゲージの伸縮・パネルの強調はこれ。合成スレッドで完結する */
+    .good {
+        background: #2a6a2a;
+        width: 300px;
+        transform-origin: left center;
+        animation: grow-scale 2s ease-in-out infinite alternate;
+    }
+    @keyframes grow-scale {
+        from { transform: scaleX(0.267); }
+        to   { transform: scaleX(1); }
+    }
+</style>
+</head>
+<body>
+<div class="demo-label">anim-transform-vs-layout — width 変更 vs scaleX（結果は同じ、代償は違う）</div>
+<div class="demo-label">悪: width アニメ（reflow 連発）</div>
+<div class="lane"><div class="runner bad">width</div></div>
+<div class="demo-label">良: scaleX（合成のみ）</div>
+<div class="lane"><div class="runner good">scaleX</div></div>
+<div class="demo-note">
+    アニメーションしていいのは原則 <b>transform と opacity だけ</b>。
+    width/height/top/left/margin/padding を動かすと毎フレーム レイアウト→ペイント が走る。
+    scaleX は文字も横に伸びる点に注意（ゲージ用途なら問題ない。
+    伸縮させたくない中身は別要素に分けて幅を clip-path や overflow で制御する）。
+</div>
+</body>
+</html>

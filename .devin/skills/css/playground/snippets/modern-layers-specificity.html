@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    /* @layer — カスケードレイヤー。後勝ちではなく「レイヤー順」で勝敗が決まる。
+       詳細度の高いセレクタに負けない土台を作れる */
+    @layer base, components, overrides;
+
+    @layer base {
+        .lyr-btn {
+            padding: 6px 14px;
+            font-size: 11px;
+            color: #ece7d8;
+            background: #1a1a26;
+            border: 1px solid #4a4a63;
+        }
+    }
+    @layer components {
+        /* 詳細度は高いが、レイヤーが後なので base より強い — 当然だが */
+        .lyr-btn.special {
+            border-color: #c9a227;
+            color: #ffd700;
+        }
+    }
+    @layer overrides {
+        /* 単純なクラス1つでも components の複雑なセレクタに勝つ。
+           !important の乱用を防ぐ現代の解 */
+        .lyr-btn {
+            border-radius: 4px;
+        }
+    }
+
+    /* 比較: レイヤーなしの世界ではセレクタ詳細度とソース順で決まる。
+       #id セレクタはクラスをいくら重ねても勝てない */
+    #noid-btn { color: #e30b5c; }
+    .noid-override { color: #1eff00; }  /* id に負ける */
+</style>
+</head>
+<body>
+<div class="demo-label">modern-layers-specificity — @layer と詳細度戦争の終わらせ方</div>
+<div class="demo-row">
+    <span class="lyr-btn">layer管理ボタン</span>
+    <span class="lyr-btn special">special（金）</span>
+</div>
+<div class="demo-row">
+    <span id="noid-btn" class="noid-override" style="padding:4px 8px;border:1px solid #444">id持ち: クラスで色を上書けない例</span>
+</div>
+<div class="demo-note">
+    詳細度の序列: インラインstyle &gt; #id &gt; .class/属性/擬似クラス &gt; 要素。
+    <b>@layer 内では「レイヤーの宣言順」が詳細度より先に効く</b> — 後のレイヤーが常に勝つ。
+    レイヤーなしのスタイルはレイヤーありより<b>強い</b>（重要）。
+    このゲームのように素のCSSを長く育てたコードベースでは、新規パーツを
+    @layer components に入れるだけで既存との衝突事故が減る。
+</div>
+</body>
+</html>

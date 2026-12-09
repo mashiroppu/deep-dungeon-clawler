@@ -1,32 +1,83 @@
-# Handoff — 2026-12-08（クラウド専用セーブ+チート対策+受信通知: SHIP-WITH-NITS）
+# HANDOFF — エコーアフィックス + UIマイクロアニメ26箇所（実装フェーズ）
 
-## 状態: 完了（レビュー2ラウンド: NEEDS-FIX→修正→SHIP-WITH-NITS）
-3要件すべて実装・全テストpass・reviewer再検証済み。**残るユーザー作業は setup.sql のSupabase再実行のみ**。
+> **完了**: エコー + アニメ26箇所とも実装・レビュー・検証済み。`npm test` 全件パス、echo実コード検証 1000 hits / 29.9%、reviewer最終判定 ship-it。残りは実ゲーム上の最終目視と、混在している先行セキュリティ/SQL作業との分離コミット判断のみ。
+> このファイルの以下の記述は実装開始時の手順メモとして残している。最新状態はこの行を優先。
 
-## 要件A: localStorageセーブ廃止→クラウド完全移行
-- `__gameSnapshot`(cloudsave.js)=メモリ内唯一のゲーム状態。`saveData()`はスナップショット書込み+dirty→8sデバウンス+60s間隔+pagehide keepalive
-- localStorage残存: `_kc1`(難読化cloudSaveId)/`_kc2`(transfer secret)+設定類のみ。旧キーは自動移行
-- hydrate関数化(player.js/dungeon.js)、boot非同期化(cloudLoad→hydrate→proceed)、失敗時リトライ画面のみ(#boot-screen新規)
-- クラウドパネルは自動保存表示+最終同期+今すぐ同期ボタン
-- dev.html: type="module"化+cloud pull/push(saveAllはasync)
+## ユーザー承認済みの設計決定（decisions.mdにも記録済み）
 
-## 要件B: チート対策
-- サーバー: `validate_game_save`+`save_game`3引数(旧2-argをDROP→p_flagsデフォルトで全呼出を検証経路化)+差分cap(lvl+200/crystals+5000/kills+500、floorは正当ジャンプが大きいため除外)+`suspicion`カラム+`inbox_count`
-- クライアント(anticheat.js): BAL深層凍結+devtoolsタイミングトラップ(45s・フラグのみ)+self-XSS警告
-- 404フォールバック: 旧SQL環境でも動作継続(新SQL環境ではflagless呼出も既定値で3-arg解決=検証維持)
+1. **エコー体系**: シグネチャ排他（SPECIAL_AFFIX_KEYS登録 → 装備中全体で1個まで、最大30%）
+2. **エコー挙動**: ダメージインスタンスのみ複製。バフ/DoT付与は1回のまま。バリアンス・クリティ独立ロール、**エコーのエコー連鎖なし**
+3. **進め方**: アニメ26箇所+エコーを一括実装 → まとめて検証+design-critic批評
 
-## 要件C: 装備受信通知
-- inbox_countポーリング(起動時+3分)、未読>0でログインボーナス式モーダル(タイトル画面時のみ表示・ダンジョン/モーダル中は遅延)、譲渡ボタンにバッジ、プレイ中到着はログ+SE、受信タブ直開き
+## 未コミットの先行作業（このリポジトリの working tree に残っている）
 
-## レビューで潰した重大バグ(2ラウンド目)
-- dev.html非async await構文エラー、setup.sql `//`コメント、2-arg save_game残存による検証迂回、floor差分cap(+10)による正当セーブ永久拒否、inbox通知経由の譲渡モーダル閉鎖で空メニューオーバーレイ=タイトルソフトロック、boot時saveDataがプレースホルダで戦闘中enemyDataを破壊(→enemy.name!=null条件+復帰時es.hp>0要求)、transferBootRetryデッドコード(→proceed内呼出に変更)
+- セキュリティ修正 G1/G2/G3（permission-gate.js, supabase/setup.sql, hooks.test.js）— **完結済み・報告済み**。コミットはまだ。詳細は前回報告と `.devin/decisions.md` 参照
+- スタンプカードずれ修正（style.css .lb-mark）— 完結済み
+- これらを巻き込んでコミットしないよう注意（session-commit 時は分離検討）
 
-## 検証
-- `npm test` 全7スイート exit 0(test_progression 60 assertions、Test8=secret移行+バッジ)
-- reviewer: SHIP-WITH-NITS(ブロッカー6+重要5件すべて修正確認)
-- 残NIT: 中間grant行デッドウェイト、saveData二重呼出(冪等)、通知遅延>2分で失効(バッジで補完)
+## Part 2 実装詳細: エコー — ✅実装完了・テスト全件パス済み（残: ミラーハーネス実測とreviewerレビューのみ）
 
-## 未実施・リスク
-- **setup.sql未実行ではサーバー検証なし**(最重要のユーザー作業)
-- 実ブラウザ未確認。デバッガトラップはdevtools常開ユーザーに45s毎一時停止(ブロック無し)
-- マルチタブ/デバイスはlast-writer-wins
+### 変更ファイルと内容
+
+**assets/js/equipment.js**:
+- `AFFIXES` 配列（45行〜）に追加: `{ key: "echo", label: "ECHO", min: 10, max: 30, w: 0.35 }` — special/signature の並びに置く
+- `SPECIAL_AFFIX_KEYS`（133行）に `"echo"` 追加
+- `STAT_LINE_LABEL`（135行）に `echo: "ECHO"` 追加
+- `PCT_STATS`（136行）に `"echo"` 追加
+
+**assets/js/combat.js**:
+- 通常攻撃は `playerAttack`（259行〜）経路、アビリティは発動側を要grep（`executeAbility`/`useAbility`系）
+- プレイヤー→敵のダメージインスタンス着弾点を特定し、着弾処理の直後に:
+  - `const echoPct = (player.equippedStats && player.equippedStats.echo) || 0;`
+  - 発動判定はダメージインスタンスごと・echo由来のヒットでは再判定しない（フラグ引数かdepth管理で連鎖防止）
+  - 成功時: 約0.15s後に同一ソースのダメージを再計算（バリアンス/クリティ独立 = 計算関数を再実行する形が理想。元ヒット値のコピーではない）
+  - タイマー衛生: setTimeoutコールバック先頭で `player.inCombat` と敵生存を再検証（dcrpg流儀）。戦闘時計は combatNow() 系
+  - 戦闘ログ: 「エコー!」相当の行を i18n 経由で追加 + 第2ダメージ数値ポップ
+  - 品質ゲートc: ダメージ統計・ログ計上を確認
+
+**assets/js/i18n.js**: エコーのログ行・ツールチップ説明文を日英両方
+
+### エコー検証
+
+- `npm test` 全件
+- **ミラーハーネス実測**（dcrpgスキル sim/ 使用）: `statCarrierItem` 相当でecho付きアイテムをfixtureに乗せ（echoはequippedStatsに集まるか要確認 — statCarrierItemの生成経路でaffixが乗るか）、seed固定で戦闘を回し発動率が値通りか、echo無しで回帰がないか
+  - 注意: simのhpイベントはタイマータスク単位の差分で1タスク2ヒットは合算される（echo検証ではヒット数分布に注意）
+- 装備生成で echo が出ること: `node sim/sim_loot.js` か直接 createEquipment を回す
+
+## Part 1 実装詳細: マイクロアニメ26箇所
+
+### 原則（cssスキルから・必読: .devin/skills/css/references/animation.md）
+
+- **transform/opacity のみ**。width/height/margin絶対禁止
+- 初フレーム最大強度・0.1-0.2s応答・シェイクは1-3px/0.2-0.4s
+- ガタつき禁止（幅変化・バッジ出現でレイアウトを動かさない。visibility切替か固定幅）
+- 色は tokens.md のパレットのみ（金×黒）。transitionは通常状態側に書く
+- 常時ループアニメは最小限（呼吸グロー程度）にとどめイベント発火中心 — うるさいゲームにしない
+
+### 26箇所のリスト（承認済み）
+
+**戦闘**: ①アビリティ発動flash+pulse ②クールダウンsweep ③敵HPバー遅延ゴースト ④自HPバー被弾赤flash+微shake ⑤クリ数値拡大+shake強化 ⑥回復数値の緑ポップ ⑦敵攻撃前の予兆動作 ⑧通常攻撃ヒット時の敵スプライトnudge
+**探索**: ⑨フロア踏破flash遷移 ⑩ルーム進行pop ⑪戦利品トーストslide-in ⑫gold/expカウンターロール ⑬探索ボタン呼吸グロー
+**拠点**: ⑭拠点ボタンhover金光sweep ⑮モーダル開閉scale+fade強化 ⑯鍛冶成功の火花flash ⑰通貨表示の増減ポップ ⑱タブ切替スライドインジケータ
+**アイテム**: ⑲レア以上rarityグローパルス ⑳装備交換スロットpop ㉑売却goldフェード ㉒新規バッジshimmer ㉓行ホバー浮き上がり
+**細部**: ㉔スタンプ押印「バンッ」アニメ ㉕レベルアップ放射flash ㉖全ボタン押下translateY(1px)統一
+
+### 実装アプローチ
+
+- CSS側に keyframes/クラスを用意し、JS側はクラス付け替えのみ（inline style禁止 — 流儀）
+- 既存資産を先に読む: style.css の hitflash/shake/dmg-numbers/lowhp-pulse、ambience.css の modal-in。**既存を強化できる所は新規を足さない**
+- 変更は主に style.css。JSは発火フックのみ（combat.js/main.js/equipment.js/dungeon.js）
+- 検証: playground撮影（cssスキル手順: `node serve.js 8324` + `node shot.js`）とCDP実機ハーネス（前セッション同様 port 8901 + Temp/cdp-*.js パターン）で overflow リグレッション無しを確認
+- 仕上げに design-critic 批評（必須）+ reviewer
+
+## 検証全体
+
+1. `npm test`（boot/progression/bosses/smoke 全件）
+2. ミラーハーネスでエコー実測
+3. CDP実機ハーネスでアニメ視覚確認（--virtual-time-budget で途中状態撮影可）
+4. design-critic + reviewer サブエージェント
+5. git diff 自己レビュー後に報告
+
+## コンテキスト注意
+
+前セッションはコンテキスト枯渇で引き継いだ。26箇所は大きいので、実装は群ごとにまとめて編集→都度テストのリズムで。CSSは1ファイルに集約して編集回数を減らす。

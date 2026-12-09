@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    /* clamp(min, 推奨, max) — メディアクエリなしの流動サイズ。
+       推奨値を vw にするとビューポートに追従しつつ両端で止まる */
+    .fluid-title {
+        font-size: clamp(14px, 4vw, 28px);
+        color: var(--gold);
+    }
+
+    /* :has() — 「中身があるか」で親を変えられる。2023年12月以降全ブラウザ対応。
+       例: バッジを持つカードだけ枠を光らせる（JSでクラス付け替え不要） */
+    .card2 {
+        width: 140px;
+        padding: 8px;
+        background: #1b1b28;
+        border: 1px solid #34344e;
+        font-size: 10px;
+        color: #ece7d8;
+        margin-bottom: 4px;
+    }
+    .card2:has(.badge) {
+        border-color: var(--gold-dim);
+        box-shadow: 0 0 8px rgba(212, 175, 55, 0.25);
+    }
+    .badge {
+        display: inline-block;
+        background: #ffd700;
+        color: #000;
+        font-size: 8px;
+        padding: 1px 4px;
+        border-radius: 2px;
+    }
+    /* :has() は状態伝播にも使える: カード内チェックで全体を暗く */
+    .card2:has(input:checked) {
+        opacity: 0.55;
+    }
+
+    /* 空要素の隠蔽 — :empty と併用で「中身がないなら枠ごと消す」 */
+    .card2:not(:has(*)) {
+        display: none;
+    }
+</style>
+</head>
+<body>
+<div class="demo-label">modern-has-clamp — :has() で親選択 + clamp() で流動サイズ</div>
+
+<div class="fluid-title">clamp() のタイトル（幅で変化）</div>
+
+<div class="demo-label" style="margin-top:8px">:has() — バッジがあるカードだけ金枠</div>
+<div class="card2">普通のカード</div>
+<div class="card2"><span class="badge">NEW</span> バッジつきカード</div>
+<div class="card2"><label><input type="checkbox" checked> 売却済みチェックで半透明</label></div>
+<div class="card2"></div>
+<div class="demo-note">
+    空のカードは :not(:has(*)) で display:none になっている（↑4枚目は存在するが描画されない）。
+    <br>:has() は2023年12月から全ブラウザ対応（Baseline）。canvas/古い環境以外なら実戦利用OK。
+    注意: :has() のネスト不可・擬似要素は引数に使えない。未対応ブラウザでは<b>ルールごと無効</b>
+    になるので、必須の見た目は :has なしでも成立する構造にしておく（プログレッシブ強化）。
+</div>
+</body>
+</html>

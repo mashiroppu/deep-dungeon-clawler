@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    .stage { height: 90px; margin-bottom: 6px; }
+    .target { width: 60px; height: 28px; background: linear-gradient(180deg,#3d3d58,#26263a); border: 1px solid #c9a227; font-size: 9px; color: #ece7d8; display: flex; align-items: center; justify-content: center; }
+
+    /* 方法1: flex — 最も汎用的。親に2行 */
+    .c-flex { display: flex; justify-content: center; align-items: center; }
+
+    /* 方法2: grid — 親に1行。place-items は align+justify の省略 */
+    .c-grid { display: grid; place-items: center; }
+
+    /* 方法3: absolute + transform — 親が position 非 static な時。
+       inset で中央に寄せてから transform で自分の半分だけ戻す */
+    .c-abs { position: relative; }
+    .c-abs .target {
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    /* 方法4: margin auto — 親が flex/grid の時は margin:auto だけで両方向中央 */
+    .c-margin { display: flex; }
+    .c-margin .target { margin: auto; }
+</style>
+</head>
+<body>
+<div class="demo-label">layout-centering — 中央寄せ4手法（全て同じ見た目になるはず）</div>
+<div class="demo-row">
+    <div class="demo-stage stage c-flex" style="width:170px"><div class="target">flex</div></div>
+    <div class="demo-stage stage c-grid" style="width:170px"><div class="target">grid</div></div>
+    <div class="demo-stage stage c-abs" style="width:170px"><div class="target">absolute</div></div>
+    <div class="demo-stage stage c-margin" style="width:170px"><div class="target">margin</div></div>
+</div>
+<div class="demo-note">
+    使い分け: flex/grid が現代の標準。absolute+transform はオーバーレイの中身など
+    フローから外したい時。margin:auto は flex/grid 内なら最短。
+    <b>text-align:center はブロック要素の中央寄せには効かない</b>（インラインのみ）。
+</div>
+</body>
+</html>

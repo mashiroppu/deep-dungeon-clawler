@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    .tg-btn {
+        display: inline-block;
+        padding: 8px 16px;
+        font-size: 11px;
+        border: 1px solid #4a4a63;
+        color: #ece7d8;
+        margin-right: 8px;
+    }
+    /* 良い例: プロパティと duration を明示 — 意図が読める、余計なものが動かない */
+    .tg-good {
+        background: #1a1a26;
+        transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
+    }
+    .tg-good:hover {
+        background: #3d3d58;
+        border-color: #c9a227;
+        transform: translateY(-1px);
+    }
+    /* ゲームの実パターン: transition: .2s（all相当）。
+       手軽だが「意図しないプロパティまで動く」副作用がありうる */
+    .tg-all {
+        background: #1a1a26;
+        transition: .2s;
+    }
+    .tg-all:hover {
+        background: #3d3d58;
+        border-color: #c9a227;
+        transform: translateY(-1px);
+    }
+    /* よくある詰まり: transition を :hover 側に書くと
+       hoverが外れた瞬間にアニメなしで戻る（カクッと戻る） */
+    .tg-wrongplace {
+        background: #1a1a26;
+    }
+    .tg-wrongplace:hover {
+        background: #3d3d58;
+        border-color: #c9a227;
+        transition: background-color 1s;  /* 乗ってる間だけ有効 */
+    }
+</style>
+</head>
+<body>
+<div class="demo-label">anim-transition-gotchas — transition の置き場所と対象指定</div>
+<div class="demo-row">
+    <span class="tg-btn tg-good">明示派（推奨）</span>
+    <span class="tg-btn tg-all">all相当 .2s</span>
+    <span class="tg-btn tg-wrongplace">hover側に記述</span>
+</div>
+<div class="demo-note">
+    ホバーして試す: 右のボタンは<b>外れた瞬間カクッと戻る</b>（transition が hover 側に
+    あるため、非hover時は無効）。transition は常に<b>通常状態の側</b>に書く。
+    <br>また display:none↔block はアニメーションできない
+    （display は離散プロパティ）。消え入りは opacity+visibility の組み合わせか、
+    新しい @starting-style / transition-behavior: allow-discrete を使う
+    （modern-css.md 参照）。
+</div>
+</body>
+</html>

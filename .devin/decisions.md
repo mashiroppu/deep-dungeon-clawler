@@ -34,3 +34,49 @@
 - 2026-12-08 [運用] git初期化してGitHub(mashiroppu/deep-dungeon-clawler)へpush。方式=init→fetch→reset --soft origin/main(履歴の子コミット化・force-push不使用)。コミット名義はGitHubアカウント(mashiroppu/ID付きnoreply)を採用。dungeon-clawler-sweは独立repoのため.gitignore除外。リモート限定ファイル(item-editor.html/svgdraw)は復元して保持
 - 2026-12-08 [UI] ログボ=7日スタンプカード化(ユーザー要望「面白みがない」)。streak>streakDaysはカード完走状態で日次報酬行に切替(嘘のギフト表示を避ける)。インベントリ: 売却ボタンを選択モード連動に統合(選択売却ボタン廃止)、ラベルは固定幅span(sell-sel-info min-width:7.5rem)でリフロー防止、選択ボタンは静ラベル+`.on`金枠、モード中はレア度select無効化。「最強装備」→ja最強/en Best(ユーザー選択)。タグは日本語・全角含むと8文字上限(ASCIIは9、tagCharLimit)。絞り込みselectはmargin:0 0.1remで0.2rem縮小
 - 2026-12-08 チート対策はrepo非公開化でなくサーバー側検証: setup.sqlにvalidate_game_save+RPC連投制限(_throttle_ok/caps 10件-分)を追加。内部関数はpublic,anon,authenticatedからrevoke必須(Supabase default privilegesがEXECUTE自動付与)
+- 2026-12-09 [資産] dcrpg をゲーム特化に深化（ユーザー指示「もっとダンジョンクローラー特化に」・全部門選択）。核心: **実機構ミラーハーネス** sim/simharness.js — 実コードをevalし乱数(mulberry32)+時間(VirtualClock)だけ仮装。30秒の仮想戦闘が63ms・完全決定的。再実装ズレの教訓から「再実装するな実コードを回せ」が検証の第一原則に
+- 2026-12-09 [資産] sim/sim_combat.js（帯検証: floor×test_bossesビルド×条件で実測）+ sim/sim_loot.js（実createEquipment分布検証）。計測の罠: hpTradeDmg+hpRegenは1アフィックスのpairバンドル（flattenキーでSPECIAL排他を数えると誤検出）、itemShowにattribute/type/affixesは無くinventory生JSONが完全形、overkill切り詰めで最終撃は小さく出る
+- 2026-12-09 [資産] dcrpg.js からグリッド部門（BSP/A*/FOV）を dcrpg-grid.js に分離 — このゲームにグリッドマップは存在しないため miasmacitadel 用将来資産として独立管理。レシピ5本追加（supporter/ボスフェーズ/鍛冶屋/NG+/譲渡+クラウド）で12本体制
+- 2026-12-09 [構造] ゲームは cloud ファーストに進化済み: 状態の唯一の家は __gameSnapshot（cloudsave.js）、localStorage は資格情報+デバイス設定のみ。player は null 開始 → hydratePlayer が復元。ARCHITECTURE.md の localStorage 記述は陳腐化している
+- 2026-12-09 [検証] ミラーハーネスのreviewer修正: B1 通常敵は generateRandomEnemy() 引数なしが正（truthy条件でelite/crystal抽選が死にモッド常時2個に歪む）/ B2 equippedStats直書きは applyEquipmentStats が全消去するため実形状アイテム必須（statCarrierItem追加）/ M1 durationMs を致死撃タスク時刻に / M2 停滞検出をイベント枯渇(8s)ベースに（永続intervalでキューは絶対空にならない）。sim/verify_fixes.js 8項目で再発防止
+- 2026-12-09 [計測] 帯検証マトリクス修正版実測（sim/band-measurement.json）: floor5はほぼ帯通り（P13.6%/E7.0% vs 帯8/15%）だが mid以降は敵→P被弾が帯の数十分の一に崩壊（0.0-0.4% vs 17-24%）、P→敵はmid以降ワンショット頻発・endgame TTK 0.4s。105 guardianのみ長期戦(22.7s/勝率83%)だがスポンジ型で危険度は低い。test_bossesキャリブレーションビルド・アビリティ不使用・サポーター無しの条件
+- 2026-12-09 [資産] css スキル（ユーザー指示「cssのプロにしたい」・両方スコープ/知識+検証基盤/本体無改造を選択）: references6本 + ゲーム実測tokens + headless Edge 目視検証playground。検証手法の確立が核心: serve.js がゲーム実CSS/実フォントを配信し shot.js がPNG撮影 → read で自分が目視確認できる自給ループ。CSS知識は「スニペットで動作確認できたものだけ載せる」原則（dcrpg採掘ミスの教訓）
+- 2026-12-09 [UI] スマホ版解禁(ユーザー指示): PCゲート(UA判定+width media)撤去。マルチデバイスは同一アカウント共用・クラウドセーブ競合対策なし(最後の保存が勝つ仕様を許容)
+
+## 2026-12-09 セキュリティスキャン修正（G1/G2/G3）の実装方針
+
+### 経緯
+ユーザーの親Devinセッションが4件のスキャン指摘を3つの子セッションに分散依頼していたが、本セッションで「これやれ」と直接指示を受け実装。実装後に子セッションの成果ブランチ（origin/devin/1796768301-permission-gate-strict, origin/devin/1796768515-new-id-throttle-capacity）が存在することが判明。G3（差分チェックバイパス封じ）は子セッション側に成果なし。
+
+### 決定: 本セッション実装版を採用し、子ブランチはマージしない
+- G1: 本セッション版は完全一致固定コマンドのみ承認。子版(b4d973d)は文字種ホワイトリスト+引数付き許可で、`-de\lete`バックスラッシュ抜けや`rg --pre`まで考慮されており設計は良いが、承認面が広い。FIXED完全一致のみの方が原理的にバイパス不可能（引数解釈を考える必要がない）で、監査可能性が高い
+- G2: 子版(775c925)はplayerData内部キーallowlistを持つが「player フィールド追加=全セーブ拒否」の保守罠があり（自分のコメントでも認めている）、セキュリティ上の実益は薄い（値は数値検証済み・サイズキャップ済み・サーバー側で解釈されない）。本セッション版はトップレベルキーallowlist+キー別サイズキャップで同等のストレージ防御を保守コスト無しで実現
+- G3: 子セッション未着手のため本セッション版のみ存在
+- 本セッション版はembedded postgres実機で19項目の振る舞い検証済み（子版は未検証）
+
+### トレードオフ（ユーザー判断余地）
+- playerData内部キーallowlistが欲しければ775c925ブランチから該当ブロックを移植可能（ただしsave-compatスキルにフィールド追加時のSQL更新手順の明記が必要）
+
+## 2026-12-09 エコーアフィックス + UIマイクロアニメ設計決定（ユーザー承認済み）
+- エコー: シグネチャ排他（装備中全体で1個まで、最大30%）。キー `echo`、値域10-30%、重み0.35
+- エコー挙動: ダメージインスタンスのみ複製（バフ/DoT付与は1回のまま）。バリアンス・クリティ独立ロール、連鎖なし
+- アニメ26箇所+エコーは一括実装→まとめて検証・design-critic批評の進め方で承認済み
+
+## 2026-12-09 SVGアイコンの形状言語（game-icons.net 4180点を分析・ユーザー指示「よーく見て覚えて」）
+
+参照: `assets/icon/icon-svg/transparent/1x1/`（game-icons.net 作者別コレクション。lorc/delapouite/sbed/carl-olsen等）
+
+### ユーザー指摘
+「凝って作ろうとして形がAIっぽくなっている」— fxdraw の Vector 指針（多段描画・グラデ・ハイライト・グロー・「数KBなら詳細不足を疑う」）がアイコン生成に悪い方向に効いていた。あれはエンブレム/イラスト向けで、**ゲームアイコンではアンチパターン**。
+
+### game-icons.net の形状言語（アイコン生成時は必ずこれに従う）
+1. **単一フラットfill**（白 or currentColor）。グラデーション・ストローク・ハイライト層・陰影・グローは一切なし。多段描画禁止
+2. **viewBox 0 0 512 512**、ほぼ単一 `<path>`（複数形状はサブパス合成）
+3. **情報はシルエット+ネガティブスペースだけ**で運ぶ。目は巨大な円形の穴、刃の樋は細い抜き、炎の舌は隙間で分節。内部の陰影でごまかさない
+4. **16pxで読める大胆な誇張比例**。細線・小ディテール禁止。ディテールは「大きく少なく」
+5. **キャンバスを大胆に使う**: 対角線構図（broadsword は角→角）、輪郭はエッジ近くまで bleed。中央に小さく置いて余白を残すな
+6. **1アイコン=1オブジェクト/1ジェスチャー**。背景・額縁・シーンは描かない（盾形それ自体がオブジェクトなら可）
+7. **手描きの有機的歪み or lorc系の削り出し直線**。共通するのは「自信のある大きな形」。幾何学的に完璧な円弧・均等な曲線の連続はCAD臭い/AI臭い
+8. **サイズ 0.8-4KB**。詳細の予算は内部陰影でなく**輪郭そのものの複雑さ**に使う（slime 2.9KB は滴・垂れの輪郭変化が情報量の主体）
+- 2026-12-09 [資産] アイコン形状言語の深掘り完了（「もっと学習」指示）: 4180点全計測+160点コンタクトシート目視。核心法則= ①複雑さは塊の内部でなく塊の数で出す ②輪郭に意味を持たせ16px生存テスト ③ネガティブスペース3種(hole/gap/carve)使い分け ④シーン構図はコーパス最弱 ⑤economy(<1.4KB)が正常圏。詳細は fxdraw/references/icon-shape-language.md 参照 — アイコン生成時は必読
+- 2026-12-09 [資産] torch試作の結論（ユーザー評価「ごみ」）: 語彙準拠でも形は死ぬ。有機ヒーロー形状のゼロ座標制作は天井が低く、実務は①コレクション選定②師匠パスの変形派生が正解。詳細は fxdraw/references/icon-shape-language.md §10

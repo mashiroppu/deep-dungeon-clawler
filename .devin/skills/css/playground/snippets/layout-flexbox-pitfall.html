@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    .row-demo {
+        display: flex;
+        width: 330px;
+        border: 1px solid #4a4a63;
+        padding: 4px;
+        gap: 6px;
+        margin-bottom: 4px;
+    }
+    .fixed { flex: 0 0 60px; background: #26263a; font-size: 9px; color: #999; padding: 4px; }
+    .fluid {
+        flex: 1;
+        background: #1b1b28;
+        font-size: 9px;
+        color: #ece7d8;
+        padding: 4px;
+        white-space: nowrap;
+    }
+    /* 失敗例: flex item の最小幅はデフォルトで auto（=内容幅）。
+       長い内容があると flex:1 が縮まずにはみ出す */
+    /* 成功例: min-width: 0 で内容幅より小さく縮めることを許可 */
+    .fixed-ok { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div class="demo-label">layout-flexbox-pitfall — flex:1 が長い内容で縮まない問題</div>
+
+<div class="demo-label">失敗: min-width 未指定 → はみ出す</div>
+<div class="row-demo">
+    <div class="fixed">固定</div>
+    <div class="fluid">長いテキスト長いテキスト長いテキスト長いテキスト長いテキスト長いテキスト</div>
+</div>
+
+<div class="demo-label">成功: min-width:0 + ellipsis → 省略記号で収まる</div>
+<div class="row-demo">
+    <div class="fixed">固定</div>
+    <div class="fluid fixed-ok">長いテキスト長いテキスト長いテキスト長いテキスト長いテキスト長いテキスト</div>
+</div>
+
+<div class="demo-note">
+    flex item には <b>min-width:auto（内容最小幅）が初期値</b>でかかる。
+    「flex:1 なのに縮まない」は9割これ。min-width:0 を足して初めて overflow 系が効く。
+    grid item も同じ仕様。
+</div>
+</body>
+</html>

@@ -4,7 +4,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const dc = require("../dcrpg.js");
+const dc = require("../dcrpg-grid.js");
 
 const out = (name, buf) => {
     fs.writeFileSync(path.join(__dirname, name), buf);

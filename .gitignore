@@ -9,3 +9,9 @@ server.log
 .devin/.*-*
 dist/
 dungeon-clawler-swe/
+__pycache__/
+assets/icon/icon-svg/
+deep-dungeon-clawler-main/
+.devin/tmp-iconstudy/
+.devin/ui-audit-shots/
+Thumbs.db

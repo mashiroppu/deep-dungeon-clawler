@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    .sprite-window {
+        width: 40px; height: 40px;
+        overflow: hidden;
+        border: 1px solid #000;
+        outline: 1px solid var(--gold-dim);
+        display: inline-block;
+        vertical-align: top;
+    }
+    .sheet {
+        width: 320px; height: 40px;
+        background: repeating-linear-gradient(90deg,
+            #d4af37 0px, #d4af37 38px,
+            #34344e 40px);
+    }
+    /* steps(8) — 補間なしで8段階。1コマずつパラパラ進む。
+       ドット絵スプライトシート再生の基本形（このゲームのFXも内部は同じ思想） */
+    .anim-steps {
+        animation: play-sheet 1s steps(8) infinite;
+    }
+    @keyframes play-sheet {
+        from { transform: translateX(0); }
+        to   { transform: translateX(-320px); }
+    }
+    /* 比較: linear だとヌルヌル動いてコマ感が死ぬ */
+    .anim-linear {
+        animation: play-sheet 1s linear infinite;
+    }
+</style>
+</head>
+<body>
+<div class="demo-label">anim-steps — steps() はスプライト再生の心臓</div>
+<div class="demo-label">上: steps(8) コマ送り / 下: linear ヌルヌル（比較）</div>
+<div class="demo-row">
+    <div class="sprite-window"><div class="sheet anim-steps"></div></div>
+</div>
+<div class="demo-row">
+    <div class="sprite-window"><div class="sheet anim-linear"></div></div>
+</div>
+<div class="demo-note">
+    steps(n) はアニメーションを n 段階の<b>飛び値</b>にする。
+    スプライトシート再生では「シート幅÷コマ幅 = steps数」「終点はシート幅マイナス」。
+    補間すると隣のコマが滲んで見えるので、ピクセル/ドット系では必須。
+    跳ね返したくない場合は infinite + 最終コマで止める制御を JS 側で。
+</div>
+</body>
+</html>

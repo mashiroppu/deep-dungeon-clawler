@@ -38,3 +38,13 @@
 - 2026-12-08 [bug] オート累計がリロードで0に見える: saveAuto周期60sで短い計測が全て未保存=保存値0に戻る→5s周期化(saveDataと同粒度)
 - 2026-12-09 [bug] スタートボタン無反応(その日初ログインのみ): sfx群はsetVolume()=初クリック時生成なのにログボモーダルがboot時にsfxItem.play()を呼びクラッシュ→proceed中断でタイトルのクリックハンドラ未登録+boot catchが誤吸収しリトライ画面も不可視に。対策=ロード時に音声初期化+リスナー登録をproceed外へ+装飾処理を個別try/catch+boot catchでbootEl再表示。教訓: 装飾機能のクラッシュが起動配線を殺さない構造に
 - 2026-12-09 [運用] この環境のコマンドガードは "format" という単語をディスク破壊コマンドと誤認する: git log --format=... がブロックされる。回避=プレーンな git log か出力をパイプ加工。UNCパスでは全gitコマンドに -c safe.directory 指定が必要
+- 2026-12-09 [sim] 実コードミラーハーネス構築の教訓: (1) VirtualClockはゲームの「時」に関わる全API(setTimeout/setInterval/Date.now/performance.now/requestAnimationFrame)を一本の仮想時間に統一しないとズレる — combatNow()がDate.now依存ならタイマーだけ仮装しても戦闘が即終了する。(2) eval結合は index.html のロード順を厳密に守ること。宣言衝突ではなく「後勝ち上書き」が静かに起きる。(3) fixtureは objectValidation/hydratePlayer が期待する完全形を写す — bonusStats の数値フィールド1つ欠けるだけで toFixed が undefined で落ちる。(4) hp差分イベント捕捉は onTaskExecuted フック（タイマータスク実行後のポーリング）でないと「同一タスク内の複数ヒット」を潰す。(5) 同seed決定性検証は最初にやる — 後でハマると原因切り分けが地獄
+- 2026-12-09 [sim] ミラーハーネスの最大の教訓: 「実コードを回す」だけでは不十分 — **入力の写し方が実機構と同じでなければ出力は静かに嘘をつく**。具体的には (1) ゲームの分岐が truthy/falsy で意味を持つ引数（generateRandomEnemyの条件）は実機の呼び方を一字一句写す (2) 派生状態（equippedStats/stats）の直書きは再計算で消える — 入力は源泉（equipped/baseStats）に書く (3) 検証ハーネス自体を検証するスクリプト（verify_fixes.js）を残し、敵生成分布・装備適用・決定性を再発防止として回せるようにする。レビューなしで出した初回計測値は2つのブロッカーを含む嘘だった
+- 2026-12-09 [read失敗] : Failed to read file '/tmp/mycode.diff': Internal error: Failed to read ACP file file:///tmp/mycode.diff: Unable to read file '\tmp\mycode.diff' (Error: Unable to resolve nonexistent file '\tmp\mycode.
+- 2026-12-09 [browser_tab失敗] : The browser did not answer in time.
+- 2026-12-09 [read失敗] : Failed to read file 'C:\Users\aduka\Downloads\deep-dungeon-clawler-main\.devin\ui-audit-shots\small-flow\03-small-allocation.png': Internal error: Failed to read ACP file file:///c%3A/Users/aduka/Down
+- 2026-12-09 [bug] スタンプカード縦列のジグザグずれ: グローバル `i{margin-right:0.3rem}` がflex中央寄せセル内のアイコンを左に2.4px押す（margin込みでセンタリングされるため可視グリフがずれる）。教訓: アイコン+テキスト用のグローバルマージンは中央寄せコンテキスト全てを静かに壊す — センタリング目的のコンテナでは margin:0 + 固定幅ボックス(width/height+flex center)で glyph 幅差（check/gem/gift）も吸収する。計測はcomputed marginとxInCell突き合わせで一発特定できた
+- 2026-12-09 [sql] supabase/setup.sql は saves テーブルを作成しないまま参照していた（本番は帯外作成）。「冪等で再実行可能」を謳うスクリプトは依存オブジェクトの存在を前提にしない — create if not exists を入れた。検証は embedded-postgres + pg ドライバで実際にロード＆振る舞いテスト（19チェック）するのが強力 — RLS/RPC/throttleはpsql無しでも検証可能
+- 2026-12-09 [検証失敗] npm test
+- 2026-12-09 [UI] 生成SVGアイコンが「凝りすぎでAIっぽい」— 原因はfxdraw多段描画指針をアイコンに適用していたこと。対策: game-icons.net流シルエット指針をfxdrawスキルに分離明記(decisions.md 2026-12-09参照)
+- 2026-12-09 [UI] 試作torchアイコンがユーザー評価「ごみ」— 原因は「正しく部品を組み立てる」発想で炎が静止した扇形になった点。師匠は旋回する一筆の勢い。部品組立でなくジェスチャーを描く必要がある(写経による骨格学習で対処)

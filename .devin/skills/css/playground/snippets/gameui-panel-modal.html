@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    /* ===== ゲームのパネル（style.css 実物の再現） =====
+       「暗い石」— 180deg の微妙な縦グラデ + inset影 + 外縁の微ハイライト */
+    .demo-panel {
+        background: linear-gradient(180deg, rgba(34, 34, 52, 0.9), rgba(18, 18, 28, 0.95));
+        border: 1px solid var(--panel-edge);
+        box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.03);
+        border-radius: 2px;
+        padding: 12px;
+        width: 200px;
+        color: var(--ink);
+        font-size: 11px;
+    }
+    .demo-panel h4 {
+        color: var(--gold);
+        text-shadow: 0 2px 0 #000, 0 0 12px rgba(212, 175, 55, 0.25);
+        font-size: 12px;
+        margin-bottom: 6px;
+    }
+
+    /* ===== モーダルフレーム（style.css 実物の再現） =====
+       奥行きの正体は「4層の box-shadow」:
+       1. すぐ外の黒縁（0 0 0 1px #000）
+       2. 金の微光（0 0 0 3px rgba金0.10）
+       3. 落ち影（0 0 30px rgba黒0.85）
+       4. 内側の暗がり（inset 0 0 60px rgba黒0.55） */
+    .demo-modal {
+        background: linear-gradient(180deg, #1b1b28 0%, #101018 100%);
+        border: 1px solid var(--gold-dim);
+        box-shadow:
+            0 0 0 1px #000,
+            0 0 0 3px rgba(212, 175, 55, 0.10),
+            0 0 30px rgba(0, 0, 0, 0.85),
+            inset 0 0 60px rgba(0, 0, 0, 0.55);
+        color: var(--ink);
+        padding: 16px 20px;
+        width: 240px;
+        border-radius: 3px;
+    }
+    .demo-modal h3 {
+        color: var(--gold);
+        text-shadow: 0 2px 0 #000, 0 0 12px rgba(212, 175, 55, 0.25);
+        font-size: 13px;
+        margin-bottom: 8px;
+    }
+    .demo-modal p { font-size: 10px; line-height: 1.6; }
+
+    /* 比較用: 影なしの平板パネル — 同じ背景色でも「深度」が死ぬ */
+    .flat-panel {
+        background: #1b1b28;
+        border: 1px solid #34344e;
+        padding: 12px;
+        width: 200px;
+        color: var(--ink);
+        font-size: 11px;
+    }
+</style>
+</head>
+<body>
+<div class="demo-label">gameui-panel-modal — ゲーム本物のパネル/モーダル構造</div>
+<div class="demo-row" style="align-items: flex-start">
+    <div>
+        <div class="demo-label">本物のパネル構造</div>
+        <div class="demo-panel"><h4>STATUS</h4>攻撃力 500<br>防御力 250</div>
+    </div>
+    <div>
+        <div class="demo-label">比較: 影なし平板</div>
+        <div class="flat-panel"><h4>STATUS</h4>攻撃力 500<br>防御力 250</div>
+    </div>
+</div>
+<div class="demo-label">モーダルフレーム — 4層box-shadowの奥行き</div>
+<div class="demo-modal">
+    <h3>装備の確認</h3>
+    <p>このアイテムを売却しますか？<br>一度売却したアイテムは戻りません。</p>
+</div>
+<div class="demo-note">
+    このゲームの奥行きは<b>box-shadowの重ね書き</b>でできている。カンマで複数指定でき、
+    先に書いたものほど手前（上）に描かれる。inset は内側に効く。
+    「暗い石+金の鍵線」という言語は shadow の層構造から生まれる — 真似る時は
+    色を借りるだけでなく<b>層構造ごと</b>借りること。
+</div>
+</body>
+</html>

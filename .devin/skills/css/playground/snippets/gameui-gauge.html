@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    /* ===== ゲージの現代的な基本構造 =====
+       トラック（窪み）の中にフィル（充填）を absolute で重ねる。
+       ゲーム本家は margin-top:-1rem の負マージン重ねだが、
+       absolute の方が構造が頑丈（高さが変わっても追従する）。
+       色は全て本家の実測値: トラック grey / HP #e40000 / XP #9a00b9 / ゴースト #dbc72a */
+    .gauge {
+        position: relative;
+        width: 100%;
+        height: 1rem;                               /* 本家 HP と同じ高さ */
+        background: grey;                           /* 本家 .empty-bar と同じ */
+        border: 1px solid #000;
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.7); /* 窪み — inset影が命 */
+        border-radius: 2px;
+        overflow: hidden;
+        margin-bottom: 6px;
+    }
+    .gauge .fill {
+        position: absolute;
+        inset: 0;
+        width: 65%;
+        transition: width .1s;                      /* 本家と同じ .1s — ほぼ即時 */
+    }
+    .gauge.hp .fill { background: #e40000; }        /* 本家実測値（フラット） */
+    .gauge.xp .fill { background: #9a00b9; }        /* 本家実測値（フラット） */
+    .gauge.xp { height: 0.4rem; }                   /* 本家 XP は極めて薄い */
+
+    /* ===== ダメージゴースト（ゲーム本物の機構） =====
+       実hpバーの「後ろ」に、ゆっくり追従する残像バー。
+       被弾時: hp は即座に減り、ゴーストは遅れて縮む → 減った分が黄土色に残る。
+       格闘ゲーム式の「失った量の可視化」。気持ちよさの正体は速度差。
+       本家の数値: duration 0.5s / cubic-bezier(1, 0.1, 0.1, 0.1)（極端な減速カーブ） */
+    .gauge.ghost-demo .ghost {
+        position: absolute;
+        inset: 0;
+        width: 65%;
+        background: #dbc72a;                        /* 本家実測値（黄土） */
+        transition: width 0.5s cubic-bezier(1, 0.1, 0.1, 0.1);
+    }
+    .gauge.ghost-demo .fill {
+        width: 40%;   /* 被弾後の現在値 — 即時反映 */
+        background: #e40000;
+    }
+
+    /* ===== 低HP警告パルス =====
+       ゲーム本物の lowhp-pulse と同型。不透明度ではなく明るさで脈動。
+       本家実測値: brightness(1.6) saturate(1.4) */
+    .gauge.lowhp .fill {
+        width: 18%;
+        animation: lowhp-demo 0.9s ease-in-out infinite;
+    }
+    @keyframes lowhp-demo {
+        0%, 100% { filter: brightness(1); }
+        50%      { filter: brightness(1.6) saturate(1.4); }
+    }
+</style>
+</head>
+<body>
+<div class="demo-label">gameui-gauge — ゲージ構造・ダメージゴースト・低HP警告（全て本家実測値）</div>
+
+<div class="demo-label">基本: HP / XP（窪みトラック+フラットfill）</div>
+<div class="gauge hp"><div class="fill"></div></div>
+<div class="gauge xp"><div class="fill" style="width:30%"></div></div>
+
+<div class="demo-label">ダメージゴースト: 黄土色が「失った分」として残りゆっくり追従</div>
+<div class="gauge ghost-demo"><div class="ghost"></div><div class="fill"></div></div>
+
+<div class="demo-label">低HP警告パルス（filter明度で脈動）</div>
+<div class="gauge hp lowhp"><div class="fill"></div></div>
+
+<div class="demo-note">
+    構造の要点: トラックは inset影で窪ませる。fill は<b>フラット色</b>でよい —
+    本家は HP <code>#e40000</code> / XP <code>#9a00b9</code> の単色で、立体感は
+    トラックの窪みが担っている。<b>width遷移は transform ではなく width でよい</b> —
+    ゲージは頻繁に動くが面積が小さく reflow コストは無視できる。
+    気持ちよさの正体は transition の時間差: hp=即時（.1s）・ゴースト=遅延（.5s・極端な減速カーブ）。
+    本家は負マージン重ねだが、absolute の方が高さ変更に強い（構造だけ現代化した例）。
+</div>
+</body>
+</html>

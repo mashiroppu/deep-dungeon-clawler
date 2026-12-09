@@ -505,11 +505,15 @@ button:focus {
     will-change: transform;
 }
 
-/* Compact combat panel on small screens so the log stays usable */
+/* Compact combat panel on small screens so the log stays usable.
+   (幅条件はPCゲートにより実質到達不可 — 高さ≤46remのデスクトップ窓向けに残す) */
 @media (max-width: 30rem), (max-height: 46rem) {
     #enemyPanel { height: 15rem; }
     #enemy-sprite-wrap { height: 6.5rem; }
     #combatPanel .dmg-container { height: 2rem; }
+    /* 2rem箱に-3rem上昇は抜ける: 上昇量とフォントを箱に合わせて縮める */
+    #combatPanel .dmg-numbers { --dmg-rise: -1.45rem; --dmg-rise-crit: -1.1em; font-size: 1.35rem; }
+    #combatPanel .dmg-numbers.crit { font-size: 1.7rem; }
     #combatPanel .battle-info-panel { padding: 0.4rem; margin: 0 0.25rem; gap: 0.2rem; }
     #combatPanel #partyRow { margin: 0 0.25rem; gap: 0.25rem; }
     #combatPanel #partyRow .party-card.battle-info-panel { margin: 0; }
@@ -969,8 +973,8 @@ header button i {
     color: white;
     font-size: 1.8em;
     font-weight: 500;
-    animation: dmg-numbers 0.7s;
-    -webkit-animation: dmg-numbers 0.7s;
+    animation: dmg-numbers 0.7s forwards;
+    -webkit-animation: dmg-numbers 0.7s forwards;
     position: absolute;
     left: 0;
     right: 0;
@@ -982,11 +986,11 @@ header button i {
 @keyframes dmg-numbers {
     100% {
         opacity: 0;
-        transform: translateY(-3rem);
-        -webkit-transform: translateY(-3rem);
-        -moz-transform: translateY(-3rem);
-        -ms-transform: translateY(-3rem);
-        -o-transform: translateY(-3rem);
+        transform: translateY(var(--dmg-rise, -3rem));
+        -webkit-transform: translateY(var(--dmg-rise, -3rem));
+        -moz-transform: translateY(var(--dmg-rise, -3rem));
+        -ms-transform: translateY(var(--dmg-rise, -3rem));
+        -o-transform: translateY(var(--dmg-rise, -3rem));
     }
 
     15% {
@@ -1738,6 +1742,30 @@ button:active {
     margin: 6px 0 0;
 }
 #partyRow #ability-bar { margin: 6px 0 0; }
+
+/* ---- PC-only gate: block mobile devices & narrow viewports entirely ---- */
+#pc-block {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 200000;
+    background: #0a0a12;
+    color: var(--ink);
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem;
+}
+@media (max-width: 48rem) { #pc-block { display: flex; } }
+html.is-mobile-blocked #pc-block { display: flex; }
+.pc-block-inner h1 {
+    font-size: 1.3rem;
+    margin: 1rem 0 0.5rem;
+    color: var(--gold);
+    letter-spacing: 0.12em;
+}
+.pc-block-inner p { color: var(--ink); opacity: 0.75; font-size: 0.85rem; line-height: 1.6; max-width: 22rem; }
+.pc-block-inner i { color: var(--gold-dim); }
 
 @keyframes playerhit {
     0%   { box-shadow: inset 0 0 0 3px rgba(255, 45, 45, 0.8), inset 0 0 30px rgba(255, 0, 0, 0.4); }
@@ -2835,7 +2863,7 @@ body {
     0% { transform: translateY(0) scale(1.85) rotate(-2deg); opacity: 0; }
     12% { transform: translateY(-0.15em) scale(1.55) rotate(1deg); opacity: 1; }
     28% { transform: translateY(-0.35em) scale(1.1); }
-    100% { transform: translateY(-2.1em) scale(0.9); opacity: 0; }
+    100% { transform: translateY(var(--dmg-rise-crit, -1.4em)) scale(0.9); opacity: 0; }
 }
 
 /* 6. Healing numbers: green pop on the player card. */

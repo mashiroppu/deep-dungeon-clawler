@@ -13,6 +13,8 @@ const STRINGS = {
     // ---- Title / Character creation ----
     "title.tap":            { en: "Tap to explore the dungeon", ja: "タップしてダンジョンを探索" },
     "title.click":          { en: "Click to explore the dungeon", ja: "クリックでダンジョンを探索" },
+    "pcblock.title":        { en: "This game is designed for PC", ja: "このゲームはPC専用です" },
+    "pcblock.msg":          { en: "Please play on a desktop PC browser (window wider than 768px).", ja: "デスクトップPCのブラウザ（ウィンドウ幅768px超）でプレイしてください。" },
     "cc.title":             { en: "What is your name?", ja: "あなたの名前は？" },
     "common.confirm":       { en: "Confirm", ja: "決定" },
     "common.close":         { en: "Close", ja: "閉じる" },

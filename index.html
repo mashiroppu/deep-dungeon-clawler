@@ -14,6 +14,16 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // PC-only gate: block mobile/tablet devices by user agent regardless of
+        // viewport size (CSS media query covers narrow desktop windows too).
+        // The "MacIntel + touchPoints" case catches iPadOS desktop-mode UA.
+        // Runs in <head> so the class is set before first paint (no title flash).
+        if (/Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+            || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+            document.documentElement.classList.add("is-mobile-blocked");
+        }
+    </script>
     <link href='https://fonts.googleapis.com/css?family=Rubik Vinyl&display=swap' rel='stylesheet'>
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./assets/css/all.min.css">
@@ -28,6 +38,15 @@
 
 <body>
     <main>
+        <!-- PC-only gate: shown via CSS when the viewport is narrower than 48rem,
+             or via html.is-mobile-blocked for mobile/tablet user agents -->
+        <div id="pc-block">
+            <div class="pc-block-inner">
+                <i class="fa-solid fa-desktop fa-4x"></i>
+                <h1 data-i18n="pcblock.title">This game is designed for PC</h1>
+                <p data-i18n="pcblock.msg">Please play on a desktop PC browser (window wider than 768px).</p>
+            </div>
+        </div>
         <!-- ===== Rooms ===== -->
         <!-- Title Screen -->
         <section id="title-screen" class="game-container">

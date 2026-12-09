@@ -48,3 +48,4 @@
 - 2026-12-09 [検証失敗] npm test
 - 2026-12-09 [UI] 生成SVGアイコンが「凝りすぎでAIっぽい」— 原因はfxdraw多段描画指針をアイコンに適用していたこと。対策: game-icons.net流シルエット指針をfxdrawスキルに分離明記(decisions.md 2026-12-09参照)
 - 2026-12-09 [UI] 試作torchアイコンがユーザー評価「ごみ」— 原因は「正しく部品を組み立てる」発想で炎が静止した扇形になった点。師匠は旋回する一筆の勢い。部品組立でなくジェスチャーを描く必要がある(写経による骨格学習で対処)
+- 2026-12-09 [bug] ダメージ数字が「一瞬で消える時がある」: 2つの重なり — (a) dmg-numbers keyframes に forwards が無く0.7s終了〜720ms削除の20msでopacity:1に復帰、(b) compactメディア(<=30rem幅 or <=46rem高 — 低いデスクトップ窓も該当)で2rem箱に-3rem上昇がoverflow:hiddenで途中クリップ。対策: forwards付与+上昇量var(--dmg-rise/--dmg-rise-crit)化、compactでは-1.45rem/-1.1emに縮小。crit既定-2.1em(-4.62rem)は通常3.5rem箱すら抜く既存バグも発見し-1.4emへ。教訓: overflow:hiddenコンテナ内のtransformアニメは「箱の高さ vs 移動量」を必ず照合する

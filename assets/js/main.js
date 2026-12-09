@@ -107,6 +107,33 @@ window.addEventListener("load", function () {
     // save (or its confirmed absence) has been fetched and hydrated. A
     // network failure gets a retry screen — there is no offline fallback,
     // since a local copy would just re-open the tamper path we removed.
+
+    // Audio must not wait for the first title click: boot-time paths (the
+    // login-bonus modal, the boot-retry button) play sfx before that click
+    // can happen, and every sfx object is undefined until setVolume() runs —
+    // a hard crash that once killed the rest of boot on the first login of
+    // a day. Creating Howls never autoplays anything (html5 Audio elements
+    // may prefetch, which is harmless), so this is safe here. Audio failure
+    // itself must never block boot.
+    try { if (typeof setVolume === "function") setVolume(); } catch (e) {}
+
+    // Title Screen Validation — registered OUTSIDE proceed() so a failure
+    // in any boot-time decoration (login bonus, inbox, transfer retry) can
+    // never leave the title screen dead. The handler reads `player` at
+    // click time, so it stays correct regardless of boot outcome.
+    const titleScreenEl = document.querySelector("#title-screen");
+    if (titleScreenEl) {
+        titleScreenEl.addEventListener("click", function () {
+            if (player && player.allocated) {
+                enterDungeon();
+            } else if (player) {
+                allocationPopup();
+            }
+        });
+    } else {
+        console.error("boot wiring: #title-screen missing — title navigation cannot work");
+    }
+
     const proceed = () => {
     const bootEl = document.querySelector("#boot-screen");
     if (bootEl) bootEl.style.display = "none";
@@ -120,22 +147,17 @@ window.addEventListener("load", function () {
     applyStaticI18n();
     if (player) {
         objectValidation();
-        checkDailyLoginBonus();
+        // Boot-time decorations. Each is isolated: a failure in one must
+        // neither skip the others nor abort proceed() — the title click
+        // handler is already registered outside, but proceed also wires up
+        // every menu/modal handler below.
+        try { checkDailyLoginBonus(); } catch (e) { console.error("login bonus failed", e); }
         // Retry a pending transfer-ID registration now that the cloud save
         // has been hydrated — the transfer.js load listener ran too early
         // (player is still null when window.load fires).
-        if (typeof transferBootRetry === "function") transferBootRetry();
-        if (typeof bootInboxNotice === "function") bootInboxNotice();
+        try { if (typeof transferBootRetry === "function") transferBootRetry(); } catch (e) { console.error("transfer retry failed", e); }
+        try { if (typeof bootInboxNotice === "function") bootInboxNotice(); } catch (e) { console.error("inbox notice failed", e); }
     }
-
-    // Title Screen Validation
-    document.querySelector("#title-screen").addEventListener("click", function () {
-        if (player && player.allocated) {
-            enterDungeon();
-        } else if (player) {
-            allocationPopup();
-        }
-    });
 
     // Prevent double-click zooming on mobile devices
     document.ondblclick = function (e) {
@@ -673,6 +695,11 @@ window.addEventListener("load", function () {
             if (found) hydrateGameState();
             proceed();
         } catch (e) {
+            // proceed() may have hidden the boot screen before throwing —
+            // without re-showing it the retry UI exists but stays invisible,
+            // leaving a dead title screen with no explanation.
+            console.error("boot failed", e);
+            if (bootEl) bootEl.style.display = "flex";
             if (bootMsg) bootMsg.textContent = t("boot.fail");
             if (bootBtn) { bootBtn.style.display = ""; bootBtn.onclick = () => { sfxConfirm.play(); boot(); }; }
         }

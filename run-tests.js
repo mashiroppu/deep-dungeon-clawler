@@ -19,6 +19,7 @@ const suites = [
     "test_targeting",
     "test_itemimport",
     "test_progression",
+    "test_boot",
 ];
 
 for (const s of suites) {

@@ -299,8 +299,8 @@ const renderTransferTabs = (tab) => {
         </div>
         <p class="tr-your-id">${t("tr.yourId")}: <b>${esc(st.id)}</b></p>
         <div class="button-container tr-tabs">
-            <button id="tr-tab-send" ${tab === "send" ? "disabled" : ""}>${t("tr.tabSend")}</button>
-            <button id="tr-tab-inbox" ${tab === "inbox" ? "disabled" : ""}>${t("tr.tabInbox")}</button>
+            <button id="tr-tab-send" ${tab === "send" ? "disabled" : ""}><span>${t("tr.tabSend")}</span></button>
+            <button id="tr-tab-inbox" ${tab === "inbox" ? "disabled" : ""}><span>${t("tr.tabInbox")}</span></button>
         </div>
         <div id="tr-body"></div>
     </div>`;

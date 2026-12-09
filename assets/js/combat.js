@@ -31,6 +31,20 @@ const nextAtkDelay = (ms) => {
     const s = combatSpeed();
     return s > 0 ? ms / s : 250;
 };
+// Gear-driven permanent enemy ATK.SPD reduction (slow affix). Multiplicative
+// with ability debuffs/momentum so it can never reach a freeze combo on its
+// own; equipment total capped at BAL.gearStats.slowCap (default 55%).
+const gearSlowMult = () => {
+    const _sc = Number(((typeof BAL !== "undefined" && BAL.gearStats) || {}).slowCap);
+    const cap = Number.isFinite(_sc) ? _sc : 55;
+    const total = (player && player.equippedStats && player.equippedStats.slow) || 0;
+    // Floor above zero: a slowCap >= 100 override must not produce a
+    // zero/negative attack speed (1000/0 -> implementation-defined timers)
+    return Math.max(0.05, 1 - Math.min(cap, total) / 100);
+};
+// Enemy attack speed with every live modifier — gear slow, ability debuffs,
+// momentum ramp. Single expression so no timing site can drift out of sync.
+const enemyAtkSpdEff = () => enemy.stats.atkSpd * gearSlowMult() * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0));
 let enemyDead = false;
 let playerDead = false;
 let endCombatAction = null;
@@ -41,11 +55,14 @@ let dmgtype = "damage";
 
 // Applies healing to the player. Blood Oath: while below 50% HP, healing cannot raise HP above 51%.
 const applyPlayerHeal = (amount) => {
+    const hpBefore = player.stats.hp;
     let hp = player.stats.hp + amount;
     if (((player.equippedStats && player.equippedStats.bloodOath) || 0) > 0 && player.stats.hp < player.stats.hpMax * 0.5) {
         hp = Math.min(hp, player.stats.hpMax * 0.51);
     }
     player.stats.hp = Math.min(player.stats.hpMax, hp);
+    const healed = Math.max(0, Math.round(player.stats.hp - hpBefore));
+    if (healed > 0 && player.inCombat) spawnHealNumber(healed);
     // SURGE: healing empowers the next attack for a short window
     const surgePct = (player.equippedStats && player.equippedStats.healSurge) || 0;
     if (amount > 0 && surgePct > 0) {
@@ -230,6 +247,7 @@ const hpValidation = () => {
             // Clear combat backlog and transition to dungeon exploration
             let dimDungeon = document.querySelector('#dungeon-main');
             dimDungeon.style.filter = "brightness(100%)";
+            restartCssAnim(dimDungeon, "victory-wipe");
             bgmDungeon.play();
 
             dungeon.status.event = false;
@@ -294,10 +312,12 @@ const enemyAttack = () => {
                 if (player.inCombat) {
                     enemyAttack();
                 }
-            }, nextAtkDelay(1000 / (enemy.stats.atkSpd * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0)))));
+            }, nextAtkDelay(1000 / enemyAtkSpdEff()));
         }
         return;
     }
+
+    restartCssAnim(document.querySelector("#enemy-sprite-wrap"), "enemy-windup");
 
     // Targeting: a live supporter tanks hits proportional to its hate share
     // (Provoke => 100%). Everything below then resolves on the chosen target —
@@ -418,7 +438,7 @@ const enemyAttack = () => {
                 if (player.inCombat) {
                     enemyAttack();
                 }
-            }, nextAtkDelay(1000 / (enemy.stats.atkSpd * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0)))));
+            }, nextAtkDelay(1000 / enemyAtkSpdEff()));
         }
         return;
     }
@@ -504,7 +524,7 @@ const enemyAttack = () => {
             if (player.inCombat) {
                 enemyAttack();
             }
-        }, nextAtkDelay(1000 / (enemy.stats.atkSpd * enemyDebuffMult("atkSpdMult") * (1 + (enemy.momentumSpd || 0)))));
+        }, nextAtkDelay(1000 / enemyAtkSpdEff()));
     }
 }
 
@@ -534,7 +554,10 @@ const updateCombatLog = () => {
 
     const combatEntries = combatLogBox.querySelectorAll("p");
     const combatLatest = combatEntries[combatEntries.length - 1];
-    if (combatLatest) combatLatest.classList.add("log-latest");
+    if (combatLatest) {
+        combatLatest.classList.add("log-latest");
+        if (/class="(?:Rare|Epic|Legendary|Heirloom)/.test(combatLatest.innerHTML)) combatLatest.classList.add("log-rare-flash");
+    }
 
     if (enemyDead) {
         let button = document.createElement("div");
@@ -618,7 +641,7 @@ const startCombat = (battleMusic) => {
 
     // Starts the timer for player and enemy attacks along with combat timer
     setTimeout(playerAttack, nextAtkDelay(1000 / player.stats.atkSpd));
-    setTimeout(enemyAttack, nextAtkDelay(1000 / enemy.stats.atkSpd));
+    setTimeout(enemyAttack, nextAtkDelay(1000 / enemyAtkSpdEff()));
     if (supporterAlive()) {
         setTimeout(supporterAttack, nextAtkDelay(1000 / supporterCurrent().stats.atkSpd));
     }
@@ -818,7 +841,7 @@ const fleeCombat = () => {
 const showCombatInfo = () => {
     document.querySelector('#combatPanel').innerHTML = `
     <div class="content">
-        <div class="battle-info-panel center" id="enemyPanel">
+        <div class="battle-info-panel" id="enemyPanel">
             <div class="grid-room" role="img" aria-label="grid dungeon" aria-hidden="true"><img class="battle-bg" src="./assets/bg/battle.jpg" alt=""><div class="stage">
                 <div class="fill f-left"></div>
                 <div class="fill f-right"></div>
@@ -878,11 +901,11 @@ const showCombatInfo = () => {
                 <img src="./assets/sprites/${enemy.image.name}${enemy.image.type}" alt="${enemy.name}" id="enemy-sprite">
             </div>
             <div id="speed-ctl">
-                <span id="speed-label">×${combatSpeed().toFixed(1)}</span>
+                <span id="speed-label"><span class="speed-cap">${t("combat.speed")}</span><span id="speed-num">×${combatSpeed().toFixed(1)}</span></span>
                 <div class="speed-gauge">
                     <div class="sg-track"><div class="sg-fill" id="speed-fill"></div></div>
                     <div class="sg-notch" id="speed-notch"></div>
-                    <input type="range" id="battle-speed" min="0" max="1.5" step="0.1" value="${combatSpeed()}">
+                    <input type="range" id="battle-speed" min="0" max="1.5" step="0.1" value="${combatSpeed()}" title="${t("combat.speed")}" aria-label="${t("combat.speed")}">
                 </div>
             </div>
         </div>
@@ -926,12 +949,12 @@ const showCombatInfo = () => {
         const syncSpeedGauge = () => {
             const pct = Math.min(100, Math.max(0, (parseFloat(speedSlider.value) || 0) / 1.5 * 100));
             speedFill.style.height = pct + "%";
-            speedNotch.style.bottom = "calc(" + pct + "% - 0.3rem)";
+            speedNotch.style.bottom = "calc(" + pct + "% - 0.26rem)";
         };
         speedSlider.oninput = () => {
             const v = Math.min(1.5, Math.max(0, parseFloat(speedSlider.value) || 0));
             localStorage.setItem("battleSpeed", String(v));
-            document.querySelector("#speed-label").textContent = "×" + v.toFixed(1);
+            document.querySelector("#speed-num").textContent = "×" + v.toFixed(1);
             syncSpeedGauge();
         };
         syncSpeedGauge();

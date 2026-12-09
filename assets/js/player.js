@@ -117,6 +117,10 @@ const playerLvlUp = () => {
 }
 
 // Refresh the player stats
+let _lastHeaderGold = null;
+let _lastHeaderCrystals = null;
+let _lastHeaderKey = null;
+let _lastCombatExpPct = null;
 const playerLoadStats = () => {
     showEquipment();
     showInventory();
@@ -142,18 +146,52 @@ const playerLoadStats = () => {
         // playerLoadStats can run before that (e.g. stale inCombat flag)
         if (playerCombatHpTextElement && playerCombatHpElement && playerHpDamageElement && playerExpElement && playerInfoElement) {
             playerCombatHpTextElement.innerHTML = `&nbsp${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)`;
-            playerCombatHpElement.style.width = `${player.stats.hpPercent}%`;
+            setBarFill(playerCombatHpElement, player.stats.hpPercent);
             playerCombatHpElement.classList.toggle("low-hp", player.stats.hpPercent < 30);
-            playerHpDamageElement.style.width = `${player.stats.hpPercent}%`;
-            playerExpElement.style.width = `${player.exp.expPercent}%`;
-            playerInfoElement.innerHTML = `${player.name} Lv.${player.lvl} (${player.exp.expPercent}%)`;
+            setBarFill(playerHpDamageElement, player.stats.hpPercent);
+            setBarFill(playerExpElement, player.exp.expPercent);
+            const infoDs = playerInfoElement.dataset || {};
+            const infoKey = `${player.name}|${player.lvl}`;
+            const prevExpPct = Number(infoDs.expPct);
+            const nextExpPct = Number(player.exp.expPercent);
+            if (infoDs.infoKey !== infoKey || infoDs.expPct !== String(player.exp.expPercent)) {
+                playerInfoElement.innerHTML = `${player.name} Lv.${player.lvl} (<span class="exp-pct">${player.exp.expPercent}</span>%)`;
+                if (infoDs.infoKey === infoKey && Number.isFinite(prevExpPct) && nextExpPct > prevExpPct) {
+                    animateNumericText(playerInfoElement.querySelector(".exp-pct"), prevExpPct, nextExpPct,
+                        v => v.toFixed(2).replace(rx, "$1"));
+                }
+                infoDs.infoKey = infoKey;
+                infoDs.expPct = String(player.exp.expPercent);
+            }
+            if (_lastCombatExpPct !== null && nextExpPct > Number(_lastCombatExpPct)) {
+                restartCssAnim(playerInfoElement, "num-pop");
+                restartCssAnim(playerExpElement, "exp-gain-flash");
+            }
+            _lastCombatExpPct = player.exp.expPercent;
         }
         // Supporter card: keep HP/hate in sync with the party
         if (typeof supporterLoadStats === "function") supporterLoadStats();
     }
 
-    // Header
-    document.querySelector("#player-name").innerHTML = `<i class="fas fa-user"></i>${player.name} Lv.${player.lvl} <i class="fas fa-coins"></i>${nFormatter(player.gold)} <i class="fas fa-gem"></i>${nFormatter(player.crystals || 0)}`;
+    // Header. Rebuild only when a displayed value changes; otherwise the
+    // count/pop animations would be destroyed by the next combat tick.
+    const headerKey = `${player.name}|${player.lvl}|${player.gold}|${player.crystals || 0}`;
+    if (headerKey !== _lastHeaderKey) {
+        document.querySelector("#player-name").innerHTML = `<i class="fas fa-user"></i><span class="pn-name">${player.name}</span><span class="pn-lv">Lv.${player.lvl}</span><i class="fas fa-coins"></i><span class="pn-gold">${nFormatter(player.gold)}</span><i class="fas fa-gem"></i><span class="pn-cry">${nFormatter(player.crystals || 0)}</span>`;
+        const goldEl = document.querySelector("#player-name .pn-gold");
+        const cryEl = document.querySelector("#player-name .pn-cry");
+        if (_lastHeaderGold !== null && player.gold !== _lastHeaderGold) {
+            restartCssAnim(goldEl, player.gold > _lastHeaderGold ? "currency-up" : "currency-down");
+            animateNumericText(goldEl, _lastHeaderGold, player.gold, v => nFormatter(Math.round(v)));
+        }
+        if (_lastHeaderCrystals !== null && (player.crystals || 0) !== _lastHeaderCrystals) {
+            restartCssAnim(cryEl, (player.crystals || 0) > _lastHeaderCrystals ? "currency-up" : "currency-down");
+            animateNumericText(cryEl, _lastHeaderCrystals, player.crystals || 0, v => nFormatter(Math.round(v)));
+        }
+        _lastHeaderKey = headerKey;
+    }
+    _lastHeaderGold = player.gold;
+    _lastHeaderCrystals = player.crystals || 0;
 
     // Player Stats
     playerHpElement.innerHTML = `${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)}`;
@@ -195,10 +233,10 @@ const refreshCombatHp = () => {
     const hpDmg = document.querySelector('#player-hp-dmg');
     if (hpText) hpText.innerHTML = `&nbsp${nFormatter(player.stats.hp)}/${nFormatter(player.stats.hpMax)} (${player.stats.hpPercent}%)`;
     if (hpBar) {
-        hpBar.style.width = `${player.stats.hpPercent}%`;
+        setBarFill(hpBar, player.stats.hpPercent);
         hpBar.classList.toggle("low-hp", player.stats.hpPercent < 30);
     }
-    if (hpDmg) hpDmg.style.width = `${player.stats.hpPercent}%`;
+    if (hpDmg) setBarFill(hpDmg, player.stats.hpPercent);
 };
 
 // Opens inventory

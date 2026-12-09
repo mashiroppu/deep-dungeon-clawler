@@ -12,8 +12,7 @@ const setLang = (l) => {
 const STRINGS = {
     // ---- Title / Character creation ----
     "title.tap":            { en: "Tap to explore the dungeon", ja: "タップしてダンジョンを探索" },
-    "pcblock.title":        { en: "This game is designed for PC", ja: "このゲームはPC専用です" },
-    "pcblock.msg":          { en: "Please play on a desktop browser with a window at least 768px wide.", ja: "PCのブラウザで、幅768px以上のウィンドウでプレイしてください。" },
+    "title.click":          { en: "Click to explore the dungeon", ja: "クリックでダンジョンを探索" },
     "cc.title":             { en: "What is your name?", ja: "あなたの名前は？" },
     "common.confirm":       { en: "Confirm", ja: "決定" },
     "common.close":         { en: "Close", ja: "閉じる" },
@@ -261,6 +260,7 @@ const STRINGS = {
     "dgn.log.fleeFrom":     { en: "You fled from {name}.", ja: "{name}から逃げた。" },
     "dgn.log.abilityNew":   { en: "New ability learned: <b>{name}</b> — {desc}", ja: "新しいアビリティを習得：<b>{name}</b> — {desc}" },
     "combat.fleeReady":     { en: "You can flee from battle now!", ja: "今なら戦闘から逃げられる！" },
+    "combat.speed":         { en: "SPD", ja: "速度" },
     "cb.claim":             { en: "Claim", ja: "受け取る" },
     "cb.backToMenu":        { en: "Back to Menu", ja: "メニューに戻る" },
     "cb.flee":              { en: "Flee", ja: "逃げる" },
@@ -365,6 +365,7 @@ const STRINGS = {
     "cb.afterimages":       { en: "{name}'s afterimages strike {n} more time{s}!", ja: "{name}の残像がさらに{n}回攻撃した！" },
     "cb.fragments":         { en: "{name}'s attack bursts into {n} fragment{s}!", ja: "{name}の攻撃が{n}つの破片に分裂した！" },
     "cb.flourish":          { en: "{name} flourishes — {target} is struck twice!", ja: "{name}の華麗な連撃が{target}に炸裂した！" },
+    "cb.echo":              { en: "Echo — {name} strikes again!", ja: "{name}の攻撃がエコーした！" },
     "cb.petrifiedNoAtk":    { en: "{name} is petrified solid and cannot attack!", ja: "{name}は石化して攻撃できない！" },
     "cb.attackMisses":      { en: "{name}'s attack misses {target}!", ja: "{name}の攻撃は{target}を外れた！" },
     "cb.piercesGuard":      { en: "{name}'s attack pierces {target}'s guard!", ja: "{name}の攻撃は{target}の防御を貫いた！" },
@@ -625,11 +626,18 @@ const tierLabel = () => (LANG === "ja") ? "ティア" : "Tier";
 // Update static DOM labels (elements tagged with data-i18n or known ids)
 const applyStaticI18n = () => {
     document.body.dataset.lang = LANG;
+    document.documentElement.lang = LANG;
     document.querySelectorAll("[data-i18n]").forEach(el => {
         el.textContent = t(el.dataset.i18n);
     });
+    // Title prompt differs by input modality: touch devices tap, others click
+    const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    document.querySelectorAll('[data-i18n="title.tap"]').forEach(el => {
+        el.textContent = coarse ? t("title.tap") : t("title.click");
+    });
     document.querySelectorAll("[data-i18n-title]").forEach(el => {
         el.title = t(el.dataset.i18nTitle);
+        el.setAttribute("aria-label", el.title);
     });
     const statsTitle = document.querySelector("#stats-title");
     if (statsTitle) statsTitle.textContent = t("stats.title");

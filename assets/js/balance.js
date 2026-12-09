@@ -220,6 +220,9 @@ const BALANCE = {
         gearScaleFloor: 1.1, gearScaleCap: 2,
         affixCount: { Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 },
         heirloomAffixMult: 1.5,
+        // slowアフィックス(敵攻撃速度低下)の装備合計キャップ%。値の抽選テーブルは
+        // equipment.js AFFIXES の valueWeights(1:18,2:22,3:16,4:14,5:12,6:10,7:6,8:2)
+        slowCap: 55,
         valueMults: { atkDef: 2.5, atkSpd: 8.33, crVamp: 20.83, affix: 25, final: 3 },
     },
 

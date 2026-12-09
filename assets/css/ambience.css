@@ -207,11 +207,19 @@ body.in-combat .ability-btn:not(.on-cd):not(.used) {
 
 /* モーダル: 開くときにふわりとせり上がる */
 .modal-container .content {
-    animation: modal-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation: modal-in 0.18s ease-out both;
 }
 @keyframes modal-in {
-    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    from { opacity: 0; transform: translateY(0.3rem) scale(0.96); }
     to   { opacity: 1; transform: none; }
+}
+
+/* Hover feedback must own filter/border while the pointer is on the button;
+   a paused idle animation would still win the cascade over hover styles. */
+#dungeonActivity:hover,
+.header-btns button:hover,
+.dungeon-btns button:hover {
+    animation: none;
 }
 
 /* 戦闘中は全体の呼吸を速めて緊張感を出す */

@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 function fakeEl() {
-    return { innerHTML: "", textContent: "", className: "", style: {}, dataset: {}, value: "", disabled: false,
+    return { innerHTML: "", textContent: "", className: "", style: { setProperty() {}, removeProperty() {} }, dataset: {}, value: "", disabled: false,
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
         appendChild() {}, remove() {}, addEventListener() {},
         querySelector: () => fakeEl(), querySelectorAll: () => [], scrollTop: 0, scrollHeight: 0, parentNode: null, onclick: null };
@@ -34,7 +34,7 @@ var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
 `;
 const files = ["i18n.js", "utility.js", "elements.js", "balance.js", "eq_icons.js", "equipment.js"];
 const expose = `;globalThis.__t = { AFFIXES, SPECIAL_AFFIX_KEYS, ENHANCEABLE_STATS, normalizeImportedItem,
-    importItemData, applyEquipmentStats, formatStatLine, itemName, itemIcon, goldEnhancePct };`;
+    importItemData, applyEquipmentStats, formatStatLine, itemName, itemIcon, goldEnhancePct, pickWeightedIndex };`;
 eval(stubs + files.map(read).join("\n;\n") + expose);
 const T = globalThis.__t;
 let pass = 0, fail = 0;
@@ -95,6 +95,70 @@ check(T.importItemData('{"stats":[{}]}') === null, "empty-stat-item rejected");
 const dirty = T.normalizeImportedItem(JSON.parse('{"type":"Weapon","rarity":"Rare","stats":[{"atk":10,"__proto__":5,"constructor":1}]}'));
 check(dirty !== null && dirty.stats[0].atk === 10 && !Object.prototype.hasOwnProperty.call(dirty.stats[0], "__proto__"), "__proto__ key stripped");
 check(dirty !== null && !Object.prototype.hasOwnProperty.call(dirty.stats[0], "constructor"), "constructor key stripped");
+
+// ===== 7. slow affix: definition, registration, weighted roll, aggregation cap =====
+const slowDef = T.AFFIXES.find(a => a.key === "slow");
+check(slowDef !== undefined, "slow affix registered in AFFIXES");
+check(slowDef && slowDef.min === 1 && slowDef.max === 8 && slowDef.w === 1, "slow min/max/weight correct", slowDef && `min${slowDef.min} max${slowDef.max} w${slowDef.w}`);
+check(slowDef && JSON.stringify(slowDef.valueWeights) === JSON.stringify([18, 22, 16, 14, 12, 10, 6, 2]), "slow valueWeights table correct", slowDef && JSON.stringify(slowDef.valueWeights));
+check(slowDef && slowDef.valueWeights.reduce((s, x) => s + x, 0) === 100, "valueWeights sum to 100");
+
+// Deterministic bucket boundaries: cumulative cuts are 18/40/56/70/82/92/98/100.
+// r * 100 landing just inside each bucket must yield that bucket's index.
+const boundaries = [
+    [0.0, 0], [0.1799, 0],      // value 1 (18%)
+    [0.1801, 1], [0.3999, 1],   // value 2 (22%)
+    [0.4001, 2], [0.5599, 2],   // value 3 (16%)
+    [0.5601, 3], [0.6999, 3],   // value 4 (14%)
+    [0.7001, 4], [0.8199, 4],   // value 5 (12%)
+    [0.8201, 5], [0.9199, 5],   // value 6 (10%)
+    [0.9201, 6], [0.9799, 6],   // value 7 (6%)
+    [0.9801, 7], [0.9999, 7],   // value 8 (2%)
+];
+let boundaryOk = true, boundaryInfo = "";
+const realRandom = Math.random;
+for (const [r, expected] of boundaries) {
+    Math.random = () => r;
+    const got = T.pickWeightedIndex(slowDef.valueWeights);
+    if (got !== expected) { boundaryOk = false; boundaryInfo = `r=${r} expected idx${expected} got idx${got}`; break; }
+}
+Math.random = realRandom;
+check(boundaryOk, "weighted roll hits exact bucket boundaries", boundaryInfo);
+
+// Statistical sanity (wide tolerance, guards against inverted/broken tables):
+// over 20k rolls every bucket must be hit and frequencies must be ordered
+// within design bands — bucket 1 most common, bucket 8 rarest.
+Math.random = realRandom;
+const freq = new Array(8).fill(0);
+for (let i = 0; i < 20000; i++) freq[T.pickWeightedIndex(slowDef.valueWeights)]++;
+const p = freq.map(f => f / 20000);
+check(freq.every(f => f > 0), "all buckets hit over 20k rolls", JSON.stringify(freq));
+check(p[1] > p[0] && p[0] > p[7] && p[7] < 0.05, "frequency ordering sane (2>1>>8)", p.map(x => x.toFixed(3)).join(","));
+for (let v = 1; v <= 8; v++) {
+    const expected = slowDef.valueWeights[v - 1] / 100;
+    check(Math.abs(p[v - 1] - expected) < 0.02, `value ${v} within ±2% of design ${slowDef.valueWeights[v - 1]}%`, `got ${(p[v - 1] * 100).toFixed(2)}%`);
+}
+
+// Aggregation cap: two items with slow 30+30 must cap at 55 (BAL default)
+const mkSlowItem = (v) => ({ type: "Armor", category: "Leather Armor", attribute: "Defense", rarity: "Epic", lvl: 10, tier: 1, value: 100,
+    stats: [{ def: 5 }, { slow: v }], affixes: [{ key: "slow", value: v }], goldStats: [], goldTier: 0 });
+player.equipped = [mkSlowItem(30), mkSlowItem(30)];
+T.applyEquipmentStats();
+check(player.equippedStats.slow === 55, "slow aggregation caps at 55", player.equippedStats.slow);
+player.equipped = [mkSlowItem(20)];
+T.applyEquipmentStats();
+check(player.equippedStats.slow === 20, "slow below cap passes through", player.equippedStats.slow);
+// Weapon proficiency scales slow like other affixes (warrior Sword = x1.25),
+// and the cap applies AFTER that scaling
+const mkSlowSword = (v) => ({ type: "Weapon", category: "Sword", attribute: "Damage", rarity: "Epic", lvl: 10, tier: 1, value: 100,
+    stats: [{ atk: 5 }, { slow: v }], affixes: [{ key: "slow", value: v }], goldStats: [], goldTier: 0 });
+player.equipped = [mkSlowSword(40)];
+T.applyEquipmentStats();
+check(player.equippedStats.slow === 50, "proficient weapon slow scaled x1.25 (40->50)", player.equippedStats.slow);
+player.equipped = [mkSlowSword(50)];
+T.applyEquipmentStats();
+check(player.equippedStats.slow === 55, "post-scaling total caps at 55 (50x1.25=62.5)", player.equippedStats.slow);
+player.equipped = [];
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -2,7 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 function fakeEl() {
-    return { innerHTML: "", textContent: "", className: "", style: {}, dataset: {}, value: "", disabled: false,
+    return { innerHTML: "", textContent: "", className: "", style: { setProperty() {}, removeProperty() {} }, dataset: {}, value: "", disabled: false,
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
         appendChild() {}, remove() {}, addEventListener() {},
         querySelector: () => fakeEl(), querySelectorAll: () => [], scrollTop: 0, scrollHeight: 0, parentNode: null, onclick: null };
@@ -33,6 +33,7 @@ var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
 const files = ["i18n.js", "utility.js", "elements.js", "music.js", "balance.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "equipment.js", "dungeon.js"];
 const expose = `;setVolume();globalThis.__t = { ABILITIES, runAbilityFx, useAbility, supporterTakeHit, dealSupporterDamage, dealPlayerDamage, supporterDmgMult, supporterBuffMult,
     pushSupporterBuff, useSupporterAbility, requestAbilityCast, requestSupporterCast, clearAllyTargeting, combatSecondTick, SUPPORTERS,
+    gearSlowMult, enemyAtkSpdEff,
     get pendingAllyAbility() { return pendingAllyAbility; },
     get enemy() { return enemy; }, get enemyDead() { return enemyDead; } };
     enemy = { name: "TestMob", stats: { hp: 1000000, hpMax: 1000000, atk: 100, def: 100, atkSpd: 1, vamp: 0, critRate: 0, critDmg: 0, dodge: 0, acc: 0 }, combatDebuffs: [], image: { name: "test" } };
@@ -172,6 +173,33 @@ player.stats.acc = 0;
 check(T.dealSupporterDamage(1).dodged === false, "supporter attack always hits (enemy dodge ignored)");
 check(T.dealPlayerDamage({ mult: 0.01 }).dodged === false, "player attack always hits (enemy dodge ignored)");
 check(T.ABILITIES.cleave.acc === undefined, "ability defs have no acc field");
+
+// 16. gear slow affix: permanent enemy ATK.SPD reduction, capped at 55%
+player.equippedStats = player.equippedStats || {};
+player.equippedStats.slow = 0;
+check(close(T.gearSlowMult(), 1), "no slow gear = no reduction");
+player.equippedStats.slow = 30;
+check(close(T.gearSlowMult(), 0.7), "slow 30 = x0.7 enemy atk spd");
+player.equippedStats.slow = 999;
+check(close(T.gearSlowMult(), 0.45), "slow over cap clamps at 55% (x0.45)");
+player.equippedStats.slow = 55;
+check(close(T.gearSlowMult(), 0.45), "slow exactly at cap = x0.45");
+
+// enemyAtkSpdEff combines gear slow multiplicatively with debuffs/momentum
+player.equippedStats.slow = 30;
+T.enemy.stats.atkSpd = 2;
+T.enemy.momentumSpd = 0;
+T.enemy.combatDebuffs = [];
+check(close(T.enemyAtkSpdEff(), 2 * 0.7), "enemyAtkSpdEff = base x slow mult (no debuff/momentum)", T.enemyAtkSpdEff());
+T.enemy.combatDebuffs = [{ type: "atkSpdMult", mult: 0.5, expire: Date.now() + 60000 }];
+check(close(T.enemyAtkSpdEff(), 2 * 0.7 * 0.5), "multiplicative with atkSpd debuff", T.enemyAtkSpdEff());
+T.enemy.momentumSpd = 0.3;
+check(close(T.enemyAtkSpdEff(), 2 * 0.7 * 0.5 * 1.3), "multiplicative with momentum ramp", T.enemyAtkSpdEff());
+// enemy attack interval scales up inversely: 30% slow on 2.0 atkSpd = 1000/1.4 ≈ 714ms vs 500ms base
+check(close(1000 / T.enemyAtkSpdEff(), 1000 / (2 * 0.7 * 0.5 * 1.3)), "attack interval widened by slow factor");
+player.equippedStats.slow = 0;
+T.enemy.combatDebuffs = [];
+T.enemy.momentumSpd = 0;
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

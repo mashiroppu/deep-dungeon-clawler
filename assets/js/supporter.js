@@ -377,6 +377,7 @@ const useSupporterAbility = (id, target = "player") => {
     if (SUPPORTER_ABILITY_RUNS[id]) SUPPORTER_ABILITY_RUNS[id](a, target);
     addCombatLog(tParams("cb.sup.cast", { name: t("sup." + s.id), ab: t("sup.ab." + a.id) }));
     updateSupporterBar();
+    restartCssAnim(document.querySelector(`#supporter-ability-bar [data-sab="${id}"]`), "ability-cast");
 };
 
 // Charge regen tick — mirrors the player's interval in classes.js
@@ -437,7 +438,7 @@ const supporterLoadStats = () => {
         hateChip.title = t("sup.hate.desc");
     }
     const hateBar = panel.querySelector('#supporter-hate-bar');
-    if (hateBar) hateBar.style.width = `${share}%`;
+    if (hateBar) setBarFill(hateBar, share);
     renderSupporterBar();
     refreshSupporterHp();
 };
@@ -450,9 +451,9 @@ const refreshSupporterHp = () => {
     if (!s || !hpText || !hpBar || !hpDmg) return;
     const pct = s.stats.hpMax > 0 ? Math.max(0, (s.stats.hp / s.stats.hpMax) * 100) : 0;
     hpText.innerHTML = `&nbsp${nFormatter(s.stats.hp)}/${nFormatter(s.stats.hpMax)} (${pct.toFixed(0)}%)`;
-    hpBar.style.width = `${pct}%`;
+    setBarFill(hpBar, pct);
     hpBar.classList.toggle("low-hp", pct < 30);
-    hpDmg.style.width = `${pct}%`;
+    setBarFill(hpDmg, pct);
     const panel = document.querySelector('#supporterPanel');
     if (panel) panel.classList.toggle("party-dead", !!s.dead);
 };

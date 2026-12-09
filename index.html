@@ -28,14 +28,6 @@
 
 <body>
     <main>
-        <!-- PC-only gate: shown via CSS when the viewport is narrower than 48rem -->
-        <div id="pc-block">
-            <div class="pc-block-inner">
-                <i class="fa-solid fa-desktop fa-4x"></i>
-                <h1 data-i18n="pcblock.title">This game is designed for PC</h1>
-                <p data-i18n="pcblock.msg">Please play on a desktop browser with a window at least 768px wide.</p>
-            </div>
-        </div>
         <!-- ===== Rooms ===== -->
         <!-- Title Screen -->
         <section id="title-screen" class="game-container">
@@ -64,10 +56,10 @@
             <header>
                 <p id="player-name"></p>
                 <div class="header-btns">
-                    <button id="btn-open-inventory"><i class="fas fa-bars"></i></button>
-                    <button id="salvage-cfg" data-i18n-title="salvage.title" title="Auto-salvage"><i class="fas fa-trash"></i></button>
+                    <button id="btn-open-inventory" data-i18n-title="inv.title" title="Inventory"><i class="fas fa-bag-shopping"></i></button>
+                    <button id="salvage-cfg" data-i18n-title="salvage.title" title="Auto-salvage"><i class="fas fa-recycle"></i></button>
                     <button id="btn-loadout" data-i18n-title="loadout.title" title="Ability Loadout"><i class="fas fa-sliders"></i></button>
-                    <button id="btn-tips" title="Tips"><i class="fas fa-lightbulb"></i></button>
+                    <button id="btn-tips" data-i18n-title="tips.title" title="Tips"><i class="fas fa-lightbulb"></i></button>
                 </div>
             </header>
             <div class="stat-panel">
@@ -160,16 +152,6 @@
         <div class="modal-container" id="tipModal"></div>
         <div class="modal-container" id="confirmationModal"></div>
     </main>
-    <script>
-        // PC-only gate: block mobile/tablet devices by user agent regardless of
-        // viewport size (CSS media query covers narrow desktop windows too).
-        // The "MacIntel + touchPoints" case catches iPadOS desktop-mode UA.
-        if (/Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-            || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
-            document.documentElement.classList.add("is-mobile-blocked");
-        }
-    </script>
-
     <div class="ambience" aria-hidden="true">
         <i class="ambience-glow"></i>
         <i class="ambience-noise"></i>

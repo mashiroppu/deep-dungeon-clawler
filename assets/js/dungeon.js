@@ -407,12 +407,16 @@ const initialDungeonLoad = () => {
     updateSettingsButton();
     dungeonAction.innerHTML = t("dgn.resting");
     dungeonActivity.innerHTML = t("dgn.explore");
+    syncDungeonActivityGlow();
     dungeonTime.innerHTML = formatDayTime(dungeon.statistics.runtime);
     dungeonTimer = setInterval(dungeonEvent, (((typeof BAL !== "undefined" && BAL.tick) || {}).eventMs ?? 667));
     playTimer = setInterval(dungeonCounter, (((typeof BAL !== "undefined" && BAL.tick) || {}).counterMs ?? 1000));
 }
 
 // Start and Pause Functionality
+const syncDungeonActivityGlow = () => {
+    dungeonActivity.classList.toggle("exploring-glow", !dungeon.status.paused);
+};
 const dungeonStartPause = () => {
     if (!dungeon.status.paused) {
         sfxPause.play();
@@ -429,6 +433,7 @@ const dungeonStartPause = () => {
         dungeon.status.exploring = true;
         dungeon.status.paused = false;
     }
+    syncDungeonActivityGlow();
 }
 
 // Counts the total time for the current run and total playtime
@@ -932,12 +937,18 @@ const resetRoomKillQuota = () => {
 
 // Increase room or floor accordingly
 const incrementRoom = () => {
+    const roomBefore = dungeon.progress.room;
     dungeon.progress.room++;
     dungeon.action = 0;
     loadDungeonProgress();
     // Roll AFTER the floor/room wrap inside loadDungeonProgress, so the quota
     // is judged against the room actually landed on
     resetRoomKillQuota();
+    restartCssAnim(roomCount, "room-pop");
+    if (dungeon.progress.room === 1 && roomBefore > 1) {
+        restartCssAnim(document.querySelector('#dungeon-main'), "floor-flash");
+        restartCssAnim(floorCount, "floor-pop");
+    }
 }
 
 // Increases player total blessing
@@ -977,7 +988,10 @@ const updateDungeonLog = (choices) => {
     // Highlight the newest entry (choices div, if any, is not a <p>)
     const entries = dungeonLog.querySelectorAll("p");
     const latest = entries[entries.length - 1];
-    if (latest) latest.classList.add("log-latest");
+    if (latest) {
+        latest.classList.add("log-latest");
+        if (/class="(?:Rare|Epic|Legendary|Heirloom)/.test(latest.innerHTML)) latest.classList.add("log-rare-flash");
+    }
 
     dungeonLog.scrollTop = dungeonLog.scrollHeight;
 }

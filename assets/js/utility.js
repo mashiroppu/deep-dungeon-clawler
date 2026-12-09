@@ -51,3 +51,73 @@ const formatDayTime = (sec) => {
     const ss = String(rem % 60).padStart(2, "0");
     return tParams("dgn.dayTime", { d: day, t: `${mm}:${ss}` });
 };
+
+// UI micro-animation helpers: restart a one-shot CSS animation without inline
+// display hacks, and drive battle bars through scaleX so movement stays on the
+// compositor instead of relayouting the width property every frame.
+const restartCssAnim = (el, cls) => {
+    if (!el) return;
+    const readAnimNames = () => {
+        const out = new Set();
+        if (typeof getComputedStyle !== "function") return out;
+        for (const pseudo of [null, "::before", "::after"]) {
+            try {
+                for (const name of getComputedStyle(el, pseudo).animationName.split(",")) {
+                    const trimmed = name.trim();
+                    if (trimmed && trimmed !== "none") out.add(trimmed);
+                }
+            } catch (e) { /* jsdom/test doubles expose no pseudo styles */ }
+        }
+        return out;
+    };
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    const baseNames = readAnimNames();
+    const seq = (el._cssAnimSeq || 0) + 1;
+    el._cssAnimSeq = seq;
+    el.classList.add(cls);
+    // Clean up only after this class's own animation finishes. animationend
+    // bubbles, so an unfiltered listener would let a child pop truncate a
+    // parent screen wipe (and vice versa). A duration fallback covers classes
+    // whose keyframes live on a descendant (inventory content shake) or are
+    // suppressed by reduced-motion/cascade.
+    const names = readAnimNames();
+    for (const name of baseNames) names.delete(name);
+    const onEnd = (e) => {
+        if (el._cssAnimSeq !== seq || !names.has(e.animationName)) return;
+        el.removeEventListener("animationend", onEnd);
+        el.classList.remove(cls);
+    };
+    if (names.size) el.addEventListener("animationend", onEnd);
+    setTimeout(() => {
+        if (el._cssAnimSeq !== seq) return;
+        el.removeEventListener("animationend", onEnd);
+        el.classList.remove(cls);
+    }, 850);
+};
+const setBarFill = (el, pct) => {
+    if (!el) return;
+    const v = Math.max(0, Math.min(100, Number(pct) || 0));
+    el.style.width = "100%";
+    el.style.setProperty("--fill", (v / 100).toFixed(4));
+};
+// Short count-up/down used by HUD counters. The final value is written first
+// by callers as a no-animation fallback; this merely interpolates visibly when
+// rAF is available.
+const animateNumericText = (el, from, to, format, duration = 360) => {
+    if (!el) return;
+    const a = Number(from), b = Number(to);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a === b || typeof requestAnimationFrame !== "function") {
+        el.textContent = format(b);
+        return;
+    }
+    const start = performance.now();
+    const tick = (now = performance.now()) => {
+        if (el.isConnected === false) return;
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = format(a + (b - a) * eased);
+        if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+};

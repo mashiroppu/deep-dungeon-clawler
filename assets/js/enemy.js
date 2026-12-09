@@ -937,6 +937,6 @@ const enemyLoadStats = () => {
     const enemyHpTextElement = document.querySelector('#enemy-hp-text');
     const enemyHpDamageElement = document.querySelector('#enemy-hp-dmg');
     enemyHpTextElement.innerHTML = `&nbsp${nFormatter(enemy.stats.hp)}/${nFormatter(enemy.stats.hpMax)} (${enemy.stats.hpPercent}%)`;
-    enemyHpElement.style.width = `${enemy.stats.hpPercent}%`;
-    enemyHpDamageElement.style.width = `${enemy.stats.hpPercent}%`;
+    setBarFill(enemyHpElement, enemy.stats.hpPercent);
+    setBarFill(enemyHpDamageElement, enemy.stats.hpPercent);
 }

@@ -2,7 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 function fakeEl() {
-    return { innerHTML: "", textContent: "", className: "", style: {}, dataset: {}, value: "", disabled: false,
+    return { innerHTML: "", textContent: "", className: "", style: { setProperty() {}, removeProperty() {} }, dataset: {}, value: "", disabled: false,
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
         appendChild() {}, remove() {}, addEventListener() {},
         querySelector: () => fakeEl(), querySelectorAll: () => [], scrollTop: 0, scrollHeight: 0, parentNode: null, onclick: null };

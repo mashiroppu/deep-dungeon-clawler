@@ -955,6 +955,14 @@ const progressReset = () => {
     enemyDead = false;
     playerDead = false;
     endCombatAction = null;
+    if (typeof syncDungeonActivityGlow === "function") syncDungeonActivityGlow();
+    if (typeof newItemUids !== "undefined") newItemUids.clear();
+    if (typeof _lastHeaderGold !== "undefined") {
+        _lastHeaderGold = null;
+        _lastHeaderCrystals = null;
+        _lastHeaderKey = null;
+        _lastCombatExpPct = null;
+    }
     saveData();
 }
 
@@ -1156,6 +1164,8 @@ const allocationPopup = () => {
                 document.querySelector(`#${stat}Display`).innerHTML = `${stat.replace(/([A-Z])/g, ' $1').trim().replace(/ /g, '.').toUpperCase()}: ${stats[stat].toFixed(2).replace(rx, "$1")}`;
                 document.querySelector(`#${stat}Allo`).innerHTML = allocation[stat];
                 document.querySelector(`#alloPts`).innerHTML = tParams("cc.statPoints", { p: points });
+                restartCssAnim(document.getElementById(e), "alloc-bump");
+                restartCssAnim(document.querySelector(`#${stat}Allo`), "num-pop");
             } else {
                 sfxDeny.play();
             }
@@ -1169,6 +1179,8 @@ const allocationPopup = () => {
                 document.querySelector(`#${stat}Display`).innerHTML = `${stat.replace(/([A-Z])/g, ' $1').trim().replace(/ /g, '.').toUpperCase()}: ${stats[stat].toFixed(2).replace(rx, "$1")}`;
                 document.querySelector(`#${stat}Allo`).innerHTML = allocation[stat];
                 document.querySelector(`#alloPts`).innerHTML = tParams("cc.statPoints", { p: points });
+                restartCssAnim(document.getElementById(e), "alloc-bump");
+                restartCssAnim(document.querySelector(`#${stat}Allo`), "num-pop");
             } else {
                 sfxDeny.play();
             }

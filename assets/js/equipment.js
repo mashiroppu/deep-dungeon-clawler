@@ -69,6 +69,12 @@ const AFFIXES = [
     { key: "bloodOath",   label: "OATH",      min: 0.05, max: 0.13, w: 0.35 },
     // Normal-attack-only damage (does NOT boost abilities). Equipment total capped at 24%.
     { key: "normAtkPct",  label: "N.ATK",     min: 2,  max: 4,  w: 1 },
+    // Enemy ATK.SPD reduction (always-on). Per-value weighted roll — high
+    // values are deliberately rare (8 is 2%). Equipment total capped at 55%
+    // (aggregation + combat.js use site). Heirloom multiplier applies uncapped;
+    // smith rescale/gold enhancement never touch affix stats, so x1.5 is the
+    // only growth path.
+    { key: "slow",        label: "SLOW",      min: 1,  max: 8,  w: 1, valueWeights: [18, 22, 16, 14, 12, 10, 6, 2] },
     // ===== Signature affixes =====
     { key: "opener",      label: "OPNR",      min: 12, max: 30, w: 0.35 },
     { key: "siphon",      label: "SIPHON",    min: 0.3,max: 1.2,  w: 0.35 },
@@ -85,6 +91,10 @@ const AFFIXES = [
     { key: "bleeder",     label: "BLEED",     min: 8,  max: 20, w: 0.35 },
     { key: "hateGain",    label: "HATE+",     min: 20, max: 50, w: 0.35 },
     { key: "hateDmg",     label: "GRUDGE",    min: 5,  max: 25, w: 0.35 },
+    // Echo: chance for any damage instance (normal attacks AND abilities) to
+    // strike a second time, independently re-rolled. Damage-only copy — no
+    // extra buff/DoT application, no chain stacking, no echo-of-echo.
+    { key: "echo",        label: "ECHO",      min: 10, max: 30, w: 0.35 },
     // Hidden: +2% normal attack, never displayed anywhere
     { key: "secretAtk",   label: "",          min: 2,  max: 2,  w: 1, hidden: true },
 ];
@@ -102,6 +112,8 @@ for (const _a of AFFIXES) {
         if (_o.hiMin != null) _t.hiMin = _o.hiMin;
         if (_o.hiMax != null) _t.hiMax = _o.hiMax;
         if (_o.hiChance != null) _t.hiChance = _o.hiChance;
+        // 値ごとの重み付け抽選テーブル(slow等)
+        if (Array.isArray(_o.valueWeights)) _t.valueWeights = _o.valueWeights.slice();
     }
 }
 // Stats that must never appear in item stat lines
@@ -122,10 +134,10 @@ const critDmgRollRange = () => {
     return { min, max: Math.max(min, maxRaw) };
 };
 // Proc-style affixes: mutually exclusive per item, and unique across all equipped gear
-const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg"]);
+const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "echo"]);
 const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
-const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE" };
-const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg"]);
+const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO" };
+const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo"]);
 const formatStatLine = (stat, item) => {
     const keys = Object.keys(stat).filter(k => !HIDDEN_STAT_KEYS.has(k));
     if (!keys.length) return "";
@@ -162,6 +174,18 @@ const autoSellItem = (item) => {
     player.gold += itemGold(item);
 };
 
+// Weighted-index pick over a per-value table (slow affix). Extracted so the
+// bucket boundaries can be tested deterministically with a stubbed rng.
+const pickWeightedIndex = (weights) => {
+    const tw = weights.reduce((s, x) => s + (Number(x) || 0), 0);
+    let rw = Math.random() * tw;
+    for (let i = 0; i < weights.length; i++) {
+        rw -= (Number(weights[i]) || 0);
+        if (rw <= 0) return i;
+    }
+    return weights.length - 1;
+};
+
 const rollAffixes = (equipment) => {
     const affixCount = AFFIX_COUNT[equipment.rarity] || 0;
     equipment.affixes = [];
@@ -176,11 +200,21 @@ const rollAffixes = (equipment) => {
         for (const a of pool) { r -= a.w; if (r <= 0) { pick = a; break; } }
         usedAffix.add(pick.key);
         const mult = equipment.rarity === "Heirloom" ? (gearStatsCfg().heirloomAffixMult ?? 1.5) : 1;
+        let val;
+        if (Array.isArray(pick.valueWeights) && pick.valueWeights.length) {
+            // Per-value weighted roll: table index i = value (min + i). The
+            // table IS the design — hiChance bands do not apply — but the
+            // Heirloom multiplier still scales the result (user decision).
+            val = Math.round((pick.min + pickWeightedIndex(pick.valueWeights)) * mult * 10) / 10;
+        } else {
         // 上位帯がある場合はhiChanceの確率で hiMin〜hiMax、通常は min〜max を抽選
         const _hi = pick.hiChance && pick.hiMin != null && pick.hiMax != null && Math.random() < pick.hiChance;
-        let val = Math.round(randomizeDecimal(_hi ? pick.hiMin : pick.min, _hi ? pick.hiMax : pick.max) * mult * 10) / 10;
+        val = Math.round(randomizeDecimal(_hi ? pick.hiMin : pick.min, _hi ? pick.hiMax : pick.max) * mult * 10) / 10;
+        }
         // PEN is capped at 5% per item regardless of rarity multiplier
         if (pick.key === "penPct") val = Math.min(pick.max, val);
+        // ECHO follows the recorded design cap (max 30%) even on Heirlooms
+        if (pick.key === "echo") val = Math.min(pick.max, val);
         // C.DMG is capped to its configured roll band even on Heirlooms
         if (pick.key === "critDmg") val = Math.min(pick.max, Math.max(pick.min, val));
         let pairKey = null, pairVal = null;
@@ -410,11 +444,13 @@ const createEquipment = () => {
         autoSellItem(equipment);
     } else {
         player.inventory.equipment.push(JSON.stringify(equipment));
+        markItemNew(equipment.uid);
     }
 
     saveData();
     showInventory();
     showEquipment();
+    if (!autoSold && inventoryOpen) restartCssAnim(document.querySelector('#inventory'), 'inv-drop-pop');
 
     const itemShow = {
         category: equipment.category,
@@ -526,7 +562,7 @@ const showItemInfo = (item, icon, type, i) => {
                 <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
-                    <button id="sell-equip" ${item.locked ? "disabled" : ""}><i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
+                    <button id="sell-equip" ${item.locked ? "disabled" : ""}>${t("eq.sell")} <i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
                     <button id="rename-equip"><i class="fas fa-pen"></i>${t("eq.rename")}</button>
                     <button id="tag-equip"><i class="fas fa-tag"></i>${t("eq.tag")}</button>
                     <button id="lock-equip"><i class="fas fa-${item.locked ? "lock-open" : "lock"}"></i><span class="lock-label">${item.locked ? t("eq.unlock") : t("eq.lock")}</span></button>
@@ -552,6 +588,7 @@ const showItemInfo = (item, icon, type, i) => {
                 itemInfo.style.display = "none";
                 dimContainer.style.filter = "brightness(100%)";
                 playerLoadStats();
+                popEquippedSlot(item.type);
                 saveData();
                 continueExploring();
             }
@@ -603,6 +640,7 @@ const showItemInfo = (item, icon, type, i) => {
             defaultModalElement.innerHTML = "";
             dimContainer.style.filter = "brightness(100%)";
             playerLoadStats();
+            spawnSellGoldGain(itemGold(item));
             saveData();
             continueExploring();
         }
@@ -790,6 +828,16 @@ const refreshTagFilter = () => {
 // item uid (stable across re-renders and splices)
 let sellSelectMode = false;
 const sellSelectedUids = new Set();
+// Runtime-only freshness marker for newly dropped items. Not persisted: the
+// badge is a session affordance, not save data.
+const newItemUids = new Set();
+const markItemNew = (uid) => {
+    if (!uid) return;
+    newItemUids.add(uid);
+    setTimeout(() => {
+        if (newItemUids.delete(uid) && inventoryOpen) showInventory();
+    }, 9000);
+};
 // Count of selected items actually sellable (in inventory, has uid, unlocked)
 const sellSelectedCount = () => {
     let n = 0, gold = 0;
@@ -809,6 +857,18 @@ const updateSellSelectedLabel = () => {
     if (!sellSelectMode) { btn.innerHTML = t("inv.sell"); return; }
     const { n, gold } = sellSelectedCount();
     btn.innerHTML = `${t("inv.sellSel")}<span class="sell-sel-info">${n > 0 ? ` (${n}) ${nFormatter(gold)}<i class="fas fa-coins" style="color: #FFD700;"></i>` : ""}</span>`;
+};
+
+// Floating sale proceeds inside the inventory modal. Purely visual; the real
+// gold total is still rendered by playerLoadStats().
+const spawnSellGoldGain = (amount) => {
+    const host = document.querySelector("#inventory .content");
+    if (!host || amount <= 0) return;
+    const gain = document.createElement("span");
+    gain.className = "sell-gold-float";
+    gain.textContent = `+${nFormatter(amount)}`;
+    host.appendChild(gain);
+    setTimeout(() => gain.remove(), 720);
 };
 
 const showInventory = () => {
@@ -836,8 +896,11 @@ const showInventory = () => {
         let icon = itemIcon(item);
         itemDiv.className = "items";
         if (sellSelectMode && item.uid && sellSelectedUids.has(item.uid)) itemDiv.classList.add("sell-marked");
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${tagBadgesHtml(item)}</p>`;
+        const isNewDrop = item.uid && newItemUids.has(item.uid);
+        if (isNewDrop) itemDiv.classList.add("new-item");
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${tagBadgesHtml(item)}</p>${isNewDrop ? `<span class="new-badge"><span>NEW</span></span>` : ""}`;
         itemDiv.addEventListener('click', function () {
+            if (item.uid) newItemUids.delete(item.uid);
             if (sellSelectMode) {
                 if (item.locked || !item.uid) { sfxDeny.play(); return; }
                 if (sellSelectedUids.has(item.uid)) sellSelectedUids.delete(item.uid);
@@ -875,7 +938,12 @@ const showEquipment = () => {
         let equipDiv = document.createElement('div');
         let icon = itemIcon(item);
         equipDiv.className = "items";
-        equipDiv.innerHTML = `<button class="${item.rarity}" ${item.locked ? `title="${t("eq.locked")}"` : ""}>${icon}${item.locked ? `<span class="eq-lock">🔒</span>` : ""}</button>`;
+        const plainName = (item.customName || `${rarityLabel(item.rarity)} ${catLabel(item.category)}`)
+            .replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        const equipTitle = `${plainName}${item.locked ? ` — ${t("eq.locked")}` : ""}`;
+        equipDiv.innerHTML = `<button class="${item.rarity}" title="${equipTitle}" aria-label="${equipTitle}">${icon}${item.locked ? `<span class="eq-lock">🔒</span>` : ""}</button>`;
+        const equipBtn = equipDiv.querySelector("button");
+        if (equipBtn) equipBtn.dataset.eqType = item.type;
         equipDiv.addEventListener('click', function () {
             let type = "Unequip";
             showItemInfo(item, icon, type, i);
@@ -885,6 +953,12 @@ const showEquipment = () => {
         playerEquipmentList.appendChild(equipDiv);
     }
 }
+
+const popEquippedSlot = (type) => {
+    const btn = Array.from(document.querySelectorAll("#playerEquipment [data-eq-type]"))
+        .find(el => el.dataset.eqType === type);
+    restartCssAnim(btn, "equip-slot-pop");
+};
 
 // Equipment level-up (crystals): each purchase raises the item's own Lv. by a
 // percentage of its current level, and its stats are recalculated with the same
@@ -983,7 +1057,9 @@ const applyEquipmentStats = () => {
         vengeance: 0,
         bleeder: 0,
         hateGain: 0,
-        hateDmg: 0
+        hateDmg: 0,
+        slow: 0,
+        echo: 0
     };
 
     // Deduplicate proc affixes across equipped items (first equipped wins)
@@ -1019,6 +1095,10 @@ const applyEquipmentStats = () => {
 
     // PEN is capped at 30% total across all gear
     player.equippedStats.penPct = Math.min(30, player.equippedStats.penPct);
+    // SLOW is capped at slowCap% total across all gear — capping here keeps
+    // the displayed total truthful; combat.js re-caps at the use site too
+    const _slowCapNum = Number((gearStatsCfg() || {}).slowCap);
+    player.equippedStats.slow = Math.min(Number.isFinite(_slowCapNum) ? _slowCapNum : 55, player.equippedStats.slow || 0);
     calculateStats();
 }
 
@@ -1033,6 +1113,7 @@ const unequipAll = () => {
 }
 
 const sellAll = (rarity) => {
+    const goldBefore = player.gold;
     if (rarity == "All") {
         if (player.inventory.equipment.length !== 0) {
             sfxSell.play();
@@ -1045,6 +1126,7 @@ const sellAll = (rarity) => {
                 i--;
             }
             playerLoadStats();
+            spawnSellGoldGain(player.gold - goldBefore);
             saveData();
         } else {
             sfxDeny.play();
@@ -1069,6 +1151,7 @@ const sellAll = (rarity) => {
                 }
             }
             playerLoadStats();
+            spawnSellGoldGain(player.gold - goldBefore);
             saveData();
         } else {
             sfxDeny.play();
@@ -1079,6 +1162,7 @@ const sellAll = (rarity) => {
 // Sell the items whose uids are in the given set. Locked items are skipped.
 // Iterates backwards so splices can't shift unmatched indices.
 const sellSelected = (uids) => {
+    const goldBefore = player.gold;
     let sold = 0;
     for (let i = player.inventory.equipment.length - 1; i >= 0; i--) {
         const it = parseItemSafe(player.inventory.equipment[i]);
@@ -1091,6 +1175,7 @@ const sellSelected = (uids) => {
     if (sold) {
         sfxSell.play();
         playerLoadStats();
+        spawnSellGoldGain(player.gold - goldBefore);
         saveData();
     }
     return sold;
@@ -1317,7 +1402,7 @@ const createEquipmentPrint = (condition) => {
         return;
     }
     let panel = `
-        <div class="primary-panel" style="padding: 0.5rem; margin-top: 0.5rem;">
+        <div class="primary-panel loot-drop-panel" style="padding: 0.5rem; margin-top: 0.5rem;">
                 <h4 class="${item.rarity}"><b>${item.icon}${itemName(item)}</b></h4>
                 <h5 class="${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
@@ -1485,6 +1570,7 @@ const buyItemWard = (src, idx) => {
     return true;
 };
 
+const smithSuccessFlash = () => restartCssAnim(defaultModalElement, "smith-success");
 const showBlacksmithModal = (onDone) => {
     defaultModalElement.style.display = "flex";
     const pctLabel = (p) => Math.round(p * 1000) / 10;
@@ -1567,13 +1653,13 @@ const showBlacksmithModal = (onDone) => {
         defaultModalElement.querySelectorAll("[data-lvup]").forEach(btn => {
             btn.onclick = () => {
                 const [src, idx] = btn.dataset.lvup.split(":");
-                if (levelUpItem(src, Number(idx))) render();
+                if (levelUpItem(src, Number(idx))) { render(); smithSuccessFlash(); }
             };
         });
         defaultModalElement.querySelectorAll("[data-ward]").forEach(btn => {
             btn.onclick = () => {
                 const [src, idx] = btn.dataset.ward.split(":");
-                if (buyItemWard(src, Number(idx))) render();
+                if (buyItemWard(src, Number(idx))) { render(); smithSuccessFlash(); }
             };
         });
         defaultModalElement.querySelector("#smith-close").onclick = () => {
@@ -1636,8 +1722,7 @@ const showItemEnhanceModal = (src, idx, onBack) => {
         });
         const buy = defaultModalElement.querySelector("#enhance-buy");
         if (buy) buy.onclick = () => {
-            goldEnhanceItem(src, idx);
-            render();
+            if (goldEnhanceItem(src, idx)) { render(); smithSuccessFlash(); }
         };
         defaultModalElement.querySelector("#enhance-back").onclick = () => {
             sfxDecline.play();

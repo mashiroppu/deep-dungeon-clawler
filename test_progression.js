@@ -10,7 +10,7 @@ const path = require("path");
 
 function fakeEl() {
     return {
-        innerHTML: "", textContent: "", className: "", style: {},
+        innerHTML: "", textContent: "", className: "", style: { setProperty() {}, removeProperty() {} },
         dataset: {}, value: "", disabled: false,
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
         appendChild() {}, remove() {}, addEventListener() {},

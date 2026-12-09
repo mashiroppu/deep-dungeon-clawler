@@ -290,7 +290,25 @@ const spawnDamageNumber = (damage, crit) => {
     dmgNumber.style.marginLeft = "-1.5em";
     dmgNumber.style.left = (30 + Math.random() * 40) + "%";
     dmgContainer.appendChild(dmgNumber);
-    setTimeout(() => { if (dmgNumber.parentNode) dmgNumber.parentNode.removeChild(dmgNumber); }, 370);
+    setTimeout(() => { if (dmgNumber.parentNode) dmgNumber.parentNode.removeChild(dmgNumber); }, 720);
+};
+
+const spawnHealNumber = (amount) => {
+    const host = document.querySelector("#playerPanel");
+    if (!host || amount <= 0) return;
+    let healContainer = host.querySelector("#heal-container");
+    if (!healContainer) {
+        healContainer = document.createElement("div");
+        healContainer.id = "heal-container";
+        healContainer.className = "heal-container";
+        host.appendChild(healContainer);
+    }
+    const healNumber = document.createElement("p");
+    healNumber.className = "dmg-numbers heal";
+    healNumber.textContent = "+" + nFormatter(amount);
+    healNumber.style.left = (30 + Math.random() * 40) + "%";
+    healContainer.appendChild(healNumber);
+    setTimeout(() => { if (healNumber.parentNode) healNumber.parentNode.removeChild(healNumber); }, 430);
 };
 
 // Petrify helpers: enemy.petrifyStacks builds while "petrifyLink" buff is active (balance.js: petrify)
@@ -323,7 +341,7 @@ const petrifyDamageMult = () => isEnemyPetrified() ? 1 + (petrifyCfg().dmgTaken 
 //            false = ability package (no normal-attack procs).
 //   hitFx    enemy-sprite reaction: "attack" (shake/flash) or "ability" (burst)
 // Returns { damage, crit, dodged }.
-const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitFx = normal ? "attack" : "ability" } = {}) => {
+const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitFx = normal ? "attack" : "ability", echo = false } = {}) => {
     const out = { damage: 0, crit: false, dodged: false };
     if (enemyDead || !enemy || !enemy.stats || enemy.stats.hp <= 0) return out;
     const penFactor = 1 - Math.min(procCapsCfg().pen ?? 90, (player.equippedStats && player.equippedStats.penPct) || 0) / 100;
@@ -372,7 +390,7 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     if (player.skills.includes("Devastator")) damage = Math.round(damage * (1 + ((_sk.devastator || {}).dmg ?? 40) / 100)); // +dmg%, -base atk.spd
     // Glass Cannon: +dmg% dealt, -max HP (penalty baked into baseStats at creation)
     if (player.skills.includes("Glass Cannon")) damage = Math.round(damage * (1 + ((_sk.glassCannon || {}).dmg ?? 35) / 100));
-    if (normal && player.skills.includes("Rampager")) {
+    if (normal && !echo && player.skills.includes("Rampager")) {
         // Increase base attack after each hit. Stack resets after battle.
         const _rp = (_sk.rampager || {}).atk ?? 5;
         player.baseStats.atk += _rp;
@@ -381,12 +399,12 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         saveData();
     }
     // Blade Dance: +5% ATK.SPD per hit — also shortens ability recovery. Resets after battle.
-    if (player.skills.includes("Blade Dance")) player.bladeDanceStacks = (player.bladeDanceStacks || 0) + 1;
+    if (!echo && player.skills.includes("Blade Dance")) player.bladeDanceStacks = (player.bladeDanceStacks || 0) + 1;
     damage = Math.round(damage * playerBuffMult("atkMult"));
     const hpPctNow = (player.stats.hp / player.stats.hpMax) * 100;
     if (normal) {
         // Attacking builds player hate — HATE+ affix multiplies the gain
-        player.hate = (Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0))
+        if (!echo) player.hate = (Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0))
             + (hateCfg().normalAtk ?? 1) * (1 + ((player.equippedStats && player.equippedStats.hateGain) || 0) / 100);
         renderPlayerHateChip();
         // HP-conditional damage affixes
@@ -407,7 +425,7 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     // Enemies have no dodge/accuracy — player-side attacks always land.
     if (normal) {
         // Burst: each attack stacks (max = affix value, capped at 5); stacks burst into bonus fragment hits below
-        if (!out.dodged) player.burstStacks = Math.min((player.burstStacks || 0) + 1, Math.min((player.equippedStats && player.equippedStats.burst) || 0, procCapsCfg().burstStacks ?? 5));
+        if (!out.dodged && !echo) player.burstStacks = Math.min((player.burstStacks || 0) + 1, Math.min((player.equippedStats && player.equippedStats.burst) || 0, procCapsCfg().burstStacks ?? 5));
         // Adrenaline: below threshold HP deals bonus damage
         const _ad = _sk.adrenaline || {};
         if (player.skills.includes("Adrenaline") && hpPctNow < (_ad.thresh ?? 30)) damage = Math.round(damage * (1 + (_ad.dmg ?? 20) / 100));
@@ -422,7 +440,7 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         const _mo = _sk.momentum || {};
         if (!out.dodged && player.skills.includes("Momentum")) {
             damage = Math.round(damage * (1 + Math.min(player.momentumStacks || 0, _mo.max ?? 20) * (_mo.dmg ?? 3) / 100));
-            player.momentumStacks = Math.min((player.momentumStacks || 0) + 1, _mo.max ?? 20);
+            if (!echo) player.momentumStacks = Math.min((player.momentumStacks || 0) + 1, _mo.max ?? 20);
         }
         // OPENER: first connecting hit of the battle deals bonus damage
         const openerPct = (player.equippedStats && player.equippedStats.opener) || 0;
@@ -434,7 +452,7 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     const markPct = Math.min(player.hunterStacks || 0, procCapsCfg().hunterStacks ?? 20) * ((player.equippedStats && player.equippedStats.hunterMark) || 0);
     if (markPct > 0) damage = Math.round(damage * (1 + markPct / 100));
     // SURGE: the next attack after a heal deals bonus damage (5s window)
-    if (player.surgeNext && player.surgeNext.expire > combatNow() && player.surgeNext.pct > 0) {
+    if (!echo && player.surgeNext && player.surgeNext.expire > combatNow() && player.surgeNext.pct > 0) {
         damage = Math.round(damage * (1 + player.surgeNext.pct / 100));
         if (!out.dodged) player.surgeNext = null;
     }
@@ -455,16 +473,16 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     enemy.stats.hp -= damage;
     if (!out.dodged) {
         if (normal) player.openerReady = false;
-        player.hunterStacks = Math.min((player.hunterStacks || 0) + 1, procCapsCfg().hunterStacks ?? 20);
-        petrifyOnHit();
+        player.hunterStacks = echo ? (player.hunterStacks || 0) : Math.min((player.hunterStacks || 0) + 1, procCapsCfg().hunterStacks ?? 20);
+        if (!echo) petrifyOnHit();
     }
     // Blood Tithe: each attack costs % of your max HP (cannot drop below 1 HP)
-    if (normal && damage > 0 && player.skills.includes("Blood Tithe")) {
+    if (normal && !echo && damage > 0 && player.skills.includes("Blood Tithe")) {
         player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * ((_sk.bloodTithe || {}).cost ?? 2) / 100));
     }
     // BLEEDER: each connecting attack costs 1% of max HP (cannot drop below 1 HP)
     if (normal && damage > 0 && ((player.equippedStats && player.equippedStats.bleeder) || 0) > 0) {
-        player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * 0.01));
+        if (!echo) player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * 0.01));
     }
     // Boss thorns: reflect a % of damage taken
     if (!out.dodged && !(player.invulnTrueUntil > combatNow()) && enemy.thornsPct && damage > 0) {
@@ -502,12 +520,13 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         addCombatLog(tParams("cb.ab.unleashed", { name: player.name, dmg: nFormatter(damage), target: enemy.name }));
     }
     // Phase: attacking grants brief invulnerability
-    const invulnSec = normal ? Math.min((player.equippedStats && player.equippedStats.attackInvuln) || 0, invulnCfg().attackCap ?? 3) : 0;
+    const invulnSec = normal && !echo ? Math.min((player.equippedStats && player.equippedStats.attackInvuln) || 0, invulnCfg().attackCap ?? 3) : 0;
     if (!out.dodged && invulnSec > 0) {
         player.invulnUntil = combatNow() + invulnSec * 1000;
     }
     // On-hit chain effects (normal attacks only)
-    if (normal && !out.dodged) {
+    if (normal && !echo && !out.dodged) {
+        // (skipped for echo hits — no chains off a duplicated hit)
         // Afterimage: chance per attack to strike again at bonus damage, can chain (max 10)
         // Chance/damage scale with the ability's upgrade rank (buff.pow = fraction of original)
         const afterimageBuff = (player.combatBuffs || []).find(b => b.type === "afterimage" && b.expire > combatNow());
@@ -543,6 +562,26 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
             addCombatLog(tParams("cb.flourish", { name: player.name, target: enemy.name }));
         }
     }
+    // ECHO: the whole damage instance strikes again, re-rolled independently
+    // through this same engine. echo=true hits skip stack building, per-attack
+    // costs, proc chains and the echo roll itself (no echo-of-echo). On-damage
+    // heals (vamp/siphon/critHeal) and boss thorns DO apply — they react to the hit.
+    if (!echo && !out.dodged && damage > 0 && enemy.stats.hp > 0) {
+        const echoPct = (player.equippedStats && player.equippedStats.echo) || 0;
+        if (echoPct > 0 && Math.random() * 100 < echoPct) {
+            addCombatLog(tParams("cb.echo", { name: player.name }));
+            const echoTarget = enemy;
+            const strikeEcho = () => {
+                if (!player.inCombat || enemyDead || !enemy || !enemy.stats || enemy.stats.hp <= 0 || enemy !== echoTarget) return;
+                if (combatSpeed() <= 0) {
+                    setTimeout(strikeEcho, 100);
+                    return;
+                }
+                dealPlayerDamage({ mult, defScale, ap, normal, hitFx, echo: true });
+            };
+            setTimeout(strikeEcho, 160);
+        }
+    }
     hpValidation();
     playerLoadStats();
     enemyLoadStats();
@@ -556,12 +595,7 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
             enemySprite.classList.add("ability-hit");
             setTimeout(() => enemySprite.classList.remove("ability-hit"), 450);
         } else if (hitFx === "attack") {
-            enemySprite.classList.add("animation-shake");
-            enemySprite.classList.add("hit-flash");
-            setTimeout(() => {
-                enemySprite.classList.remove("animation-shake");
-                enemySprite.classList.remove("hit-flash");
-            }, 200);
+            restartCssAnim(enemySprite, "attack-hit");
         }
     }
 
@@ -766,6 +800,7 @@ const useAbility = (id, target = "player") => {
     renderPlayerHateChip();
     _abPower = 1;
     updateAbilityBar();
+    restartCssAnim(document.querySelector(`#ability-bar [data-ab="${id}"]`), "ability-cast");
     playerLoadStats();
 };
 

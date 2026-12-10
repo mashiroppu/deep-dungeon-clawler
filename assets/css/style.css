@@ -961,6 +961,53 @@ header button i {
     100% { transform: translateX(0) scale(1);    filter: none; }
 }
 
+/* Proc pops — colored labels for affix/super procs. Absolutely positioned
+   inside .dmg-container (position: relative, overflow: hidden) so they never
+   shift layout; auto-removed after the animation. */
+.proc-pop {
+    position: absolute;
+    bottom: 0;
+    font-size: 0.85em;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    animation: dmg-numbers 0.85s forwards;
+    -webkit-animation: dmg-numbers 0.85s forwards;
+    pointer-events: none;
+    z-index: 2;
+    white-space: nowrap;
+}
+.proc-side-player { bottom: -1.2rem; }
+.proc-poison    { color: #7dd35f; }
+.proc-moodyUp   { color: #ffb84d; }
+.proc-moodyDown { color: #9aa5b1; }
+.proc-decoy     { color: #7dc3ff; }
+.proc-charge    { color: #ffd76e; }
+.proc-cleave    { color: #ff8c5a; }
+.proc-sanctuary { color: #ffe9a8; }
+.proc-startDash { color: #6ee7ff; }
+.proc-revenge   { color: #ff6e6e; }
+.proc-worn      { color: #b8a88a; }
+
+/* Ally ability FX: support effects project onto the player panel — centered
+   and modest so the HP/exp bars stay readable (inset 0 keeps the effect
+   inside the panel, sheet size derives from the panel height). */
+.battle-info-panel { position: relative; }
+.ability-fx.ability-fx-ally {
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+/* Super affixes: fixed-effect ultra-rares render label-only — gold with a
+   subtle glow so they read as a tier above normal affix lines. */
+.super-stat {
+    color: #ffd76e;
+    font-weight: 700;
+    text-shadow: 0 0 6px rgba(255, 183, 77, 0.45);
+    letter-spacing: 0.04em;
+}
+
 /* Damage Numbers */
 .dmg-container {
     position: relative;
@@ -1626,32 +1673,7 @@ button:active {
         0 0 14px rgba(255, 210, 74, 0.8);
 }
 
-/* ---- Boss phase transition flash ---- */
-#enemy-sprite.phase-flash {
-    animation: phase-flash-anim 0.9s ease-out;
-}
-@keyframes phase-flash-anim {
-    0%   { filter: brightness(3) saturate(0.2) hue-rotate(300deg); transform: scale(1.15); }
-    30%  { filter: brightness(1.8) saturate(1.6) hue-rotate(0deg); }
-    100% { filter: none; transform: scale(1); }
-}
-
-/* ---- Boss HP phase threshold ticks ---- */
-.phase-tick {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    margin-left: -1px;
-    background: rgba(255, 255, 255, 0.65);
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
-    z-index: 3;
-    pointer-events: none;
-}
-.boss-hp .phase-tick {
-    background: #ffd24a;
-    box-shadow: 0 0 6px rgba(255, 210, 74, 0.9);
-}
+/* ---- Boss HP bar ---- */
 
 /* ---- Hit feedback ---- */
 #enemy-sprite.hit-flash {
@@ -2257,6 +2279,14 @@ button:not(.ability-btn):hover::after {
     letter-spacing: 0.05em;
 }
 .dset-sel { width: 100%; margin: 0.25rem 0; }
+.dset-plans {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.4rem;
+    margin: 0.3rem 0 0.2rem;
+}
+.dset-plans button { white-space: nowrap; }
+.dset-buy:disabled { opacity: 0.4; cursor: default; }
 .auto-opt-row {
     justify-content: space-between;
     align-items: center;
@@ -2391,9 +2421,17 @@ button:not(.ability-btn):hover::after {
 }
 .gift-badge { margin-left: 0.3rem; font-size: 0.85rem; vertical-align: middle; cursor: help; }
 .lock-badge { margin-left: 0.3rem; font-size: 0.8rem; vertical-align: middle; cursor: help; }
+.gift-badge .eq-ic, .lock-badge .eq-ic { width: 1em; height: 1em; margin-right: 0; vertical-align: -0.12em; }
+.eq-lock .eq-ic { width: 1em; height: 1em; margin-right: 0; vertical-align: 0; }
 .lock-badge.lock-off { visibility: hidden; }
 #sell-equip[disabled] { opacity: 0.45; cursor: not-allowed; }
 .slot-line { font-size: 0.8rem; opacity: 0.75; margin: 0.1rem 0; }
+.slot-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.2rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.slot-info p { margin: 0.1rem 0; }
+.slot-sub { font-size: 0.75rem; opacity: 0.7; }
+.slot-ops { display: flex; gap: 0.4rem; flex-shrink: 0; }
+.slot-ops button { padding: 0.3em 0.7em; font-size: 0.8rem; }
+.slot-ops button[data-armed] { border-color: #8a2020; color: #ff6b6b; }
 .slot-line .proficient { color: #6bff8f; font-weight: bold; }
 .slot-line .improper { color: #ff8f8f; }
 .equip-deny-toast {
@@ -2419,6 +2457,27 @@ button:not(.ability-btn):hover::after {
     opacity: 1;
     transform: translate(-50%, 0);
 }
+.tr-toast {
+    position: fixed;
+    bottom: 1.2rem;
+    right: 1.2rem;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.55em 1em;
+    background: rgba(8, 22, 16, 0.92);
+    border: 1px solid #3a7;
+    border-radius: 0.4rem;
+    color: #b0ffd0;
+    font-size: 0.85rem;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    box-shadow: 0 0 14px rgba(50, 180, 110, 0.35);
+}
+.tr-toast.show { opacity: 1; transform: translateY(0); }
 @keyframes denyBlink { 50% { opacity: 0.3; } }
 .ei-noreturn { display: flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0; font-size: 0.85rem; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0; min-height: 1.2rem; }

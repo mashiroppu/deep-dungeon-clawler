@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+body { background: #14141f; color: #ccc; font: 11px monospace; margin: 10px; }
+.row { display: flex; gap: 20px; }
+.panel { background: #1d1d2b; border: 1px solid #333; width: 300px; }
+.panel h3 { font-size: 11px; color: #fff; margin: 4px; }
+.freeze { animation-play-state: paused !important; }
+/* compact 再現: メディアクエリと同じ高さを直接指定 */
+.compact .dmg-container { height: 2rem; }
+/* 修正後と同じ指定: 上昇量を箱に合わせる */
+.compact .dmg-numbers { --dmg-rise: -1.45rem; --dmg-rise-crit: -1.1em; font-size: 1.35rem; }
+.compact .dmg-numbers.crit { font-size: 1.7rem; }
+</style></head>
+<body>
+<div class="row">
+  <div class="panel"><h3>normal 3.5rem</h3>
+    <div id="enemyPanel"><div class="dmg-container">
+      <p class="dmg-numbers freeze" style="left:20%;animation-delay:-0.15s">1234</p>
+      <p class="dmg-numbers freeze" style="left:45%;animation-delay:-0.45s">1234</p>
+      <p class="dmg-numbers freeze" style="left:70%;animation-delay:-0.60s">1234</p>
+    </div></div>
+    <div style="font-size:9px;color:#667;padding:4px">t=0.15s / 0.45s / 0.60s (0.7s anim)</div>
+  </div>
+  <div class="panel compact"><h3>compact 2rem (max-height:46rem / mobile)</h3>
+    <div id="enemyPanel"><div class="dmg-container">
+      <p class="dmg-numbers freeze" style="left:20%;animation-delay:-0.15s">1234</p>
+      <p class="dmg-numbers freeze" style="left:45%;animation-delay:-0.45s">1234</p>
+      <p class="dmg-numbers freeze" style="left:70%;animation-delay:-0.60s">1234</p>
+    </div></div>
+    <div style="font-size:9px;color:#667;padding:4px">t=0.15s / 0.45s / 0.60s — 上昇-3remが2rem箱を抜ける</div>
+  </div>
+</div>
+</body></html>

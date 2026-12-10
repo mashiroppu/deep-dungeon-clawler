@@ -144,7 +144,8 @@ const BALANCE = {
 
     // ===== 装備affix範囲(全キー列挙) =====
     //   min/max : 値の抽選範囲 / w : 抽選の重み(大きいほど出やすい)
-    //   hpRegen : hpTradeDmg(TRIAL)のペアaffix
+    //   hpRegen    : 単体REGEN(通常affix。旧TRIALペア行もここに合流)
+    //   trialRegen : hpTradeDmg(TRIAL)のペアaffix(<50%ゲート・抽選対象外)
     affixRanges: {
         atkPct:    { min: 4,  max: 10, w: 3 },
         hpPct:     { min: 5,  max: 12, w: 3 },
@@ -161,29 +162,31 @@ const BALANCE = {
         cdr:       { min: 4,  max: 12, w: 1 },
         abRegen:   { min: 2,  max: 6,  w: 1 },
         abDmg:     { min: 3,  max: 9,  w: 1 },
-        burst:       { min: 1,    max: 3,  w: 0.35 },
-        fullHpDmg:   { min: 10,   max: 26, w: 0.35 },
+        burst:       { min: 2,    max: 5,  w: 0.35 },
+        fullHpDmg:   { min: 15,   max: 35, w: 0.35 },
         lowHpDmg:    { min: 10,   max: 26, w: 0.35 },
         attackInvuln:{ min: 1,    max: 3,  w: 0.35 },
         hpTradeDmg:  { min: 8,    max: 20, w: 0.35 },
-        hpRegen:     { min: 0.3,  max: 2,  w: 1 },   // hpTradeDmgのペア(wは抽選対象外・無効)
+        hpRegen:     { min: 0.25, max: 0.75, w: 1 },  // 通常affix(単体REGEN)
+        trialRegen:  { min: 0.3,  max: 2 },          // hpTradeDmg(TRIAL)のペア(抽選対象外・w不要)
         bloodOath:   { min: 0.05, max: 0.13,w: 0.35 },
         normAtkPct:  { min: 2,    max: 4,  w: 1 },
-        opener:      { min: 12,   max: 30, w: 0.35 },
+        opener:      { min: 50,   max: 100, w: 0.35 },
         siphon:      { min: 0.3,  max: 1.2,w: 0.35 },
-        flourish:    { min: 3,    max: 9,  w: 0.35 },
-        hunterMark:  { min: 0.5,  max: 2,  w: 0.35 },
+        flourish:    { min: 10,   max: 25, w: 0.35 },
+        hunterMark:  { min: 1,    max: 3,  w: 0.35 },
         critHeal:    { min: 2,    max: 8,  w: 0.35 },
         thornViper:  { min: 0.5,  max: 2,  w: 0.35 },
         vampThorns:  { min: 7,    max: 25, w: 0.35 },
         healSurge:   { min: 14,   max: 28, w: 0.35 },
-        warded75:    { min: 4,    max: 10, w: 0.35 },
+        warded75:    { min: 10,   max: 20, w: 0.35 },
         fury75:      { min: 7,    max: 17, w: 0.35 },
         rapidRegen:  { min: 0.05, max: 0.2,w: 0.35 },
         vengeance:   { min: 10,   max: 40, w: 0.35 },
         bleeder:     { min: 8,    max: 20, w: 0.35 },
         hateGain:    { min: 20,   max: 50, w: 0.35 },
         hateDmg:     { min: 5,    max: 25, w: 0.35 },
+        resonate:    { min: 5,    max: 12, w: 0.35 }, // RSON: 敵強化1個毎の+X%ダメ(合計はprocCaps.resonateでcap)
         secretAtk:   { min: 2,    max: 2,  w: 1 },   // 隠し: 表示されない+2%通常攻撃
     },
 
@@ -223,6 +226,8 @@ const BALANCE = {
         // slowアフィックス(敵攻撃速度低下)の装備合計キャップ%。値の抽選テーブルは
         // equipment.js AFFIXES の valueWeights(1:18,2:22,3:16,4:14,5:12,6:10,7:6,8:2)
         slowCap: 55,
+        // superアフィックス独立抽選の確率%。通常アフィックス枠を消費しない別枠
+        superAffixChance: 1,
         valueMults: { atkDef: 2.5, atkSpd: 8.33, crVamp: 20.83, affix: 25, final: 3 },
     },
 
@@ -252,9 +257,10 @@ const BALANCE = {
     },
 
     // ===== オート探索 =====
-    //   crystalPerHour : 実働1時間あたりの消費クリスタル(開始時にも先払い)
-    //   hourSec        : 1課金単位の秒数(実働時間のみ計上・ポーズ中は止まる)
-    auto: { crystalPerHour: 5, hourSec: 3600 },
+    //   plans : 前払い時間パック(min=付与分数 cost=消費クリスタル)
+    //           実働時間のみ消費・ポーズ中は止まる。残り0でオート停止
+    //   castMs : オートアビリティの発射間隔ms（0.5秒に1個・ランダム選出）
+    auto: { plans: [ { min: 10, cost: 10 }, { min: 30, cost: 25 }, { min: 60, cost: 50 }, { min: 120, cost: 100 } ], castMs: 500 },
 
     // ===== ウォーホーン(敵強化⇄報酬) =====
     //   maxPicks : 各ステータスの最大回数 / rewardPerPick : 1回毎の報酬+5%
@@ -262,13 +268,6 @@ const BALANCE = {
     warhorn: {
         maxPicks: 5, rewardPerPick: 0.05,
         hpTable: [45, 60, 75, 90, 105], sdTable: [30, 40, 50, 60, 70],
-    },
-
-    // ===== ボスフェーズ =====
-    //   各ランクのフェーズ移行HP割合 / staggerMs : 移行時の行動不能ms
-    bossPhases: {
-        guardian: [0.66, 0.33], sboss: [0.75, 0.5, 0.25],
-        staggerMs: { guardian: 800, sboss: 1000 },
     },
 
     // ===== 難易度ティア(全キー列挙) =====
@@ -375,18 +374,6 @@ const BALANCE = {
     //   executeBelow : Execute強化発動の敵HP%閾値 / cutsHits : Thousand Cutsのhit数
     mech: { executeBelow: 30, cutsHits: 7 },
 
-    // ===== ボスフェーズ効果量(ENEMY_PHASE_EFFECTS) =====
-    //   keen : critRate加算値/上限  momCap/Step : Momentum攻速上昇
-    //   heavyMult : N回毎の重撃倍率  empoweredMult : フェーズ後初撃倍率
-    //   bossSwHp : ボスSecond Wind復帰HP%
-    enemyPhase: {
-        atkSurge: 1.25, ironHide: 1.35, swift: 1.2, keen: 15, keenCap: 80,
-        heavyCrit: 1.4, leech: 6, bulwark: 0.25, regenPct: 0.015,
-        stoneSkin: 12, reflect: 8, heavyEvery: 5, double: 0.15,
-        heavyMult: 2, empoweredMult: 1.6, momCap: 0.6, momStep: 0.03,
-        doubleDmg: 0.6, bossSwHp: 0.1, enrageBelow: 30, enrage: 1.3, desperadoCap: 0.5,
-    },
-
     // ===== 吸血(vamp) =====
     //   実効吸収% = min(vamp, statCap) / div、pctCap%上限
     vamp: { statCap: 500, div: 20, cap: 25 },
@@ -446,7 +433,7 @@ const BALANCE = {
     //   nAtk/abDmg/vengeance : 該当affixの合計%上限 / pen : DEF貫通%上限
     //   burstStacks : BURST蓄積上限 / hunterStacks : MARK連続命中上限
     //   afterimageMax : Afterimageの最大連鎖数
-    procCaps: { nAtk: 200, abDmg: 40, vengeance: 40, pen: 90, burstStacks: 5, hunterStacks: 20, afterimageMax: 10 },
+    procCaps: { nAtk: 200, abDmg: 40, vengeance: 40, pen: 90, burstStacks: 5, hunterStacks: 20, afterimageMax: 10, guard: 25, critGuard: 75, hpRegen: 3, trialRegen: 3, resonate: 60 },
 
     // ===== ヘイト(敵の攻撃対象) =====
     //   両者のhate値が戦闘中に増え続け、被弾率 = hate/(合計) で100%に正規化される。
@@ -469,7 +456,7 @@ const BALANCE = {
 
     // ===== 派生エフェクト係数 =====
     //   burstFrag : BURST蓄積1段あたりの破片dmg% / thornAtkDiv : THORN反射のATK除数
-    procFx: { burstFrag: 10, thornAtkDiv: 10 },
+    procFx: { burstFrag: 10, fullHpThreshold: 70, thornAtkDiv: 10, poisonChance: 33, durabilityDecay: 2, moodyDownDiv: 4, moodyTakenDiv: 5 },
 };
 
 // ゲームコードは globalThis.BAL 経由で読む。

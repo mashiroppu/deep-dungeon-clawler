@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>auto-plans preview</title>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/all.min.css">
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+    body { background: #0a0a12; }
+    #dungeon-main { width: 100%; height: 100vh; }
+</style>
+</head>
+<body>
+<section id="title-screen"></section>
+<section id="dungeon-main">
+    <p id="dungeonActivity"></p>
+    <p id="dungeonSettings"></p>
+    <p id="dungeonAction"></p>
+    <p id="dungeonTime"></p>
+    <p id="floorCount"></p>
+    <p id="roomCount"></p>
+</section>
+<section id="combatPanel"><div id="combatLogBox"></div></section>
+<div class="modal-container" id="defaultModal"></div>
+<div class="modal-container" id="confirmationModal"></div>
+
+<script>
+    // Stubs for main.js/player.js scope (not loaded here)
+    var player = {
+        name: "Preview", lvl: 42, crystals: 42,
+        exp: { lvlGained: 0 }, inCombat: false,
+        inventory: { equipment: [] }, equipped: [],
+    };
+    const saveData = () => {};
+    const continueExploring = () => {};
+    const lvlupPopup = () => {};
+    const objectValidation = () => {};
+    const playerLoadStats = () => {};
+    const stashWardedItems = () => {};
+    try { localStorage.setItem("gameLang", "ja"); } catch (e) {}
+</script>
+<script src="/assets/js/howler.min.js"></script>
+<script src="/assets/js/balance.js"></script>
+<script src="/assets/js/i18n.js"></script>
+<script src="/assets/js/utility.js"></script>
+<script src="/assets/js/elements.js"></script>
+<script src="/assets/js/music.js"></script>
+<script src="/assets/js/eq_icons.js"></script>
+<script src="/assets/js/classes.js"></script>
+<script src="/assets/js/supporter.js"></script>
+<script src="/assets/js/combat.js"></script>
+<script src="/assets/js/enemy.js"></script>
+<script src="/assets/js/dungeon.js"></script>
+<script>
+    try { setVolume(); } catch (e) {}
+    // Preview state: some credit left, 42 crystals (50/100 plans unaffordable)
+    autoExplore.credit = 735;
+    showDungeonSettingsModal();
+</script>
+</body>
+</html>

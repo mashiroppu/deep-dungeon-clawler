@@ -53,7 +53,7 @@ global.cancelAnimationFrame = (id) => clearTimeout(id);
 
 // Howler stub — music.js builds Howl instances; we never want real audio.
 global.Howl = class {
-    constructor() { this._playing = false; }
+    constructor(opts) { this._playing = false; this.opts = opts || {}; }
     play() { this._playing = true; return 0; }
     pause() { this._playing = false; }
     stop() { this._playing = false; }
@@ -100,6 +100,7 @@ src += `
     get player() { return player; },
     stopTimers() { if (dungeonTimer) clearInterval(dungeonTimer); if (playTimer) clearInterval(playTimer); },
     setVolume,
+    ABILITIES, ABILITY_SFX, ABILITY_FX,
 };
 `;
 
@@ -241,6 +242,32 @@ d = T.dungeon;
 ok(d.progress.floorLimit === 210, `floor>limit save heals to 210 (got ${d.progress.floorLimit})`);
 T.stopTimers();
 localStorage.removeItem("dungeonData");
+
+
+// ---------- Test: warrior ability sfx/fx wiring ----------
+console.log("Test: warrior ability sfx/fx wiring");
+const WARRIOR_SFX = {
+    cleave: "cleave.mp3", temporal_snare: "temporal_snare.mp3", shield_wall: "shield_wall.mp3",
+    warcry: "warcry.mp3", undying_oath: "undying_oath.mp3", execute: "execute.mp3",
+};
+const pngSize = (p) => { const b = fs.readFileSync(p); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+for (const [id, mp3] of Object.entries(WARRIOR_SFX)) {
+    ok(T.ABILITIES[id] && T.ABILITIES[id].fxPlay === true, id + " has fxPlay: true");
+    const howl = T.ABILITY_SFX[id] && T.ABILITY_SFX[id]();
+    ok(howl && howl.opts && Array.isArray(howl.opts.src) && howl.opts.src[0].includes(mp3),
+        id + " sfx resolves to per-ability howl " + mp3 + " (got " + (howl && howl.opts && howl.opts.src) + ")");
+    const fxd = T.ABILITY_FX[id];
+    ok(!!fxd, id + " has ABILITY_FX entry");
+    const sheetPath = path.join(__dirname, "assets/effects", fxd.sheet.replace(/^[.\/]*assets\/effects\//, "").split("?")[0]);
+    ok(fs.existsSync(sheetPath), id + " sheet exists on disk");
+    const [w, h] = pngSize(sheetPath);
+    ok(w / 192 === fxd.cols && h / 192 === fxd.rows && fxd.cols * fxd.rows >= fxd.frames,
+        id + " sheet " + w + "x" + h + " matches grid " + fxd.cols + "x" + fxd.rows + " frames=" + fxd.frames);
+    ok(fxd.frames * fxd.delay <= 2200, id + " fx duration reasonable (" + (fxd.frames * fxd.delay) + "ms)");
+}
+for (const mp3 of Object.values(WARRIOR_SFX)) {
+    ok(fs.existsSync(path.join(__dirname, "assets/sfx", mp3)), "sfx file exists: " + mp3);
+}
 
 console.log(`\nALL SMOKE TESTS PASSED (${passed} assertions)`);
 process.exit(0);

@@ -61,11 +61,11 @@ const AFFIXES = [
     { key: "abDmg",     label: "A.DMG",  min: 3,  max: 9,  w: 1 },
     // (abUse affix removed — legacy AB.USE stats now count as +5% CDR each in abilityEffectiveCd)
     // ===== Special proc affixes (nerfed: lower weight + smaller values) =====
-    { key: "burst",       label: "BURST",     min: 1,  max: 3,  w: 0.35 },
-    { key: "fullHpDmg",   label: "PRIDE",     min: 10, max: 26, w: 0.35 },
+    { key: "burst",       label: "BURST",     min: 2,  max: 5,  w: 0.35 },
+    { key: "fullHpDmg",   label: "PRIDE",     min: 15, max: 35, w: 0.35 },
     { key: "lowHpDmg",    label: "BERSERK",   min: 10, max: 26, w: 0.35 },
     { key: "attackInvuln",label: "PHASE",     min: 1,  max: 3,  w: 0.35 },
-    { key: "hpTradeDmg",  label: "TRIAL",     min: 8,  max: 20, w: 0.35, pair: { key: "hpRegen", label: "REGEN", min: 0.3, max: 2 } },
+    { key: "hpTradeDmg",  label: "TRIAL",     min: 8,  max: 20, w: 0.35, pair: { key: "trialRegen", label: "REGEN", min: 0.3, max: 2 } },
     { key: "bloodOath",   label: "OATH",      min: 0.05, max: 0.13, w: 0.35 },
     // Normal-attack-only damage (does NOT boost abilities). Equipment total capped at 24%.
     { key: "normAtkPct",  label: "N.ATK",     min: 2,  max: 4,  w: 1 },
@@ -75,16 +75,28 @@ const AFFIXES = [
     // smith rescale/gold enhancement never touch affix stats, so x1.5 is the
     // only growth path.
     { key: "slow",        label: "SLOW",      min: 1,  max: 8,  w: 1, valueWeights: [18, 22, 16, 14, 12, 10, 6, 2] },
+    // Flat damage reduction (multiplicative, after DEF — unlike dodge it always
+    // works). Equipment total capped at procCaps.guard (default 25%).
+    { key: "guard",       label: "GUARD",     min: 1,  max: 3,  w: 1 },
+    // Enemy crit mitigation: shaves only the crit bonus, not the base hit.
+    // Equipment total capped at procCaps.critGuard (default 75%).
+    { key: "critGuard",   label: "C.GRD",     min: 8,  max: 20, w: 1 },
+    // Equipment drop chance bonus — the third economy affix beside G.FIND/E.FIND
+    { key: "itemFind",    label: "I.FIND",    min: 8,  max: 20, w: 1 },
+    // Passive regen (any HP, every 0.5s). TRIAL's pair is a separate pool
+    // (trialRegen, still <50%-gated); legacy hpRegen pair lines feed this pool.
+    // Total capped at procCaps.hpRegen (default 3%/tick).
+    { key: "hpRegen",     label: "REGEN",     min: 0.25, max: 0.75, w: 1 },
     // ===== Signature affixes =====
-    { key: "opener",      label: "OPNR",      min: 12, max: 30, w: 0.35 },
+    { key: "opener",      label: "OPNR",      min: 50, max: 100, w: 0.35 },
     { key: "siphon",      label: "SIPHON",    min: 0.3,max: 1.2,  w: 0.35 },
-    { key: "flourish",    label: "FLRSH",     min: 3,  max: 9,  w: 0.35 },
-    { key: "hunterMark",  label: "MARK",      min: 0.5,max: 2,  w: 0.35 },
+    { key: "flourish",    label: "FLRSH",     min: 10, max: 25, w: 0.35 },
+    { key: "hunterMark",  label: "MARK",      min: 1,  max: 3,  w: 0.35 },
     { key: "critHeal",    label: "C.HEAL",    min: 2,  max: 8,  w: 0.35 },
     { key: "thornViper",  label: "VIPER",     min: 0.5,max: 2,  w: 0.35 },
     { key: "vampThorns",  label: "VTHRN",     min: 7,  max: 25, w: 0.35 },
     { key: "healSurge",   label: "SURGE",     min: 14, max: 28, w: 0.35 },
-    { key: "warded75",    label: "WARD",      min: 4,  max: 10, w: 0.35 },
+    { key: "warded75",    label: "WARD",      min: 10, max: 20, w: 0.35 },
     { key: "fury75",      label: "FURY",      min: 7,  max: 17, w: 0.35 },
     { key: "rapidRegen",  label: "RAPID",     min: 0.05,max: 0.2,w: 0.35 },
     { key: "vengeance",   label: "VENGE",     min: 10, max: 40, w: 0.35 },
@@ -95,11 +107,62 @@ const AFFIXES = [
     // strike a second time, independently re-rolled. Damage-only copy — no
     // extra buff/DoT application, no chain stacking, no echo-of-echo.
     { key: "echo",        label: "ECHO",      min: 10, max: 30, w: 0.35 },
+    // Resonate: the enemy's own enhancements feed your damage — +X% per mod,
+    // boss phase effect, elite rank and warhorn pick (run-wide, every enemy).
+    // Total bonus capped at procCaps.resonate (default 60%).
+    { key: "resonate",    label: "RSON",      min: 5,  max: 12, w: 0.35 },
+    // Poison: attacks have a 33% chance to apply a poison DoT — X% of the
+    // enemy's max HP per second for 5s (own slot, refreshes on re-proc).
+    { key: "poison",      label: "POISON",    min: 0.5, max: 1.5, w: 0.35 },
+    // Moody: every 3s a coin flip — damage +X% or -(X/4)% for 3s; on the
+    // downswing damage taken also drops X/5%. The negative bands scale off
+    // the single rolled value via balance.js procFx divisors (down /4, taken /5).
+    { key: "moody",       label: "MOODY",     min: 15, max: 45, w: 0.35 },
+    // Charge Brake (Weapon only): attacks build charge — the attack after
+    // the 6th charge is empowered by +X%.
+    { key: "chargeBrake", label: "CHARGE",    min: 100, max: 200, w: 0.35, types: ["Weapon"] },
+    // Start Dash: player and supporter attack speed +X% for the first 15s of combat.
+    { key: "startDash",   label: "DASH",      min: 15, max: 45, w: 0.35 },
+    // Decoy: every X seconds gain a decoy charge that nullifies one enemy hit.
+    // Lower rolls are stronger — capped at max even on Heirlooms (mult would hurt).
+    { key: "decoy",       label: "DECOY",     min: 4,  max: 8,  w: 0.35 },
+    // Muscle Head: damage dealt and max HP +X%, but damage taken +(pair)%.
+    { key: "muscleHead",  label: "MUSCLE",    min: 15, max: 45, w: 0.35, pair: { key: "muscleHeadTaken", label: "FRAGILE", min: 10, max: 30 } },
+    // Durability: damage taken -X%, but the protection wears 2 points per hit
+    // received until it reaches 0. Combat-scoped — re-rolls fresh each fight.
+    { key: "durability",  label: "DURA",      min: 20, max: 60, w: 0.35 },
     // Hidden: +2% normal attack, never displayed anywhere
     { key: "secretAtk",   label: "",          min: 2,  max: 2,  w: 1, hidden: true },
 ];
+
+// ===== Super affixes =====
+// Ultra-rare fixed effects rolled independently of the normal affix slots
+// (they do NOT consume a slot). Stored in item.affixes with super:true so
+// aggregation, display and validation reuse the existing machinery; the
+// combat implementations read presence (value is always 1).
+const SUPER_AFFIXES = [
+    { key: "saHealShare",  label: "LIFELINK" },   // player heals also reach the supporter
+    { key: "saAbUse",      label: "OVERSTOCK" },  // all ability use counts +1
+    { key: "saDmgUp",      label: "SLAY" },       // damage dealt +33%
+    { key: "saDmgDown",    label: "BULWARK" },    // damage taken -33%
+    { key: "saSupRevenge", label: "REVENGE" },    // supporter death deals 5% max-HP damage to the enemy
+    { key: "saSplitHit",   label: "BARRAGE" },    // every damage instance splits into 5 hits
+    { key: "saSlowPower",  label: "CANNON" },     // atkSpd pinned to 0.1, ability damage +50%
+    { key: "saHpGuard",    label: "FORTITUDE" },  // no single hit can take more than 55% of max HP
+    { key: "saCleave",     label: "CLEAVER" },    // 10% chance for normal attacks to unleash cleave
+    { key: "saHateFix",    label: "MAGNET" },     // player hate fixed at 100
+    { key: "saQuickFlee",  label: "ESCAPE" },     // fleeing is available from combat start
+    { key: "saCritFull",   label: "DEADEYE" },    // crit rate 100%
+    { key: "saGemDrop",    label: "FORTUNE" },    // any enemy has a 25% chance to drop a crystal
+    { key: "saGemPower",   label: "GREED" },      // damage +0.01% per crystal held
+    { key: "saGemKill",    label: "EXECUTOR" },   // spend 100 crystals to slay the enemy outright
+    { key: "saSpdOver",    label: "OVERDRIVE" },  // attack speed +1 beyond the cap
+    { key: "saSanctuary",  label: "HALO" },       // sanctuary triggers every 5s in combat
+];
+const SUPER_AFFIX_KEYS = new Set(SUPER_AFFIXES.map(a => a.key));
+const SUPER_AFFIX_LABEL = Object.fromEntries(SUPER_AFFIXES.map(a => [a.key, a.label]));
 // balance.js overrides: BAL.affixRanges.<key> = { min?, max?, w? } — unlisted
-// keys keep the defaults above. pair affixes (hpRegen) can be overridden too.
+// keys keep the defaults above. pair affixes (trialRegen) can be overridden too.
 const _BAL_AFFIX = (typeof BAL !== "undefined" && BAL.affixRanges) || {};
 for (const _a of AFFIXES) {
     for (const _t of [_a, _a.pair].filter(Boolean)) {
@@ -134,10 +197,12 @@ const critDmgRollRange = () => {
     return { min, max: Math.max(min, maxRaw) };
 };
 // Proc-style affixes: mutually exclusive per item, and unique across all equipped gear
-const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "hpRegen", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "echo"]);
+// (hpRegen stays out: TRIAL's pair exclusivity is enforced via the hpTradeDmg key,
+// so standalone REGEN lines stack like any normal affix)
+const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "echo", "resonate", "poison", "moody", "chargeBrake", "startDash", "decoy", "muscleHead", "durability"]);
 const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
-const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO" };
-const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo"]);
+const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", trialRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO", resonate: "RSON", guard: "GUARD", critGuard: "C.GRD", itemFind: "I.FIND", poison: "POISON", moody: "MOODY", chargeBrake: "CHARGE", startDash: "DASH", decoy: "DECOY", muscleHead: "MUSCLE", muscleHeadTaken: "FRAGILE", durability: "DURA", saHealShare: "LIFELINK", saAbUse: "OVERSTOCK", saDmgUp: "SLAY", saDmgDown: "BULWARK", saSupRevenge: "REVENGE", saSplitHit: "BARRAGE", saSlowPower: "CANNON", saHpGuard: "FORTITUDE", saCleave: "CLEAVER", saHateFix: "MAGNET", saQuickFlee: "ESCAPE", saCritFull: "DEADEYE", saGemDrop: "FORTUNE", saGemPower: "GREED", saGemKill: "EXECUTOR", saSpdOver: "OVERDRIVE", saSanctuary: "HALO" };
+const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "trialRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo", "resonate", "guard", "critGuard", "itemFind", "poison", "moody", "chargeBrake", "startDash", "muscleHead", "muscleHeadTaken", "durability"]);
 const formatStatLine = (stat, item) => {
     const keys = Object.keys(stat).filter(k => !HIDDEN_STAT_KEYS.has(k));
     if (!keys.length) return "";
@@ -148,6 +213,7 @@ const formatStatLine = (stat, item) => {
         const boosted = goldStats && goldStats.has(key) && goldMult > 1;
         let val = stat[key];
         if (boosted) val = PCT_STATS.has(key) ? val * goldMult : Math.round(val * goldMult);
+        if (SUPER_AFFIX_KEYS.has(key)) return `<span class="super-stat">${label}</span>`;
         const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
         const txt = PCT_STATS.has(key) ? val.toFixed(2).replace(rx, "$1") + "%" : String(val);
         return boosted ? `<span class="gold-stat">${label}+${txt}</span>` : `${label}+${txt}`;
@@ -192,7 +258,7 @@ const rollAffixes = (equipment) => {
     const usedAffix = new Set();
     for (let i = 0; i < affixCount; i++) {
         const hasSpecial = equipment.affixes.some(af => SPECIAL_AFFIX_KEYS.has(af.key));
-        const pool = AFFIXES.filter(a => !usedAffix.has(a.key) && !(hasSpecial && SPECIAL_AFFIX_KEYS.has(a.key)));
+        const pool = AFFIXES.filter(a => !usedAffix.has(a.key) && !(hasSpecial && SPECIAL_AFFIX_KEYS.has(a.key)) && (!a.types || a.types.includes(equipment.type)));
         if (!pool.length) break;
         const totalW = pool.reduce((sum, a) => sum + a.w, 0);
         let r = Math.random() * totalW;
@@ -215,6 +281,8 @@ const rollAffixes = (equipment) => {
         if (pick.key === "penPct") val = Math.min(pick.max, val);
         // ECHO follows the recorded design cap (max 30%) even on Heirlooms
         if (pick.key === "echo") val = Math.min(pick.max, val);
+        // DECOY: longer intervals are strictly worse — Heirloom mult must not inflate them
+        if (pick.key === "decoy") val = Math.min(pick.max, val);
         // C.DMG is capped to its configured roll band even on Heirlooms
         if (pick.key === "critDmg") val = Math.min(pick.max, Math.max(pick.min, val));
         let pairKey = null, pairVal = null;
@@ -437,6 +505,15 @@ const createEquipment = () => {
     }
     // Affixes (Rare and above)
     rollAffixes(equipment);
+    // Super affix: ultra-rare independent roll that does NOT consume a normal
+    // affix slot. Any rarity can roll one; one per item at most.
+    // superAffixChance is a PERCENT (1 = 1% of all generated gear) — house style
+    const _saChance = Number((gearStatsCfg() || {}).superAffixChance);
+    if (Math.random() * 100 < (Number.isFinite(_saChance) ? _saChance : 1)) {
+        const _sa = SUPER_AFFIXES[Math.floor(Math.random() * SUPER_AFFIXES.length)];
+        equipment.affixes.push({ key: _sa.key, value: 1, super: true });
+        equipment.stats.push({ [_sa.key]: 1 });
+    }
     equipmentValue += equipment.affixes.reduce((sum, a) => sum + a.value + (a.pairValue || 0), 0) * (_vm.affix ?? 25);
     equipment.value = Math.round(equipmentValue * (_vm.final ?? 3));
     const autoSold = shouldAutoSell(equipment);
@@ -556,7 +633,7 @@ const showItemInfo = (item, icon, type, i) => {
     const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); showInventory(); showEquipment(); };
     itemInfo.innerHTML = `
             <div class="content">
-                <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
+                <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <p class="slot-line">${t("eq.slot")}: ${slotLabel(item.type)}${item.type === "Weapon" ? ` — <span class="${isProficientWeapon(item) ? "proficient" : "improper"}">${isProficientWeapon(item) ? t("eq.proficient") : t("eq.improper")}</span>` : ""}</p>
                 <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
@@ -898,7 +975,7 @@ const showInventory = () => {
         if (sellSelectMode && item.uid && sellSelectedUids.has(item.uid)) itemDiv.classList.add("sell-marked");
         const isNewDrop = item.uid && newItemUids.has(item.uid);
         if (isNewDrop) itemDiv.classList.add("new-item");
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">🎁</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">🔒</span>` : ""}${tagBadgesHtml(item)}</p>${isNewDrop ? `<span class="new-badge"><span>NEW</span></span>` : ""}`;
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${tagBadgesHtml(item)}</p>${isNewDrop ? `<span class="new-badge"><span>NEW</span></span>` : ""}`;
         itemDiv.addEventListener('click', function () {
             if (item.uid) newItemUids.delete(item.uid);
             if (sellSelectMode) {
@@ -941,7 +1018,7 @@ const showEquipment = () => {
         const plainName = (item.customName || `${rarityLabel(item.rarity)} ${catLabel(item.category)}`)
             .replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
         const equipTitle = `${plainName}${item.locked ? ` — ${t("eq.locked")}` : ""}`;
-        equipDiv.innerHTML = `<button class="${item.rarity}" title="${equipTitle}" aria-label="${equipTitle}">${icon}${item.locked ? `<span class="eq-lock">🔒</span>` : ""}</button>`;
+        equipDiv.innerHTML = `<button class="${item.rarity}" title="${equipTitle}" aria-label="${equipTitle}">${icon}${item.locked ? `<span class="eq-lock">${eqSvgIcon("lock")}</span>` : ""}</button>`;
         const equipBtn = equipDiv.querySelector("button");
         if (equipBtn) equipBtn.dataset.eqType = item.type;
         equipDiv.addEventListener('click', function () {
@@ -1059,7 +1136,12 @@ const applyEquipmentStats = () => {
         hateGain: 0,
         hateDmg: 0,
         slow: 0,
-        echo: 0
+        echo: 0,
+        resonate: 0,
+        guard: 0,
+        critGuard: 0,
+        itemFind: 0,
+        trialRegen: 0
     };
 
     // Deduplicate proc affixes across equipped items (first equipped wins)
@@ -1080,8 +1162,12 @@ const applyEquipmentStats = () => {
             const keys = Object.keys(stat);
             const isAffixStat = idx >= baseStatCount;
             if (isAffixStat) {
-                if (keys.some(k => SPECIAL_AFFIX_KEYS.has(k) && seenSpecial.has(k))) return;
-                keys.forEach(k => { if (SPECIAL_AFFIX_KEYS.has(k)) seenSpecial.add(k); });
+                // Same-kind proc/super affixes dedupe across equipped items
+                // (first equipped wins) — supers share the rule even though
+                // they never consumed a normal affix slot.
+                const _dedupe = (k) => SPECIAL_AFFIX_KEYS.has(k) || SUPER_AFFIX_KEYS.has(k);
+                if (keys.some(k => _dedupe(k) && seenSpecial.has(k))) return;
+                keys.forEach(k => { if (_dedupe(k)) seenSpecial.add(k); });
             }
             const goldMult = 1 + goldEnhancePct(item);
             const goldStats = new Set(Array.isArray(item.goldStats) ? item.goldStats : []);
@@ -1099,6 +1185,13 @@ const applyEquipmentStats = () => {
     // the displayed total truthful; combat.js re-caps at the use site too
     const _slowCapNum = Number((gearStatsCfg() || {}).slowCap);
     player.equippedStats.slow = Math.min(Number.isFinite(_slowCapNum) ? _slowCapNum : 55, player.equippedStats.slow || 0);
+    // GUARD / C.GRD / REGEN caps — use sites re-check so over-cap gear still
+    // equips cleanly, but the aggregated stat stays truthful in the UI
+    const _pc = (typeof BAL !== "undefined" && BAL.procCaps) || {};
+    player.equippedStats.guard = Math.min(_pc.guard ?? 25, player.equippedStats.guard || 0);
+    player.equippedStats.critGuard = Math.min(_pc.critGuard ?? 75, player.equippedStats.critGuard || 0);
+    player.equippedStats.hpRegen = Math.min(_pc.hpRegen ?? 3, player.equippedStats.hpRegen || 0);
+    player.equippedStats.trialRegen = Math.min(_pc.trialRegen ?? 3, player.equippedStats.trialRegen || 0);
     calculateStats();
 }
 
@@ -1353,6 +1446,7 @@ const normalizeImportedItem = (raw) => {
             const o = { key: String(a.key).slice(0, 40) };
             for (const k of ["value", "pairValue"]) { const v = Number(a[k]); if (Number.isFinite(v)) o[k] = v; }
             if (typeof a.pairKey === "string" && IMPORT_KEY_RE.test(a.pairKey)) o.pairKey = a.pairKey.slice(0, 40);
+            if (a.super === true) o.super = true;
             return o;
         });
     }

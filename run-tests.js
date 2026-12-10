@@ -12,7 +12,6 @@ const { execFileSync } = require("child_process");
 const path = require("path");
 
 const suites = [
-    "test_phases",
     "test_bosses",
     "test_smoke",
     "test_hate",
@@ -20,6 +19,9 @@ const suites = [
     "test_itemimport",
     "test_progression",
     "test_boot",
+    "test_auto",
+    "test_affixes",
+    "test_slots",
 ];
 
 for (const s of suites) {

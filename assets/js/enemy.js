@@ -165,106 +165,6 @@ const applyEnemyModifiers = (condition) => {
 };
 
 // ===== Boss Phase System =====
-// Bosses (guardians / monarchs) fight in HP phases. Crossing a threshold grants
-// the boss a fixed set of phase effects and briefly staggers it.
-const _BAL_BP = (typeof BAL !== "undefined" && BAL.bossPhases) || {};
-const BOSS_PHASE_THRESHOLDS = {
-    guardian: _BAL_BP.guardian || [0.66, 0.33],
-    sboss:    _BAL_BP.sboss || [0.75, 0.5, 0.25],
-};
-const BOSS_PHASE_STAGGER = { guardian: (_BAL_BP.staggerMs || {}).guardian ?? 800, sboss: (_BAL_BP.staggerMs || {}).sboss ?? 1000 };
-
-// Phase effect pool (~20 kinds). apply() mutates the enemy; checks in combat.js
-// read the resulting fields (dr, thornsPct, noCrit, statusResist, ...).
-const _BAL_EPH = () => ((typeof BAL !== "undefined" && BAL.enemyPhase) || {});
-const ENEMY_PHASE_EFFECTS = {
-    atk_surge:  { name: "ATK Surge",      apply: e => { e.stats.atk = Math.round(e.stats.atk * (_BAL_EPH().atkSurge ?? 1.25)); } },
-    iron_hide:  { name: "Iron Hide",      apply: e => { e.stats.def = Math.round(e.stats.def * (_BAL_EPH().ironHide ?? 1.35)); } },
-    swift:      { name: "Swiftness",      apply: e => { e.stats.atkSpd = Math.min(enemyAtkSpdCap(), e.stats.atkSpd * (_BAL_EPH().swift ?? 1.2)); } },
-    keen:       { name: "Keen Sight",     apply: e => { e.stats.critRate = Math.min((_BAL_EPH().keenCap ?? 80), e.stats.critRate + (_BAL_EPH().keen ?? 15)); } },
-    heavy_crit: { name: "Heavy Crits",    apply: e => { e.stats.critDmg = Math.round(e.stats.critDmg * (_BAL_EPH().heavyCrit ?? 1.4)); } },
-    leech:      { name: "Leeching",       apply: e => { e.stats.vamp += (_BAL_EPH().leech ?? 6); } },
-    bulwark:    { name: "Bulwark",        apply: e => { const add = Math.round(e.stats.hpMax * (_BAL_EPH().bulwark ?? 0.25)); e.stats.hpMax += add; e.stats.hp = Math.min(e.stats.hpMax, e.stats.hp + add); } },
-    regen:      { name: "Regeneration",   apply: e => { e.regenPerSec = Math.max(e.regenPerSec || 0, Math.round(e.stats.hpMax * (_BAL_EPH().regenPct ?? 0.015))); } },
-    enrage:     { name: "Enrage",         apply: e => { e.enragePhase = true; } },
-    stone_skin: { name: "Stone Skin",     apply: e => { e.dr = (e.dr || 0) + (_BAL_EPH().stoneSkin ?? 12); } },
-    reflect:    { name: "Retaliation",    apply: e => { e.thornsPct = (e.thornsPct || 0) + (_BAL_EPH().reflect ?? 8); } },
-    no_crit:    { name: "Nullify",        apply: e => { e.noCrit = true; } },
-    heavy_five: { name: "Heavy Blows",    apply: e => { e.heavyEvery = (_BAL_EPH().heavyEvery ?? 5); } },
-    double:     { name: "Twin Strikes",   apply: e => { e.doubleStrike = (_BAL_EPH().double ?? 0.15); } },
-    momentum:   { name: "Momentum",       apply: e => { e.momentumRamp = true; } },
-    empowered:  { name: "Empowerment",    apply: e => { e.empoweredNext = true; } },
-    desperado:  { name: "Desperado",      apply: e => { e.desperado = true; } },
-    ward:       { name: "Null Ward",      apply: e => { e.statusResist = true; } },
-    second_wind:{ name: "Second Wind",    apply: e => { e.bossSecondWind = true; } },
-};
-
-// Fixed phase-effect table per boss. Index = phase transition (P1->P2 is [0]).
-// Guardians get 2 entries, monarchs get 3.
-const BOSS_PHASE_TABLE = {
-    // ===== Guardians =====
-    'Zaart, Dominator Goblin': [["atk_surge"], ["enrage"]],
-    'Banshee, Skeleton Lord':      [["keen"], ["double"]],
-    'Molten Spider':               [["leech"], ["heavy_five"]],
-    'Cerberus Ptolemaios':         [["atk_surge"], ["double"]],
-    'Hellhound Inferni':           [["swift"], ["enrage"]],
-    'Berthelot, Undead King':  [["iron_hide"], ["reflect"]],
-    'Slime King':                  [["bulwark"], ["regen"]],
-    'Zodiac Cancer':               [["stone_skin"], ["ward"]],
-    'Alfadriel, Light Titan':  [["keen"], ["empowered"]],
-    'Tiamat, Dragon Knight':   [["atk_surge"], ["desperado"]],
-    'Nameless King':        [["iron_hide"], ["second_wind"]],
-    'Zodiac Aries':                [["swift"], ["keen"]],
-    'Llyrrad, Ant Queen':       [["momentum"], ["double"]],
-    'Clockwork Spider':            [["iron_hide"], ["heavy_five"]],
-    'Aragorn, Lethal Wolf':    [["leech"], ["enrage"]],
-    // ===== Monarchs =====
-    'Naizicher, Spider Dragon': [["swift"], ["momentum"], ["double"]],
-    'Ulliot, Deathlord':        [["iron_hide"], ["regen"], ["reflect", "stone_skin"]],
-    'Ifrit':                        [["atk_surge"], ["enrage"], ["heavy_five"]],
-    'Shiva':                        [["keen"], ["empowered"], ["stone_skin"]],
-    'Behemoth':                     [["bulwark"], ["iron_hide"], ["second_wind"]],
-    'Blood Magic Feral':     [["leech"], ["desperado"], ["enrage"]],
-    'Thanatos':                     [["no_crit"], ["reflect"], ["empowered"]],
-    'Dark Angel Reaper':        [["swift"], ["momentum"], ["double"]],
-    'Zalaras, Dragon Emperor':  [["atk_surge"], ["heavy_crit"], ["enrage", "heavy_five"]],
-};
-const BOSS_PHASE_DEFAULTS = {
-    guardian: [["atk_surge"], ["enrage"]],
-    sboss:    [["atk_surge"], ["swift"], ["enrage"]],
-};
-
-const gainEnemyPhaseEffect = (id) => {
-    const eff = ENEMY_PHASE_EFFECTS[id];
-    if (!eff || enemy.phaseEffects.includes(id)) return;
-    enemy.phaseEffects.push(id);
-    eff.apply(enemy);
-    addCombatLog(tParams("cb.bossGain", { name: enemy.name, effect: eff.name }));
-};
-
-const checkEnemyPhase = () => {
-    if (!enemy || !enemy.isBoss || enemyDead || enemy.stats.hp <= 0) return;
-    let crossed = 0;
-    for (const t of enemy.phaseThresholds) {
-        if (enemy.stats.hp <= enemy.stats.hpMax * t) crossed++;
-    }
-    const newPhase = 1 + crossed;
-    if (newPhase <= enemy.phase) return;
-    enemy.phase = newPhase;
-    enemy.staggerUntil = combatNow() + BOSS_PHASE_STAGGER[enemy.bossKind];
-    const table = BOSS_PHASE_TABLE[enemy.name] || BOSS_PHASE_DEFAULTS[enemy.bossKind] || BOSS_PHASE_DEFAULTS.guardian;
-    const effects = table[newPhase - 2] || [];
-    addCombatLog(tParams("cb.bossPhase", { name: enemy.name, p: newPhase }));
-    const sprite = document.querySelector("#enemy-sprite");
-    if (sprite) {
-        sprite.classList.remove("phase-flash");
-        void sprite.offsetWidth;
-        sprite.classList.add("phase-flash");
-        setTimeout(() => sprite.classList.remove("phase-flash"), 900);
-    }
-    for (const id of effects) gainEnemyPhaseEffect(id);
-};
-
 const generateRandomEnemy = (condition) => {
     enemy.elite = false;
     enemy.named = false;
@@ -274,28 +174,10 @@ const generateRandomEnemy = (condition) => {
     enemy.challengeSkip = 0;
     enemy.mods = [];
     enemy.combatDebuffs = [];
-    // Boss phase state
     enemy.isBoss = (condition === "guardian" || condition === "sboss");
     enemy.bossKind = enemy.isBoss ? condition : null;
-    enemy.phase = 1;
-    enemy.phaseEffects = [];
-    enemy.phaseThresholds = enemy.isBoss ? BOSS_PHASE_THRESHOLDS[condition] : null;
-    enemy.staggerUntil = 0;
-    enemy.attackCount = 0;
-    enemy.empoweredNext = false;
-    enemy.momentumRamp = false;
-    enemy.momentumSpd = 0;
-    enemy.dr = 0;
-    enemy.thornsPct = 0;
-    enemy.noCrit = false;
-    enemy.statusResist = false;
-    enemy.bossSecondWind = false;
-    enemy.bossSecondWindUsed = false;
-    enemy.enragePhase = false;
-    enemy.desperado = false;
-    enemy.heavyEvery = 0;
-    enemy.doubleStrike = 0;
     delete enemy.dot;
+    delete enemy.affixPoison;
     delete enemy.regenPerSec;
     // List of possible enemy names
     const enemyNames = [
@@ -673,8 +555,10 @@ const setEnemyStats = (type, condition) => {
         enemy.rewards.exp = _expCap * randomizeDecimal(0.9, 1.1);
     }
     enemy.rewards.gold = Math.round((enemy.rewards.exp * randomizeDecimal(0.9, 1.1)) * (_eco.goldMult ?? 1.5) * diff.reward * ngReward * whMult);
-    // Drop chance: base 1/dropRoll plus +5% per warhorn pick (capped at 100%)
-    enemy.rewards.drop = Math.random() * 100 < Math.min(100, 100 / diff.dropRoll + warhornTotal() * 5);
+    // Drop chance: base 1/dropRoll plus +5% per warhorn pick plus I.FIND gear
+    // bonus (capped at 100%)
+    const _itemFind = (typeof player !== "undefined" && player && player.equippedStats && player.equippedStats.itemFind) || 0;
+    enemy.rewards.drop = Math.random() * 100 < Math.min(100, 100 / diff.dropRoll + warhornTotal() * 5 + _itemFind);
 
     // Warhorn: chosen enemy stat buffs — applied AFTER rewards so they don't
     // inflate the exp yield computed from enemy.stats above
@@ -925,7 +809,6 @@ const setEnemyImg = () => {
 }
 
 const enemyLoadStats = () => {
-    checkEnemyPhase();
     // Shows proper percentage for respective stats
     let rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
     if (enemy.stats.hp > enemy.stats.hpMax) {

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+</head><body>
+<main>
+<div id="pc-block" style="display:flex">
+    <div class="pc-block-inner">
+        <i class="fa-solid fa-desktop fa-4x"></i>
+        <h1>This game is designed for PC</h1>
+        <p>Please play on a desktop PC browser (window at least 768px wide).</p>
+    </div>
+</div>
+</main>
+<pre id="probe" style="position:fixed;top:4px;left:4px;z-index:999999;color:#0f0;font:11px monospace;background:#000;padding:4px"></pre>
+<script>
+const inner=document.querySelector('.pc-block-inner'),h1=document.querySelector('.pc-block-inner h1'),p=document.querySelector('.pc-block-inner p');
+const cs=getComputedStyle(inner),ch=getComputedStyle(h1);
+document.getElementById('probe').textContent=
+ 'inner.width='+inner.getBoundingClientRect().width+'\n'+
+ 'inner.w='+cs.width+' flexShrink='+cs.flexShrink+' minW='+cs.minWidth+'\n'+
+ 'h1.width='+h1.getBoundingClientRect().width+' fs='+ch.fontSize+' ls='+ch.letterSpacing+' ws='+ch.whiteSpace+' ff='+ch.fontFamily.slice(0,40)+'\n'+
+ 'h1.maxw='+ch.maxWidth+' p.w='+p.getBoundingClientRect().width+' vw='+innerWidth;
+</script>
+</body></html>

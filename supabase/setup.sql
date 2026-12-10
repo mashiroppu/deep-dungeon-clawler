@@ -368,6 +368,15 @@ grant execute on function public.claim_item(text, text, uuid) to anon;
 -- no way to list or enumerate IDs.
 -- =====================================================================
 
+-- On a fresh project the table does not exist yet (the original was created
+-- out-of-band before this script was written). IF NOT EXISTS makes this a
+-- no-op on production, where the live table keeps its real shape.
+create table if not exists public.saves (
+    id          text primary key,
+    data        jsonb not null default '{}',
+    updated_at  timestamptz not null default now()
+);
+
 alter table public.saves enable row level security;
 
 -- The upsert in save_game needs a unique constraint on id. The original
@@ -665,6 +674,11 @@ begin
             updated_at = excluded.updated_at,
             suspicion = greatest(public.saves.suspicion, excluded.suspicion);
     return json_build_object('ok', true);
+exception
+    -- Concurrent first mint of the same ID: both transactions saw no row,
+    -- one loses the insert race. A clean error beats a PostgREST 500.
+    when unique_violation then
+        return json_build_object('ok', false, 'error', 'conflict');
 end;
 $$;
 grant execute on function public.save_game(text, jsonb, jsonb) to anon;
@@ -849,6 +863,546 @@ begin
             updated_at = excluded.updated_at,
             suspicion = greatest(public.saves.suspicion, excluded.suspicion);
     return json_build_object('ok', true);
+exception
+    -- Concurrent first mint of the same ID: both transactions saw no row,
+    -- one loses the insert race. A clean error beats a PostgREST 500.
+    when unique_violation then
+        return json_build_object('ok', false, 'error', 'conflict');
+end;
+$$;
+grant execute on function public.save_game(text, jsonb, jsonb) to anon;
+
+-- =====================================================================
+-- Scan remediation (sfind-8e96c1ec / sfind-e64c497e / sfind-086bcc0e)
+-- 1. Per-caller (IP) mint throttles on top of the shared global counters,
+--    so one source can't burn the whole quota and lock out other players.
+-- 2. Total storage caps: bound saves row count + relation size, and prune
+--    rows abandoned past a year (wiped/orphaned saves never come back).
+-- 3. Delta-check bypass closure: stripping playerData now rejects, gold
+--    gets a delta cap, numeric extraction is regex-guarded, and the
+--    fail-open exception swallow becomes fail-closed.
+-- 4. Save top-level keys are a strict allowlist with per-key size caps.
+-- 5. item_shape_ok stat magnitude cap 1e7 -> 1e6 (endgame realism: floor
+--    950 curse scaling tops out around ~4e5 per stat line).
+-- =====================================================================
+
+-- Client IP from the edge headers. x-forwarded-for keeps client-controlled
+-- entries FIRST and the edge-appended IP LAST, so the last entry is the one
+-- the closest trusted proxy observed — behind Cloudflare it equals
+-- cf-connecting-ip, and behind any other appending proxy it is still the
+-- real caller, while a client-supplied cf-connecting-ip would pass verbatim
+-- on any non-Cloudflare path. xff-last therefore strictly dominates
+-- cf-connecting-ip as a trust source; cf is only a fallback. Missing both
+-- means the caller shares the 'unknown' bucket (fail-closed, never a free
+-- pass). Empty final entries fall through to the same bucket.
+create or replace function public._client_ip()
+returns text
+language plpgsql
+stable
+set search_path = public
+as $$
+declare
+    v_headers json;
+    v_cf text;
+    v_xff text;
+    v_parts text[];
+    v_last text;
+begin
+    begin
+        v_headers := current_setting('request.headers', true)::json;
+    exception when others then
+        return 'unknown';
+    end;
+    if v_headers is null then
+        return 'unknown';
+    end if;
+    v_xff := nullif(trim(coalesce(v_headers ->> 'x-forwarded-for', '')), '');
+    if v_xff is not null then
+        v_parts := regexp_split_to_array(v_xff, ',');
+        v_last := nullif(trim(v_parts[array_length(v_parts, 1)]), '');
+        if v_last is not null then
+            return left(v_last, 64);
+        end if;
+    end if;
+    v_cf := nullif(trim(coalesce(v_headers ->> 'cf-connecting-ip', '')), '');
+    if v_cf is not null then
+        return left(v_cf, 64);
+    end if;
+    return 'unknown';
+end;
+$$;
+revoke execute on function public._client_ip() from public, anon, authenticated;
+
+-- Regex-guarded numeric extraction: returns NULL for missing/non-numeric
+-- instead of raising inside a cast. The old delta block cast raw text and
+-- relied on swallowing the exception — which also swallowed the check.
+create or replace function public._save_num(p_obj jsonb, p_key text)
+returns numeric
+language sql
+immutable
+as $$
+    select case when (p_obj ->> p_key) ~ '^-?\d+(\.\d+)?([eE][+-]?\d+)?$'
+                then (p_obj ->> p_key)::numeric
+                else null end;
+$$;
+revoke execute on function public._save_num(jsonb, text) from public, anon, authenticated;
+
+-- Save validation with a strict top-level key allowlist and per-key size
+-- caps. The client only ever writes playerData/dungeonData/enemyData (see
+-- cloudsave.js GAME_KEYS); anything else is junk or abuse. The caps are
+-- sized so a legit maximal save (full inventory + warded + backlog) fits
+-- under the 512KB row cap.
+create or replace function public.validate_game_save(p_data jsonb)
+returns boolean
+language plpgsql
+immutable
+as $$
+declare
+    v_p jsonb;
+    v_d jsonb;
+    v_e jsonb;
+    v_inv jsonb;
+    v_item jsonb;
+    v_item_txt text;
+    v_key text;
+    v_val jsonb;
+    v_len int;
+begin
+    -- Top-level shape: object, allowlisted keys only, string-or-null values
+    if p_data is null or jsonb_typeof(p_data) <> 'object' then return false; end if;
+    for v_key, v_val in select * from jsonb_each(p_data) loop
+        if v_key not in ('playerData', 'dungeonData', 'enemyData') then return false; end if;
+        if jsonb_typeof(v_val) not in ('string', 'null') then return false; end if;
+        if jsonb_typeof(v_val) = 'string' then
+            v_len := length(v_val #>> '{}');
+            if v_key = 'playerData'  and v_len > 450000 then return false; end if;
+            if v_key = 'dungeonData' and v_len > 150000 then return false; end if;
+            if v_key = 'enemyData'   and v_len > 30000  then return false; end if;
+        end if;
+    end loop;
+
+    -- playerData: required once present; object with bounded fields
+    v_p := public._save_obj(p_data, 'playerData');
+    if v_p is not null then
+        if (v_p -> '__invalid') is not null then return false; end if;
+        -- Note: 'exp' is a nested object ({expCurr,...}), not a number —
+        -- checking it as numeric would reject every legit save.
+        foreach v_key in array array['lvl','gold','crystals','kills','deaths','playtime','ngPlus','levelCapUpgrades','blessing'] loop
+            if not public._num_ok(v_p, v_key, 1e10) then return false; end if;
+        end loop;
+        if not public._num_ok(v_p, 'lvl', 9999) then return false; end if;
+        -- stats block
+        if (v_p ->> 'stats') is not null and jsonb_typeof(v_p -> 'stats') <> 'object' then return false; end if;
+        if (v_p -> 'stats') is not null then
+            for v_key in select k from jsonb_object_keys(v_p -> 'stats') k loop
+                if not public._num_ok(v_p -> 'stats', v_key, 1e10) then return false; end if;
+            end loop;
+        end if;
+        -- inventory.equipment: array of JSON strings, each an item_shape_ok item
+        v_inv := v_p -> 'inventory' -> 'equipment';
+        if v_inv is not null then
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 300 then return false; end if;
+            for v_item_txt in select * from jsonb_array_elements_text(v_inv) loop
+                begin
+                    if not public.item_shape_ok(v_item_txt::jsonb) then return false; end if;
+                exception when others then
+                    return false;
+                end;
+            end loop;
+        end if;
+        -- equipped: array of item objects
+        v_inv := v_p -> 'equipped';
+        if v_inv is not null then
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 24 then return false; end if;
+            for v_item in select * from jsonb_array_elements(v_inv) loop
+                if jsonb_typeof(v_item) <> 'object' then return false; end if;
+                if not public.item_shape_ok(v_item) then return false; end if;
+            end loop;
+        end if;
+        -- wardedItems: same item rule, bounded count
+        v_inv := v_p -> 'wardedItems';
+        if v_inv is not null then
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 200 then return false; end if;
+            for v_item in select * from jsonb_array_elements(v_inv) loop
+                if jsonb_typeof(v_item) = 'string' then
+                    begin
+                        if not public.item_shape_ok(v_item #>> '{}'::jsonb) then return false; end if;
+                    exception when others then
+                        return false;
+                    end;
+                elsif jsonb_typeof(v_item) = 'object' then
+                    if not public.item_shape_ok(v_item) then return false; end if;
+                end if;
+            end loop;
+        end if;
+    end if;
+
+    -- dungeonData: bounded progress fields
+    v_d := public._save_obj(p_data, 'dungeonData');
+    if v_d is not null then
+        if (v_d -> '__invalid') is not null then return false; end if;
+        if (v_d -> 'progress') is not null then
+            if jsonb_typeof(v_d -> 'progress') <> 'object' then return false; end if;
+            foreach v_key in array array['floor','room','floorLimit','roomLimit'] loop
+                if not public._num_ok(v_d -> 'progress', v_key, 100000) then return false; end if;
+            end loop;
+        end if;
+        -- backlog: array of short strings
+        if (v_d -> 'backlog') is not null then
+            if jsonb_typeof(v_d -> 'backlog') <> 'array' or jsonb_array_length(v_d -> 'backlog') > 500 then return false; end if;
+            for v_item in select * from jsonb_array_elements(v_d -> 'backlog') loop
+                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 2000 then return false; end if;
+            end loop;
+        end if;
+    end if;
+
+    -- enemyData: optional; if present it must be an object (or JSON null/"" handled by _save_obj)
+    v_e := public._save_obj(p_data, 'enemyData');
+    if v_e is not null then
+        if (v_e -> '__invalid') is not null then return false; end if;
+        if (v_e -> 'stats') is not null then
+            if jsonb_typeof(v_e -> 'stats') <> 'object' then return false; end if;
+            for v_key in select k from jsonb_object_keys(v_e -> 'stats') k loop
+                if not public._num_ok(v_e -> 'stats', v_key, 1e12) then return false; end if;
+            end loop;
+        end if;
+    end if;
+
+    return true;
+end;
+$$;
+revoke execute on function public.validate_game_save(jsonb) from public, anon, authenticated;
+
+-- item_shape_ok with the stat magnitude cap lowered 1e7 -> 1e6.
+-- Endgame realism check: gear stats scale ~base(16-40) x 1.5 x (es-1) x lvl;
+-- at floor 950 OMEGA-level curse a stat line tops out around ~4e5, and
+-- smithing enhancements add only small flats. 1e6 keeps a 2.5x margin over
+-- that ceiling while blocking the fabricated 1e9 god-items the old cap
+-- waved through. Numeric scalar fields (value etc.) stay at 1e7 because
+-- sell value sums several stat lines x multipliers and can reach ~7e6.
+drop function if exists public.item_shape_ok(jsonb);
+create function public.item_shape_ok(p_item jsonb)
+returns boolean
+language plpgsql
+immutable
+as $$
+declare
+    v_stats jsonb;
+    v_entry jsonb;
+    v_key text;
+    v_val jsonb;
+begin
+    if p_item is null or jsonb_typeof(p_item) <> 'object' then
+        return false;
+    end if;
+    -- stats: required, 1-12 entries of {identifier: finite number}.
+    v_stats := p_item -> 'stats';
+    if v_stats is null or jsonb_typeof(v_stats) <> 'array' then
+        return false;
+    end if;
+    if jsonb_array_length(v_stats) < 1 or jsonb_array_length(v_stats) > 12 then
+        return false;
+    end if;
+    for v_entry in select * from jsonb_array_elements(v_stats) loop
+        if jsonb_typeof(v_entry) <> 'object' then
+            return false;
+        end if;
+        for v_key, v_val in select * from jsonb_each(v_entry) loop
+            if v_key !~ '^[a-zA-Z][a-zA-Z0-9_]{0,23}$' then
+                return false;
+            end if;
+            if jsonb_typeof(v_val) <> 'number' then
+                return false;
+            end if;
+            if abs((v_val #>> '{}')::numeric) > 1000000 then
+                return false;
+            end if;
+        end loop;
+    end loop;
+    -- affixes: optional, <=8 entries; values are percents/multipliers, kept small.
+    if p_item ? 'affixes' and jsonb_typeof(p_item -> 'affixes') <> 'null' then
+        if jsonb_typeof(p_item -> 'affixes') <> 'array' then
+            return false;
+        end if;
+        if jsonb_array_length(p_item -> 'affixes') > 8 then
+            return false;
+        end if;
+        for v_entry in select * from jsonb_array_elements(p_item -> 'affixes') loop
+            if jsonb_typeof(v_entry) <> 'object' then
+                return false;
+            end if;
+            if jsonb_typeof(v_entry -> 'key') <> 'string'
+               or (v_entry ->> 'key') !~ '^[a-zA-Z][a-zA-Z0-9_]{0,39}$' then
+                return false;
+            end if;
+            foreach v_key in array array['value', 'pairValue'] loop
+                if (v_entry ->> v_key) is not null
+                   and (jsonb_typeof(v_entry -> v_key) <> 'number'
+                        or abs((v_entry ->> v_key)::numeric) > 10000) then
+                    return false;
+                end if;
+            end loop;
+            if (v_entry ->> 'pairKey') is not null
+               and (jsonb_typeof(v_entry -> 'pairKey') <> 'string'
+                    or (v_entry ->> 'pairKey') !~ '^[a-zA-Z][a-zA-Z0-9_]{0,39}$') then
+                return false;
+            end if;
+        end loop;
+    end if;
+    -- tags: <=3 short strings
+    if p_item ? 'tags' and jsonb_typeof(p_item -> 'tags') <> 'null' then
+        if jsonb_typeof(p_item -> 'tags') <> 'array' then
+            return false;
+        end if;
+        if jsonb_array_length(p_item -> 'tags') > 3 then
+            return false;
+        end if;
+        for v_entry in select * from jsonb_array_elements(p_item -> 'tags') loop
+            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 9 then
+                return false;
+            end if;
+        end loop;
+    end if;
+    -- string fields: bounded length (NULL = absent, skipped)
+    foreach v_key in array array['type', 'rarity', 'category', 'attribute', 'customName'] loop
+        if (p_item ->> v_key) is not null
+           and (jsonb_typeof(p_item -> v_key) <> 'string' or length(p_item ->> v_key) > 60) then
+            return false;
+        end if;
+    end loop;
+    -- numeric fields: bounded magnitude (NULL = absent, skipped)
+    foreach v_key in array array['lvl', 'tier', 'value', 'nameColor', 'iconColor', 'goldTier', 'lvUps', 'lvBase'] loop
+        if (p_item ->> v_key) is not null
+           and (jsonb_typeof(p_item -> v_key) <> 'number'
+                or abs((p_item ->> v_key)::numeric) > 10000000) then
+            return false;
+        end if;
+    end loop;
+    return true;
+end;
+$$;
+revoke execute on function public.item_shape_ok(jsonb) from public, anon, authenticated;
+
+-- Pruning index: wipe orphans rows (the credential is destroyed locally,
+-- never the row), so abandoned saves accumulate forever without this.
+create index if not exists saves_updated_idx on public.saves (updated_at);
+
+-- register_player with a per-caller cap in addition to the global one.
+-- The shared 10/min counter alone let one source exhaust the quota and
+-- lock every genuine new player out (sybil or botnet not required).
+create or replace function public.register_player(p_id text, p_secret text, p_profile jsonb default '{}')
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_id text := lower(trim(p_id));
+    v_secret text;
+begin
+    if v_id !~ '^[a-z0-9_-]{3,16}$' then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if length(coalesce(p_secret, '')) < 16 then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+
+    select secret into v_secret from public.players where id = v_id;
+    if found then
+        if v_secret = p_secret then
+            return json_build_object('ok', true, 'id', v_id, 'existing', true);
+        end if;
+        return json_build_object('ok', false, 'error', 'taken');
+    end if;
+
+    -- Per-caller first (cheap, most selective): 4 brand-new IDs per hour per
+    -- source IP. A legit user registers once per lifetime; NAT-shared callers
+    -- still get through because the window is short.
+    if not public._throttle_ok('register_new_ip:' || public._client_ip(), 4, interval '1 hour') then
+        return json_build_object('ok', false, 'error', 'rate_limited');
+    end if;
+    -- 10 brand-new IDs per minute globally. A legit user registers once.
+    if not public._throttle_ok('register_new', 10, interval '1 minute') then
+        return json_build_object('ok', false, 'error', 'rate_limited');
+    end if;
+
+    insert into public.players (id, secret, profile)
+    values (v_id, p_secret, public.clean_profile(p_profile));
+    return json_build_object('ok', true, 'id', v_id, 'existing', false);
+exception
+    when unique_violation then
+        return json_build_object('ok', false, 'error', 'taken');
+end;
+$$;
+grant execute on function public.register_player(text, text, jsonb) to anon;
+
+-- save_game: total storage caps + per-caller mint throttle + hardened deltas.
+--
+-- Total caps (rows / relation bytes) bound worst-case storage no matter how
+-- many IPs an attacker rotates through; updates to existing rows are NEVER
+-- blocked by them — only minting new IDs is.
+--
+-- Delta hardening vs the previous version:
+--   * a save that HAD valid playerData can never validly lose it (the only
+--     client flow writing playerData=null is the creation rollback, which
+--     precedes the first save) — stripping it to dodge the delta checks is
+--     now rejected outright
+--   * gold gets a delta cap like the other progression fields
+--   * all numeric extraction is regex-guarded (_save_num), so nothing inside
+--     the block can raise — and the remaining exception net fails CLOSED
+--     instead of waving the save through
+--   * first-save progression on a brand-new ID is not rejected (offline
+--     first play can legitimately carry hours of progress, and a rejected
+--     first save re-rejects forever — permanent silent sync loss). Instead
+--     it raises the suspicion flag, which is what the column is for.
+drop function if exists public.save_game(text, jsonb, jsonb);
+create function public.save_game(p_id text, p_data jsonb, p_flags jsonb default '{}'::jsonb)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_old jsonb;
+    v_updated timestamptz;
+    v_old_p jsonb;
+    v_new_p jsonb;
+    v_suspect int := 0;
+    v_first_suspect boolean := false;
+begin
+    if p_id is null or length(p_id) < 16 or length(p_id) > 64 then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if p_data is null or length(p_data::text) > 512000 then
+        return json_build_object('ok', false, 'error', 'too_large');
+    end if;
+
+    -- Validate BEFORE consuming any throttle quota: a garbage flood must not
+    -- burn the shared mint budget that genuine new players need. Validation
+    -- is a cheap immutable function of the payload only.
+    if not public.validate_game_save(p_data) then
+        return json_build_object('ok', false, 'error', 'bad_save');
+    end if;
+
+    -- One locked row read serves both the throttle and the delta checks:
+    -- FOR UPDATE serializes concurrent same-ID saves so the interval check
+    -- can't be bypassed by parallel requests.
+    select data, updated_at into v_old, v_updated
+        from public.saves where id = p_id for update;
+    if found then
+        -- Min 1s between writes to the same save. Legit saves are >= 5s
+        -- apart; pagehide/visibilitychange can double-fire but carry an
+        -- identical snapshot, so the rejected duplicate loses nothing.
+        if v_updated is not null and now() - v_updated < interval '1 second' then
+            return json_build_object('ok', false, 'error', 'rate_limited');
+        end if;
+    else
+        -- New-ID minting fills storage 512KB at a time. Per-caller cap first:
+        -- 4 new IDs per hour per source IP, then the shared global ceiling.
+        if not public._throttle_ok('save_new_ip:' || public._client_ip(), 4, interval '1 hour') then
+            return json_build_object('ok', false, 'error', 'rate_limited');
+        end if;
+        if not public._throttle_ok('save_new', 10, interval '1 minute') then
+            return json_build_object('ok', false, 'error', 'rate_limited');
+        end if;
+        -- Opportunistic pruning: rows idle past a year are unreachable
+        -- orphans (wipe destroys the credential, never the row). Small
+        -- batches keep the delete cheap; SKIP LOCKED never blocks a writer.
+        delete from public.saves where id in (
+            select id from public.saves
+            where updated_at < now() - interval '365 days'
+            order by updated_at
+            limit 20
+            for update skip locked
+        );
+        -- Total caps: no matter how minting is distributed, storage growth
+        -- stops here. 50k rows / 400MB leave wide headroom for a small game
+        -- on the free tier; tune both down as the project outgrows it.
+        if (select count(*) from public.saves) >= 50000 then
+            return json_build_object('ok', false, 'error', 'storage_full');
+        end if;
+        if pg_total_relation_size('public.saves') >= 419430400 then
+            return json_build_object('ok', false, 'error', 'storage_full');
+        end if;
+    end if;
+    v_new_p := public._save_obj(p_data, 'playerData');
+
+    if v_old is not null then
+        begin
+            v_old_p := public._save_obj(v_old, 'playerData');
+            -- Stripping playerData kills the delta checks — once a save has
+            -- valid progression it can never validly lose the whole object.
+            if v_old_p is not null and (v_old_p -> '__invalid') is null
+               and (v_new_p is null or (v_new_p -> '__invalid') is not null) then
+                return json_build_object('ok', false, 'error', 'implausible');
+            end if;
+            if v_old_p is not null and v_new_p is not null
+               and (v_old_p -> '__invalid') is null and (v_new_p -> '__invalid') is null then
+                -- lvl +200, crystals +5000, kills +500, gold +5M per save.
+                -- Floor is intentionally NOT delta-capped: new runs
+                -- legitimately start at tier*10+1 and replay jumps are
+                -- arbitrary. Gold's cap is generous — endgame auto-explore
+                -- grinds fast — it exists to stop instant 1e12 fabrication.
+                if coalesce(public._save_num(v_new_p, 'lvl'), 0) - coalesce(public._save_num(v_old_p, 'lvl'), 0) > 200 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+                if coalesce(public._save_num(v_new_p, 'crystals'), 0) - coalesce(public._save_num(v_old_p, 'crystals'), 0) > 5000 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+                if coalesce(public._save_num(v_new_p, 'kills'), 0) - coalesce(public._save_num(v_old_p, 'kills'), 0) > 500 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+                if coalesce(public._save_num(v_new_p, 'gold'), 0) - coalesce(public._save_num(v_old_p, 'gold'), 0) > 5000000 then
+                    return json_build_object('ok', false, 'error', 'implausible');
+                end if;
+            end if;
+        exception when others then
+            -- Fail CLOSED: a save we cannot check is a save we cannot trust.
+            -- Regex-guarded extraction means legit saves never land here.
+            return json_build_object('ok', false, 'error', 'implausible');
+        end;
+    end if;
+
+    -- First progression on this ID — no prior VALID playerData. Covers both
+    -- brand-new rows and the two-write dodge (write playerData=null first,
+    -- then a fabricated full object: the delta checks don't run because the
+    -- old playerData is absent, so without this branch that sequence stored
+    -- maxed-out saves with suspicion 0). Rejecting progression here would
+    -- permanently lock out legit offline-first players (the rejection
+    -- re-applies to every retry because nothing is ever stored), so
+    -- out-of-range progression only raises the suspicion flag.
+    if (v_old_p is null or (v_old_p -> '__invalid') is not null)
+       and v_new_p is not null and (v_new_p -> '__invalid') is null then
+        if coalesce(public._save_num(v_new_p, 'lvl'), 0) > 300
+           or coalesce(public._save_num(v_new_p, 'gold'), 0) > 5000000
+           or coalesce(public._save_num(v_new_p, 'crystals'), 0) > 20000
+           or coalesce(public._save_num(v_new_p, 'kills'), 0) > 20000
+           or coalesce(public._save_num(v_new_p, 'playtime'), 0) > 172800 then
+            v_first_suspect := true;
+        end if;
+    end if;
+
+    -- Client-side anti-cheat signals (devtools timing traps): informational.
+    -- Regex-guarded cast — hostile p_flags must never raise inside.
+    v_suspect := case when coalesce(p_flags ->> 'suspect', '') ~ '^\d{1,6}$'
+                      then least((p_flags ->> 'suspect')::int, 100000)
+                      else 0 end;
+    if v_first_suspect then
+        v_suspect := greatest(v_suspect, 50);
+    end if;
+
+    insert into public.saves (id, data, updated_at, suspicion)
+    values (p_id, p_data, now(), v_suspect)
+    on conflict (id) do update
+        set data = excluded.data,
+            updated_at = excluded.updated_at,
+            suspicion = greatest(public.saves.suspicion, excluded.suspicion);
+    return json_build_object('ok', true);
+exception
+    -- Concurrent first mint of the same ID: both transactions saw no row,
+    -- one loses the insert race. A clean error beats a PostgREST 500.
+    when unique_violation then
+        return json_build_object('ok', false, 'error', 'conflict');
 end;
 $$;
 grant execute on function public.save_game(text, jsonb, jsonb) to anon;

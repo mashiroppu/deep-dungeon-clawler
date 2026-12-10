@@ -353,6 +353,7 @@ window.addEventListener("load", function () {
             </div>
             <button id="player-menu"><i class="fas fa-user"></i>${player.name}</button>
             <button id="stats">${t("menu.run")}</button>
+            <button id="slots-btn"><i class="fas fa-layer-group"></i>${t("menu.slots")} (${(player.dungeonSlots || []).length}/${RUN_SLOT_MAX})</button>
             <button id="volume-btn">${t("menu.volume")}</button>
             <button id="transfer-btn">${t("menu.transfer")}<span id="tr-badge" class="tr-badge" style="visibility:hidden"></span></button>
             <button id="cloud-btn">${t("menu.cloud")}</button>
@@ -363,6 +364,7 @@ window.addEventListener("load", function () {
         let close = document.querySelector('#close-menu');
         let playerMenu = document.querySelector('#player-menu');
         let runMenu = document.querySelector('#stats');
+        let slotsBtn = document.querySelector('#slots-btn');
         let quitRun = document.querySelector('#quit-run');
         let transferBtn = document.querySelector('#transfer-btn');
         let cloudBtn = document.querySelector('#cloud-btn');
@@ -472,6 +474,12 @@ window.addEventListener("load", function () {
                 document.querySelector('#wipe-cancel').onclick = _wipeBack;
                 document.querySelector('#wipe-close').onclick = _wipeBack;
             };
+        };
+
+        // Parallel run slots: shelve/swap/delete saved runs (max 5)
+        slotsBtn.onclick = function () {
+            sfxOpen.play();
+            showRunSlotsModal();
         };
 
         // Dungeon run click function
@@ -839,6 +847,9 @@ const calculateStats = () => {
     const eqHpPct = player.equippedStats.hpPct || 0;
     const eqDefPct = player.equippedStats.defPct || 0;
     player.stats.hpMax = Math.round(playerHpBase * (1 + (player.bonusStats.hp + eqHpPct) / 100) + player.equippedStats.hp);
+    // MUSCLE HEAD (affix): max HP +X% — the damage bonus lives in dealPlayerDamage
+    const _muscleHp = (player.equippedStats && player.equippedStats.muscleHead) || 0;
+    if (_muscleHp > 0) player.stats.hpMax = Math.round(player.stats.hpMax * (1 + _muscleHp / 100));
     // Glass Cannon: -25% max HP is baked into baseStats.hp at creation —
     // applying it again here would double-dip (-44%).
     // Level-up ATK+ raises the ATK stat itself; equipment ATK% stays a combat damage multiplier
@@ -859,10 +870,14 @@ const calculateStats = () => {
     // Caps attack speed to 3; floors keep corrupted saves from producing
     // non-positive attack intervals (1000/atkSpd -> negative/Infinity timeout)
     const _pAtkSpd = ((typeof BAL !== "undefined" && BAL.playerAtkSpd) || {});
-    if (player.stats.atkSpd > (_pAtkSpd.cap ?? 3)) {
-        player.stats.atkSpd = (_pAtkSpd.cap ?? 3);
+    // OVERDRIVE (super): the attack speed ceiling itself rises by +1 (cap 3 -> 4)
+    const _spdCap = (_pAtkSpd.cap ?? 3) + (((player.equippedStats && player.equippedStats.saSpdOver) > 0) ? 1 : 0);
+    if (player.stats.atkSpd > _spdCap) {
+        player.stats.atkSpd = _spdCap;
     }
     player.stats.atkSpd = Math.max(Math.max(0.01, _pAtkSpd.floor ?? 0.1), player.stats.atkSpd);
+    // CANNON (super): attack speed pinned at 0.1 — ability damage +50% is the tradeoff
+    if ((player.equippedStats && player.equippedStats.saSlowPower) > 0) player.stats.atkSpd = 0.1;
     // Non-negative floors for stats feeding damage/heal formulas
     player.stats.hpMax = Math.max(1, player.stats.hpMax || 0);
     player.stats.atk = Math.max(0, player.stats.atk || 0);
@@ -950,7 +965,7 @@ const progressReset = () => {
     dungeon.statistics.runtime = 0;
     combatBacklog.length = 0;
     // Quit/import can reach here without endCombat — stop live combat timers
-    // and clear phase flags so nothing leaks into the next run.
+    // and clear combat flags so nothing leaks into the next run.
     if (typeof stopCombatTimers === "function") stopCombatTimers();
     enemyDead = false;
     playerDead = false;
@@ -965,6 +980,184 @@ const progressReset = () => {
     }
     saveData();
 }
+
+// ===== Parallel run slots (同時探索) =====
+// Up to RUN_SLOT_MAX shelved runs live on player.dungeonSlots as
+// { dungeon, player, savedAt } and persist inside playerData. Only
+// run-scoped player fields travel with a slot — gold/crystals/consumables/
+// warded stash stay shared. Swap semantics: the live run takes the freed
+// slot position.
+const RUN_SLOT_MAX = 5;
+const RUN_SLOT_FIELDS = [
+    "lvl", "exp", "skills", "stats", "baseStats", "bonusStats", "equipped",
+    "abilityCharges", "abilityCds", "combatBuffs", "blessing", "ngPlus",
+    "reviveUsedBands", "shield", "tempStats", "allocated", "abilityRanks", "hate",
+];
+// Combat-scoped fields are stripped on restore — slots only exist outside fights.
+const RUN_SLOT_COMBAT_FIELDS = ["supporter", "inCombat", "invulnUntil", "invulnTrueUntil", "openerReady", "hunterStacks", "momentumStacks", "surgeNext", "hot", "adrenalineUsed", "secondWindUsed", "burstStacks", "bladeDanceStacks", "abilityRecs", "chargeBrakeStacks", "chargeBrakeEmpowered", "decoyReady", "durabilityCur"];
+
+const snapshotRunState = () => {
+    const p = {};
+    for (const k of RUN_SLOT_FIELDS) {
+        if (player[k] !== undefined) p[k] = JSON.parse(JSON.stringify(player[k]));
+    }
+    p._equipment = JSON.parse(JSON.stringify(player.inventory.equipment || []));
+    return p;
+};
+
+const restoreRunState = (p) => {
+    for (const k of RUN_SLOT_FIELDS) {
+        if (p && p[k] !== undefined) player[k] = JSON.parse(JSON.stringify(p[k]));
+        else delete player[k];
+    }
+    player.inventory.equipment = (p && Array.isArray(p._equipment)) ? p._equipment.slice() : [];
+    for (const k of RUN_SLOT_COMBAT_FIELDS) delete player[k];
+    applyEquipmentStats();
+};
+
+// Reward-claim pending (endCombatAction) counts as combat for the same
+// reason — a shelved run must never capture a live or half-dead enemy.
+const runSlotBlocked = () => !!(player.inCombat || (typeof endCombatAction !== "undefined" && endCombatAction));
+
+// Warded gear in an abandoned slot joins the shared stash — same "warded
+// items survive the end of a run" rule as quit/death.
+const collectSlotWarded = (sp) => {
+    const wards = [];
+    for (const it of ((sp && sp.equipped) || [])) if (it && it.warded) wards.push(JSON.stringify(it));
+    for (const s of ((sp && sp._equipment) || [])) {
+        try { const it = JSON.parse(s); if (it && it.warded) wards.push(s); } catch (e) {}
+    }
+    player.wardedItems = (player.wardedItems || []).concat(wards);
+};
+
+// Swap into slot i: the live run is shelved into position i, the slot's
+// dungeon+player state is restored. Snapshot injection reuses
+// initialDungeonLoad's full migration path (field normalization + timers +
+// dungeon UI refresh). Unlike stashRunToSlot the warded gear stays inside
+// the shelved run — a swap pauses the run intact rather than ending it.
+const swapToSlot = (i) => {
+    const slots = player.dungeonSlots;
+    const target = slots && slots[i];
+    if (!target || runSlotBlocked()) return false;
+    slots[i] = { dungeon: JSON.parse(JSON.stringify(dungeon)), player: snapshotRunState(), savedAt: Date.now() };
+    globalThis.__gameSnapshot = globalThis.__gameSnapshot || {};
+    __gameSnapshot.dungeonData = JSON.stringify(target.dungeon);
+    restoreRunState(target.player);
+    initialDungeonLoad();
+    playerLoadStats();
+    bgmDungeon.play();
+    saveData();
+    return true;
+};
+
+// Shelve the live run and start fresh: Crystal Ward gear joins the shared
+// stash BEFORE the snapshot (it belongs to the stash, not the shelved run),
+// then progressReset builds the fresh-run state exactly like a quit does.
+const stashRunToSlot = () => {
+    if (runSlotBlocked() || (player.dungeonSlots || []).length >= RUN_SLOT_MAX) return false;
+    stashWardedItems();
+    player.dungeonSlots.push({ dungeon: JSON.parse(JSON.stringify(dungeon)), player: snapshotRunState(), savedAt: Date.now() });
+    progressReset();
+    saveData();
+    return true;
+};
+
+const deleteRunSlot = (i) => {
+    const slots = player.dungeonSlots;
+    if (!slots || !slots[i] || runSlotBlocked()) return;
+    collectSlotWarded(slots[i].player);
+    slots.splice(i, 1);
+    saveData();
+};
+
+const showRunSlotsModal = () => {
+    menuModalElement.style.display = "none";
+    defaultModalElement.style.display = "flex";
+    const slots = player.dungeonSlots || [];
+    const blocked = runSlotBlocked();
+    const rows = slots.map((s, i) => {
+        const d = (s && s.dungeon) || {};
+        const sp = (s && s.player) || {};
+        const f = (d.progress && d.progress.floor) || "?";
+        const kills = (d.statistics && d.statistics.kills) || 0;
+        const rt = (d.statistics && d.statistics.runtime) || 0;
+        const when = s.savedAt ? new Date(s.savedAt).toLocaleString() : "";
+        return `<div class="slot-row">
+            <div class="slot-info">
+                <p>${t("slots.slot")} ${i + 1} — ${t("dgn.floor")} ${f} / Lv.${sp.lvl || 1}</p>
+                <p class="slot-sub">${t("run.kills")} ${nFormatter(kills)} · ${formatDayTime(rt)}${when ? ` · ${t("slots.savedAt")} ${when}` : ""}</p>
+            </div>
+            <div class="slot-ops">
+                <button class="slot-swap" data-i="${i}" ${blocked ? "disabled" : ""}>${t("slots.swap")}</button>
+                <button class="slot-del" data-i="${i}" ${blocked ? "disabled" : ""}>${t("slots.delete")}</button>
+            </div>
+        </div>`;
+    }).join("");
+    defaultModalElement.innerHTML = `
+    <div class="content" id="slots-tab">
+        <div class="content-head">
+            <h3>${t("slots.title")}</h3>
+            <p id="slots-close"><i class="fa fa-xmark"></i></p>
+        </div>
+        ${blocked ? `<p class="legacy-hint">${t("slots.inCombat")}</p>` : ""}
+        ${rows || `<p class="legacy-hint">${t("slots.empty")}</p>`}
+        <p class="legacy-hint">${t("slots.hint")}</p>
+        <div class="button-container">
+            <button id="slots-new" ${(blocked || slots.length >= RUN_SLOT_MAX) ? "disabled" : ""}>${slots.length >= RUN_SLOT_MAX ? tParams("slots.full", { n: RUN_SLOT_MAX }) : t("slots.new")}</button>
+        </div>
+    </div>`;
+    document.querySelector("#slots-tab").style.width = "20rem";
+    document.querySelector("#slots-close").onclick = function () {
+        sfxDecline.play();
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        menuModalElement.style.display = "flex";
+    };
+    defaultModalElement.querySelectorAll(".slot-swap").forEach(el => {
+        el.onclick = function () {
+            const i = Number(el.dataset.i);
+            if (!swapToSlot(i)) { sfxDeny.play(); return; }
+            sfxConfirm.play();
+            // Fully back to the dungeon: the restored run starts paused, the
+            // player resumes via the explore button like any reload.
+            defaultModalElement.style.display = "none";
+            defaultModalElement.innerHTML = "";
+            menuModalElement.innerHTML = "";
+            let dimDungeon = document.querySelector('#dungeon-main');
+            dimDungeon.style.filter = "brightness(100%)";
+        };
+    });
+    // Delete is a run wipe — two-step confirm inside the row.
+    defaultModalElement.querySelectorAll(".slot-del").forEach(el => {
+        el.onclick = function () {
+            if (el.dataset.armed) {
+                sfxConfirm.play();
+                deleteRunSlot(Number(el.dataset.i));
+                showRunSlotsModal();
+            } else {
+                sfxOpen.play();
+                el.dataset.armed = "1";
+                el.textContent = t("slots.delConfirm");
+            }
+        };
+    });
+    const newBtn = document.querySelector("#slots-new");
+    if (newBtn) newBtn.onclick = function () {
+        sfxConfirm.play();
+        if (!stashRunToSlot()) return;
+        bgmDungeon.stop();
+        let dimDungeon = document.querySelector('#dungeon-main');
+        dimDungeon.style.filter = "brightness(100%)";
+        dimDungeon.style.display = "none";
+        menuModalElement.style.display = "none";
+        menuModalElement.innerHTML = "";
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        runLoad("title-screen", "flex");
+        clearInterval(dungeonTimer);
+        clearInterval(playTimer);
+    };
+};
 
 // Snapshot the current run's stats before progressReset wipes them (death only)
 const captureRunResult = () => {
@@ -1475,6 +1668,19 @@ const objectValidation = (persist = true) => {
     }
     if (!Array.isArray(player.wardedItems)) {
         player.wardedItems = [];
+    }
+    // Parallel-run slots: keep only entries with a usable dungeon object and
+    // a run-state payload; anything malformed is dropped rather than carried.
+    if (!Array.isArray(player.dungeonSlots)) {
+        player.dungeonSlots = [];
+    } else {
+        player.dungeonSlots = player.dungeonSlots.filter(s =>
+            s && typeof s === "object"
+            && s.dungeon && typeof s.dungeon === "object" && !Array.isArray(s.dungeon)
+            && s.dungeon.progress && Number.isFinite(s.dungeon.progress.floor)
+            && s.player && typeof s.player === "object"
+            && s.player.stats && typeof s.player.stats === "object"
+            && s.player.baseStats && typeof s.player.baseStats === "object").slice(0, RUN_SLOT_MAX);
     }
     if (player.difficulty == undefined) {
         player.difficulty = "normal";

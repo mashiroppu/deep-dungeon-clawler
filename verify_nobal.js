@@ -34,7 +34,7 @@ var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
 const files = ["i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "equipment.js", "dungeon.js"];
 const expose = `;globalThis.__t = { createEquipment, generateRandomEnemy,
     GOLD_ENHANCE_TIERS, ITEM_WARD_COST, RANK_UP_COST, LEVEL_UP_MAX, AFFIX_COUNT,
-    WARHORN_MAX_PICKS, WARHORN_HP, BOSS_PHASE_THRESHOLDS, BOSS_PHASE_STAGGER, DIFFICULTY_MODES, gearScaling,
+    WARHORN_MAX_PICKS, WARHORN_HP, DIFFICULTY_MODES, gearScaling,
     get enemy() { return enemy; }, get dungeon() { return dungeon; } };`;
 eval(stubs + files.map(read).join("\n;\n") + expose);
 const T = globalThis.__t;
@@ -43,7 +43,6 @@ const check = (c, n, x = "") => { if (c) { pass++; console.log("  ok  " + n); } 
 
 check(T.DIFFICULTY_MODES.omega.hp === 2.6, "diffTiers default omega.hp=2.6", T.DIFFICULTY_MODES.omega.hp);
 check(T.WARHORN_MAX_PICKS === 5 && T.WARHORN_HP[0] === 45, "warhorn defaults");
-check(T.BOSS_PHASE_THRESHOLDS.guardian.length === 2 && T.BOSS_PHASE_STAGGER.sboss === 1000, "bossPhases defaults");
 check(T.GOLD_ENHANCE_TIERS.length === 5 && T.GOLD_ENHANCE_TIERS[0].cost === 10000, "smith.goldTiers default");
 check(T.ITEM_WARD_COST === 50 && T.RANK_UP_COST === 10 && T.LEVEL_UP_MAX === 10, "smith crystal defaults");
 check(T.AFFIX_COUNT.Heirloom === 4, "AFFIX_COUNT default");

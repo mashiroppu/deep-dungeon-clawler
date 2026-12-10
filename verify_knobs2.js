@@ -1,6 +1,6 @@
 // Verify NEW balance.js knob sections actually drive game code.
 // Split-eval trick: override BAL after balance.js but BEFORE consumer files,
-// so eval-time snapshots (DIFFICULTY_TIERS, WARHORN_*, BOSS_PHASE_*, smith consts) see overrides.
+// so eval-time snapshots (DIFFICULTY_TIERS, WARHORN_*, smith consts) see overrides.
 const fs = require("fs");
 const path = require("path");
 
@@ -79,7 +79,6 @@ BAL.dungeonEvents.weights = { enemy: 10, nothing: 0 };
 BAL.dungeonEvents.door = { mimic: 1, chest: 0, empty: 0 };
 BAL.warhorn.maxPicks = 2; BAL.warhorn.rewardPerPick = 0.1;
 BAL.warhorn.hpTable = [11, 22]; BAL.warhorn.sdTable = [7, 14];
-BAL.bossPhases.guardian = [0.9]; BAL.bossPhases.staggerMs = { guardian: 1234 };
 BAL.diffTiers = { omega: { hp: 9.99 } };
 BAL.smith.goldTiers = [{ cost: 1, pct: 0.5 }]; BAL.smith.wardCost = 7; BAL.smith.rankUpCost = 3; BAL.smith.levelUpMax = 99; BAL.smith.levelUpPct = 0.5;
 `;
@@ -91,7 +90,7 @@ const expose = `
 ;globalThis.__test = {
     createEquipment, generateRandomEnemy, warhornRewardMult,
     GOLD_ENHANCE_TIERS, ITEM_WARD_COST, RANK_UP_COST, LEVEL_UP_MAX,
-    WARHORN_MAX_PICKS, WARHORN_HP, WARHORN_SD, BOSS_PHASE_THRESHOLDS, BOSS_PHASE_STAGGER, DIFFICULTY_MODES,
+    WARHORN_MAX_PICKS, WARHORN_HP, WARHORN_SD, DIFFICULTY_MODES,
     blacksmithReady, challengeReady,
     get enemy() { return enemy; },
     get dungeon() { return dungeon; },
@@ -111,8 +110,6 @@ check(T.DIFFICULTY_MODES.omega.hp === 9.99, "diffTiers: omega.hp overridden", `g
 check(T.DIFFICULTY_MODES.normal.hp === 1, "diffTiers: untouched tiers keep defaults", `got ${T.DIFFICULTY_MODES.normal.hp}`);
 check(T.WARHORN_MAX_PICKS === 2, "warhorn.maxPicks", `got ${T.WARHORN_MAX_PICKS}`);
 check(T.WARHORN_HP[0] === 11 && T.WARHORN_HP.length === 2, "warhorn.hpTable", JSON.stringify(T.WARHORN_HP));
-check(T.BOSS_PHASE_THRESHOLDS.guardian[0] === 0.9 && T.BOSS_PHASE_THRESHOLDS.guardian.length === 1, "bossPhases.guardian");
-check(T.BOSS_PHASE_STAGGER.guardian === 1234 && T.BOSS_PHASE_STAGGER.sboss === 1000, "bossPhases.staggerMs");
 check(T.GOLD_ENHANCE_TIERS.length === 1 && T.GOLD_ENHANCE_TIERS[0].cost === 1, "smith.goldTiers");
 check(T.ITEM_WARD_COST === 7 && T.RANK_UP_COST === 3 && T.LEVEL_UP_MAX === 99, "smith crystal costs");
 check(T.blacksmithReady.constructor === Function && Math.abs(0.5) === 0.5, "dungeonEvents loaded");

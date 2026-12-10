@@ -97,8 +97,7 @@ const showDungeonSettingsModal = () => {
     dimDungeon.style.filter = "brightness(50%)";
     defaultModalElement.style.display = "flex";
 
-    const cost = autoCfg().crystalPerHour ?? 5;
-    const hour = Math.max(1, autoCfg().hourSec ?? 3600);
+    const plans = autoPlans();
     const fmtSec = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
     const gemIcon = '<i class="fas fa-gem" style="color:#7ec8e3"></i>';
     // Body re-renders after a floor switch so the "current floor" option
@@ -120,15 +119,19 @@ const showDungeonSettingsModal = () => {
             ${floors.map(f => `<option value="${f}" ${f === dungeon.replayFloor ? "selected" : ""}>${t("dgn.floor")} ${f}</option>`).join("")}
         </select>
         <p class="dset-sec">${t("dgn.autoTitle")}</p>
-        <p class="legacy-hint">${tParams("dgn.autoCost", { n: cost })}</p>
-        <p class="legacy-hint">${tParams("dgn.autoStatus", { t: fmtSec(autoExplore.secs), r: fmtSec(Math.max(0, hour - autoExplore.secs)) })}</p>
+        <p class="legacy-hint">${t("dgn.autoCost")}</p>
+        <p class="legacy-hint">${tParams("dgn.autoStatus", { t: fmtSec(autoExplore.credit) })}</p>
+        <div class="dset-plans">
+            ${plans.map((p, i) => `<button class="dset-buy" data-i="${i}" ${(player.crystals || 0) < p.cost ? "disabled" : ""}>${gemIcon} ${p.cost} — ${tParams("dgn.autoPlan", { min: p.min })}</button>`).join("")}
+        </div>
         <div class="row auto-opt-row">
             <p>${t("dgn.autoAbility")}</p>
             <input type="checkbox" id="dset-ability" ${autoExplore.ability !== false ? "checked" : ""}>
         </div>
         ${pendingLv > 0 ? `<div class="row auto-opt-row"><p>${tParams("dgn.autoPendingLv", { n: pendingLv })}</p><button id="dset-allocate">${t("dgn.autoAllocate")}</button></div>` : ""}
         <div class="button-container">
-            <button id="dset-toggle">${autoExplore.on ? t("dgn.autoStop") : `${gemIcon} ${tParams("dgn.autoStart", { n: cost })}`}</button>
+            ${autoExplore.on ? `<button id="dset-toggle">${t("dgn.autoStop")}</button>`
+                : autoExplore.credit > 0 ? `<button id="dset-toggle">${tParams("dgn.autoStart", { t: fmtSec(autoExplore.credit) })}</button>` : ""}
         </div>
     </div>`;
         document.querySelector("#dset-close").onclick = () => { sfxDecline.play(); close(); };
@@ -142,7 +145,11 @@ const showDungeonSettingsModal = () => {
         };
         const alloc = document.querySelector("#dset-allocate");
         if (alloc) alloc.onclick = () => { sfxConfirm.play(); close(); lvlupPopup(); };
-        document.querySelector("#dset-toggle").onclick = () => {
+        document.querySelectorAll(".dset-buy").forEach(b => {
+            b.onclick = () => { if (buyAutoPlan(Number(b.dataset.i))) { sfxConfirm.play(); render(); } };
+        });
+        const tgl = document.querySelector("#dset-toggle");
+        if (tgl) tgl.onclick = () => {
             if (setAutoExplore(!autoExplore.on)) { sfxConfirm.play(); close(); }
         };
     };
@@ -197,29 +204,60 @@ const applyReplayFloor = (v) => {
     saveData();
 };
 
-// ========== Auto-explore (crystal-metered hands-off mode) ==========
+// ========== Auto-explore (prepaid crystal time) ==========
 // autoExplore is a SETTINGS blob (localStorage "autoExplore", like
-// battleSpeed) — never part of the validated save. Cost model: 5 crystals
-// upfront buys the first hour; every further hourSec of ACTIVE exploring
-// costs another chunk. Pausing (exploring=false) pauses the meter too.
-let autoExplore = { on: false, secs: 0, ability: true };
+// battleSpeed) — never part of the validated save. Cost model: plan packs
+// buy minutes of ACTIVE exploring upfront (credit = remaining paid secs).
+// Pausing (exploring=false) pauses the meter; at 0 credit auto stops.
+let autoExplore = { on: false, credit: 0, ability: true };
 // Which live button auto would press on the pending decision panel —
 // set by each event branch; consumed once then cleared.
 let autoChoice = null;
 const autoCfg = () => ((typeof BAL !== "undefined" && BAL.auto) || {});
 const AUTO_LS_KEY = "autoExplore";
 const saveAuto = () => {
-    try { localStorage.setItem(AUTO_LS_KEY, JSON.stringify({ on: autoExplore.on, secs: autoExplore.secs, ability: autoExplore.ability !== false })); } catch (e) {}
+    try { localStorage.setItem(AUTO_LS_KEY, JSON.stringify({ on: autoExplore.on, credit: autoExplore.credit, ability: autoExplore.ability !== false })); } catch (e) {}
 };
 const loadAuto = () => {
     try {
         const v = JSON.parse(localStorage.getItem(AUTO_LS_KEY));
         if (v && typeof v === "object") {
             autoExplore.on = !!v.on;
-            autoExplore.secs = Math.max(0, Math.floor(Number(v.secs) || 0));
+            // Older metered saves carried `secs` = elapsed toward the next
+            // hourly charge — their already-paid remainder (hour - secs)
+            // converts to credit so no purchased time is lost. Old shape
+            // read hourSec from BAL.auto, so honor a stale override here too.
+            if (v.credit != null) autoExplore.credit = Math.max(0, Math.floor(Number(v.credit) || 0));
+            else if (v.secs != null) {
+                const hour = Math.max(1, autoCfg().hourSec ?? 3600);
+                autoExplore.credit = Math.max(0, hour - Math.floor(Number(v.secs) || 0));
+            }
             autoExplore.ability = v.ability !== false;
+            // No paid time left = nothing to auto-run with
+            if (autoExplore.on && autoExplore.credit <= 0) autoExplore.on = false;
         }
     } catch (e) {}
+};
+const AUTO_PLANS_FALLBACK = [ { min: 10, cost: 10 }, { min: 30, cost: 25 }, { min: 60, cost: 50 }, { min: 120, cost: 100 } ];
+const autoPlans = () => {
+    const p = autoCfg().plans;
+    if (!Array.isArray(p)) return AUTO_PLANS_FALLBACK;
+    const clean = p.map(x => ({ min: Math.floor(Number(x && x.min)), cost: Math.floor(Number(x && x.cost)) }))
+        .filter(x => x.min > 0 && x.cost > 0);
+    return clean.length ? clean : AUTO_PLANS_FALLBACK;
+};
+// Buy a prepaid plan: adds min*60 to credit. Purchase only adds time —
+// starting/stopping stays on the toggle. True when the buy went through.
+const buyAutoPlan = (i) => {
+    const plan = autoPlans()[i];
+    if (!plan) return false;
+    if ((player.crystals || 0) < plan.cost) { sfxDeny.play(); return false; }
+    player.crystals -= plan.cost;
+    autoExplore.credit += plan.min * 60;
+    addDungeonLog(tParams("dgn.autoBought", { min: plan.min, n: plan.cost }));
+    saveAuto();
+    saveData();
+    return true;
 };
 // Action line: while auto runs it owns the label (plus pending Lv picks);
 // otherwise restore the normal exploring/resting label.
@@ -247,15 +285,13 @@ const autoResolvePending = () => {
 };
 const setAutoExplore = (on) => {
     if (on) {
-        const cost = autoCfg().crystalPerHour ?? 5;
-        if ((player.crystals || 0) < cost) { sfxDeny.play(); return false; }
-        player.crystals -= cost;
+        // Starting spends prepaid credit only — buy a plan pack first.
+        if (autoExplore.credit <= 0) { sfxDeny.play(); return false; }
         autoExplore.on = true;
-        autoExplore.secs = 0;
         // Resolve a pending panel via policy BEFORE the log line — the
         // addDungeonLog re-render would orphan its buttons
         autoResolvePending();
-        addDungeonLog(tParams("dgn.autoOn", { n: cost }));
+        addDungeonLog(t("dgn.autoOn"));
     } else {
         if (!autoExplore.on) return true;
         autoExplore.on = false;
@@ -282,22 +318,15 @@ const setAutoExplore = (on) => {
 const autoTick = () => {
     if (!autoExplore.on) return;
     if (dungeon.status.exploring && !dungeon.status.paused && !playerDead) {
-        autoExplore.secs++;
-        const hour = Math.max(1, autoCfg().hourSec ?? 3600);
-        if (autoExplore.secs >= hour) {
-            const cost = autoCfg().crystalPerHour ?? 5;
-            if ((player.crystals || 0) >= cost) {
-                player.crystals -= cost;
-                autoExplore.secs -= hour;
-                addDungeonLog(tParams("dgn.autoCharged", { n: cost }));
-                saveData();
-            } else {
-                addDungeonLog(t("dgn.autoNoCrystal"));
-                setAutoExplore(false);
-                return;
-            }
+        autoExplore.credit--;
+        if (autoExplore.credit <= 0) {
+            autoExplore.credit = 0;
+            // Paid time used up — stop rather than auto-charging the wallet
+            addDungeonLog(t("dgn.autoExpired"));
+            setAutoExplore(false);
+            return;
         }
-        if (autoExplore.secs % 5 === 0) saveAuto(); // persist — same 5s cadence as the throttled saveData above, so a reload loses at most a few seconds of meter
+        if (autoExplore.credit % 5 === 0) saveAuto(); // persist — same 5s cadence as the throttled saveData above, so a reload loses at most a few seconds of meter
         // Auto-claim combat victory FIRST — its status.event=true must not
         // trip the panel resolver (the death button stays manual so the
         // player sees the kill log before the run ends)

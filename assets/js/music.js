@@ -45,6 +45,12 @@ let sfxAegisOath;
 let sfxJudgmentCounter;
 let sfxDivineJudgement;
 let sfxSanctuary;
+let sfxCleave;
+let sfxTemporalSnare;
+let sfxWarcry;
+let sfxUndyingOath;
+let sfxExecute;
+let sfxShieldWall;
 
 const setVolume = () => {
     // Recreating Howls on volume-apply / title re-entry: unload the previous
@@ -54,6 +60,7 @@ const setVolume = () => {
         sfxEncounter, sfxCombatEnd, sfxAttack, sfxLvlUp, sfxConfirm, sfxDecline,
         sfxDeny, sfxEquip, sfxUnequip, sfxOpen, sfxPause, sfxUnpause, sfxSell,
         sfxItem, sfxBuff, sfxAbility, sfxHolyStrike, sfxThornsNova, sfxAegisOath,
+        sfxCleave, sfxTemporalSnare, sfxWarcry, sfxUndyingOath, sfxExecute, sfxShieldWall,
         sfxJudgmentCounter, sfxDivineJudgement, sfxSanctuary]) {
         try { if (h) h.unload(); } catch (e) {}
     }
@@ -218,6 +225,42 @@ const setVolume = () => {
         html5: true,
         src: ['./assets/sfx/sanctuary.mp3'],
         volume: volume.sfx * volume.master
+    });
+
+    sfxCleave = new Howl({
+        html5: true,
+        src: ['./assets/sfx/cleave.mp3'],
+        volume: volume.sfx * volume.master * 0.5
+    });
+
+    sfxTemporalSnare = new Howl({
+        html5: true,
+        src: ['./assets/sfx/temporal_snare.mp3'],
+        volume: volume.sfx * volume.master * 0.64
+    });
+
+    sfxWarcry = new Howl({
+        html5: true,
+        src: ['./assets/sfx/warcry.mp3'],
+        volume: volume.sfx * volume.master * 0.63
+    });
+
+    sfxUndyingOath = new Howl({
+        html5: true,
+        src: ['./assets/sfx/undying_oath.mp3'],
+        volume: volume.sfx * volume.master * 0.95
+    });
+
+    sfxExecute = new Howl({
+        html5: true,
+        src: ['./assets/sfx/execute.mp3'],
+        volume: volume.sfx * volume.master * 0.78
+    });
+
+    sfxShieldWall = new Howl({
+        html5: true,
+        src: ['./assets/sfx/shield_wall.mp3'],
+        volume: volume.sfx * volume.master * 0.38
     });
 }
 

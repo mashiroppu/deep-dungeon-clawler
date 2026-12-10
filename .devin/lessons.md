@@ -49,3 +49,17 @@
 - 2026-12-09 [UI] 生成SVGアイコンが「凝りすぎでAIっぽい」— 原因はfxdraw多段描画指針をアイコンに適用していたこと。対策: game-icons.net流シルエット指針をfxdrawスキルに分離明記(decisions.md 2026-12-09参照)
 - 2026-12-09 [UI] 試作torchアイコンがユーザー評価「ごみ」— 原因は「正しく部品を組み立てる」発想で炎が静止した扇形になった点。師匠は旋回する一筆の勢い。部品組立でなくジェスチャーを描く必要がある(写経による骨格学習で対処)
 - 2026-12-09 [bug] ダメージ数字が「一瞬で消える時がある」: 2つの重なり — (a) dmg-numbers keyframes に forwards が無く0.7s終了〜720ms削除の20msでopacity:1に復帰、(b) compactメディア(<=30rem幅 or <=46rem高 — 低いデスクトップ窓も該当)で2rem箱に-3rem上昇がoverflow:hiddenで途中クリップ。対策: forwards付与+上昇量var(--dmg-rise/--dmg-rise-crit)化、compactでは-1.45rem/-1.1emに縮小。crit既定-2.1em(-4.62rem)は通常3.5rem箱すら抜く既存バグも発見し-1.4emへ。教訓: overflow:hiddenコンテナ内のtransformアニメは「箱の高さ vs 移動量」を必ず照合する
+- 2026-12-10 [webfetch失敗] : HTTP request failed with status: 404
+- 2026-12-10 [design] 本体背景に過去不採用のベクター回廊corridor.svgを流用→ユーザー評価「ゴミ」。原因: ①画風衝突(battle.jpg・スプライトは手描きアニメ調、corridorはフラットグラデ+直線+楕円の松明)②構図欠陥(消失点と扉が画面中央=UIの真裏で隠れ、見える両脇は収束線だけ)。対策: 背景素材は先に既存アートの画風とgit履歴を確認し、UI列(中央38rem)を前提に「両脇に見せ場・中央は暗く」で構図を設計する
+- 2026-12-10 [exec失敗] : Failed to run command. This shell may not be functional. Please try again using a new shell id.
+- 2026-12-10 [read失敗] : Failed to read file 'C:\Users\aduka\Downloads\deep-dungeon-clawler-main\assets\img\battle.jpg': Internal error: Failed to read ACP file file:///c%3A/Users/aduka/Downloads/deep-dungeon-clawler-main/ass
+- 2026-12-10 [design] プロシージャル描き下ろし背景(手描き調パインター+炎スプライト)もユーザー撤去判断 — corridor.svg却下に続き2度目。教訓: このユーザーは本体背面にアートを求めていない(暗いクリーンな背景が好み)。「背景がつまらない」は必ずしも「絵を足せ」ではない — 大規模な絵作りに入る前に小さなプロトで好みを確認すべきだった
+- 2026-12-10 [browser_tab失敗] : The browser did not answer in time.
+- 2026-12-10 [exec失敗] シェルheredoc(クォート付きでも)がバックスラッシュ2連を1連に潰しJS文字列が無言で破壊される(今セッション3度目)。対策: heredoc内はフォワードスラッシュを使うか、スクリプトはwriteツールで書く
+- 2026-12-10 [read失敗] : Failed to read file 'C:/tmp/d2.txt': Internal error: Failed to read ACP file file:///c%3A/tmp/d2.txt: Unable to read file 'c:\tmp\d2.txt' (Error: Unable to resolve nonexistent file 'c:\tmp\d2.txt')
+- 2026-12-10 [read失敗] : Failed to read file 'C:/tmp/d3.txt': Internal error: Failed to read ACP file file:///c%3A/tmp/d3.txt: Unable to read file 'c:\tmp\d3.txt' (Error: Unable to resolve nonexistent file 'c:\tmp\d3.txt')
+- 2026-02-04 [bug] decoyアフィックスが全プレイヤーに2秒ごと発動 — Math.max(2, round(x||0)) がゼロゲート x>0 を常時trueにした。クランプ値でゲートせず生値でゲート+クランプは後。実機撮影でのみ発覚(ユニットテストは装備ありきで書いていた) — 「無装填での発動なし」回帰テストを必ず書く
+- 2026-02-04 [検証] 実ゲーム撮影(combat-fxシーン)がユニットテストを通過した致命的バランスバグを発見 — 戦闘系の変更は実機撮影検証を省略しない
+- 2026-02-04 [bug] CSS詳細度タイ(0,1,0)ではファイル後勝ち — 上書きルールはダブルクラス(.a.a)で順序非依存にする
+- 2025-12-13 [bug] superAffixChance単位バグ: balance.jsのパーセント値(0.5)をMath.random()<xの確率比較に通し実質50%排出になっていた — 確率系は常にMath.random()*100<pctのパーセント統一で
+- 2025-12-13 [検証] affixRangesはbalance.jsが正本でequipment.jsを実行時オーバーライド — equipment.js側だけ帯を変えても反映されない。テストが帯アサートで即検出した

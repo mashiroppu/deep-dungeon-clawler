@@ -24,6 +24,7 @@ const hydratePlayer = () => {
         player.storage = [];
     }
     player.wardedItems = player.wardedItems || [];
+    if (!Array.isArray(player.dungeonSlots)) player.dungeonSlots = [];
     // Normalize legacy numeric difficulty (0-9) to tier keys
     if (typeof player.difficulty === "number" || player.difficulty === 0) {
         player.difficulty = ["normal","hard","terror","abyss","inferno","eclipse","oblivion","genesis","apocalypse","omega"][player.difficulty] || "normal";

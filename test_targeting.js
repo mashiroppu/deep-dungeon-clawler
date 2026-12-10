@@ -185,21 +185,17 @@ check(close(T.gearSlowMult(), 0.45), "slow over cap clamps at 55% (x0.45)");
 player.equippedStats.slow = 55;
 check(close(T.gearSlowMult(), 0.45), "slow exactly at cap = x0.45");
 
-// enemyAtkSpdEff combines gear slow multiplicatively with debuffs/momentum
+// enemyAtkSpdEff combines gear slow multiplicatively with debuffs
 player.equippedStats.slow = 30;
 T.enemy.stats.atkSpd = 2;
-T.enemy.momentumSpd = 0;
 T.enemy.combatDebuffs = [];
-check(close(T.enemyAtkSpdEff(), 2 * 0.7), "enemyAtkSpdEff = base x slow mult (no debuff/momentum)", T.enemyAtkSpdEff());
+check(close(T.enemyAtkSpdEff(), 2 * 0.7), "enemyAtkSpdEff = base x slow mult (no debuff)", T.enemyAtkSpdEff());
 T.enemy.combatDebuffs = [{ type: "atkSpdMult", mult: 0.5, expire: Date.now() + 60000 }];
 check(close(T.enemyAtkSpdEff(), 2 * 0.7 * 0.5), "multiplicative with atkSpd debuff", T.enemyAtkSpdEff());
-T.enemy.momentumSpd = 0.3;
-check(close(T.enemyAtkSpdEff(), 2 * 0.7 * 0.5 * 1.3), "multiplicative with momentum ramp", T.enemyAtkSpdEff());
 // enemy attack interval scales up inversely: 30% slow on 2.0 atkSpd = 1000/1.4 ≈ 714ms vs 500ms base
-check(close(1000 / T.enemyAtkSpdEff(), 1000 / (2 * 0.7 * 0.5 * 1.3)), "attack interval widened by slow factor");
+check(close(1000 / T.enemyAtkSpdEff(), 1000 / (2 * 0.7 * 0.5)), "attack interval widened by slow factor");
 player.equippedStats.slow = 0;
 T.enemy.combatDebuffs = [];
-T.enemy.momentumSpd = 0;
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

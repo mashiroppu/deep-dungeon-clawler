@@ -103,7 +103,7 @@ const supporterSetup = () => {
         },
     };
     // 開始share: playerHateStart 指定がなければ hate と同値(50/50)が既定
-    player.hate = def.playerHateStart ?? def.hate ?? (hateCfg().base ?? 0);
+    player.hate = hateWrite(def.playerHateStart ?? def.hate ?? (hateCfg().base ?? 0));
 };
 
 // 敵の攻撃対象抽選: サポーターが取る割合 = hate / (両者のhate合計)
@@ -138,7 +138,7 @@ const dealSupporterDamage = (mult) => {
     let damage = s.stats.atk * mult * supporterBuffMult("atkMult") * (s.stats.atk / (s.stats.atk + enemy.stats.def * defDebuff));
     const _dr = ((typeof BAL !== "undefined" && BAL.dmgRoll) || {});
     damage *= (_dr.min ?? 0.9) + Math.random() * (_dr.range ?? 0.2);
-    if (!enemy.noCrit && Math.floor(Math.random() * 100) < Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 75), s.stats.critRate + supporterBuffAdd("critRateAdd"))) {
+    if (Math.floor(Math.random() * 100) < Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 75), s.stats.critRate + supporterBuffAdd("critRateAdd"))) {
         out.crit = true;
         damage = damage * (1 + (s.stats.critDmg + supporterBuffAdd("critDmgAdd")) / 100);
     }
@@ -250,6 +250,18 @@ const supporterTakeHit = (damage, lifesteal) => {
         s.dead = true;
         addCombatLog(tParams("cb.sup.died", { name: t("sup." + s.id) }));
         supporterLoadStats();
+        // REVENGE (super): the supporter's fall strikes the enemy for 5% of its max HP
+        if (typeof enemy !== "undefined" && enemy.stats && enemy.stats.hp > 0
+            && ((player.equippedStats && player.equippedStats.saSupRevenge) > 0)) {
+            const rv = Math.max(1, Math.round(enemy.stats.hpMax * 0.05));
+            enemy.stats.hp -= rv;
+            if (typeof spawnDamageNumber === "function") spawnDamageNumber(rv, false);
+            if (typeof spawnProcPop === "function") spawnProcPop("revenge");
+            addCombatLog(tParams("cb.proc.supRevenge", { name: t("sup." + s.id), dmg: nFormatter(rv) }));
+            if (enemy.stats.hp < 1) { enemy.stats.hp = 0; hpValidation(); return; }
+            enemy.stats.hpPercent = Math.round((enemy.stats.hp / enemy.stats.hpMax) * 100);
+            enemyLoadStats();
+        }
         // 対象選択モード中に死亡: 発動側なら全解除、対象側なら自身のtargetableだけ消す
         if (typeof pendingAllyAbility !== "undefined" && pendingAllyAbility) {
             if (pendingAllyAbility.side === "supporter") clearAllyTargeting();

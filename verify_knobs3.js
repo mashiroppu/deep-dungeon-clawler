@@ -99,7 +99,7 @@ const expose = `
 ;globalThis.__test = {
     ABILITIES, SUPPORTERS, skillDescText, diffDescText, supAbDescText,
     levelCap, petrifyDamageMult, vampLifestealPct, abilityEffectiveCd, abilityMaxUses,
-    ENEMY_PHASE_EFFECTS, DIFFICULTY_MODES, AFFIXES, DIFFICULTY_TIERS,
+    DIFFICULTY_MODES, AFFIXES, DIFFICULTY_TIERS,
     dealPlayerDamage, supporterSetup, dungeonEvent, combatNow,
     get enemy() { return enemy; }, set enemy(v) { enemy = v; },
     get dungeon() { return dungeon; },

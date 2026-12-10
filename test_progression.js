@@ -108,7 +108,7 @@ globalThis.__test = {
     createEquipment, AFFIXES, rescaleItemStats,
     rollRoomKillReq, resetRoomKillQuota, incrementRoom, dungeonEvent, hpValidation,
     updateSellSelectedLabel, sellSelectedUids, tagCharLimit, playerExpGain,
-    setAutoExplore, autoTick, showDungeonSettingsModal,
+    setAutoExplore, autoTick, showDungeonSettingsModal, buyAutoPlan, autoPlans,
     get autoExplore() { return autoExplore; },
     get autoChoice() { return autoChoice; }, set autoChoice(v) { autoChoice = v; },
     get sellSelectMode() { return sellSelectMode; }, set sellSelectMode(v) { sellSelectMode = v; },
@@ -438,16 +438,19 @@ ok(T.tagCharLimit("abcあ") === 8, "mixed tag containing ja caps at 8");
 
 // ---------- Test 10: auto-explore (billing, event resolution, lv deferral) ----------
 console.log("Test 10: auto-explore");
-const hourSec = (globalThis.BAL && BAL.auto && BAL.auto.hourSec) || 3600;
-const autoCost = (globalThis.BAL && BAL.auto && BAL.auto.crystalPerHour) || 5;
-// Activation prepays the first hour
+const plan0 = T.autoPlans()[0];
+// Activation requires prepaid credit — buy a plan first
 T.player.crystals = 100;
-ok(T.setAutoExplore(true) === true && T.autoExplore.on === true, "auto turns on");
-ok(T.player.crystals === 100 - autoCost, `activation prepays ${autoCost} crystals (got ${T.player.crystals})`);
+T.autoExplore.credit = 0;
+ok(T.setAutoExplore(true) === false, "auto refuses to start with 0 credit");
+ok(T.buyAutoPlan(0) === true, "plan purchase succeeds");
+ok(T.player.crystals === 100 - plan0.cost, `purchase deducts ${plan0.cost} (got ${T.player.crystals})`);
+ok(T.autoExplore.credit === plan0.min * 60, `credit = ${plan0.min * 60} (got ${T.autoExplore.credit})`);
+ok(T.autoExplore.on === false, "purchase does not auto-start");
+ok(T.setAutoExplore(true) === true && T.autoExplore.on === true, "auto turns on with credit");
+ok(T.player.crystals === 100 - plan0.cost, "start charges nothing (prepaid)");
 // Persisted as a settings key (not in the save payload)
 ok(JSON.parse(localStorage.getItem("autoExplore")).on === true, "auto state persisted to settings key");
-// Insufficient crystals refuse activation (fresh toggle after stop)
-T.autoExplore.secs = 0;
 // Pending decision: auto tick clicks the branch's designated button
 T.endCombatAction = null; // leftover claim from earlier combat tests
 T.dungeon.status.exploring = true;
@@ -465,26 +468,21 @@ T.autoTick();
 ok(claimed === 1, "auto tick claims combat victory");
 // Meter only runs while actively exploring
 T.dungeon.status.exploring = false;
-const secsPaused = T.autoExplore.secs;
+const creditPaused = T.autoExplore.credit;
 T.autoTick();
-ok(T.autoExplore.secs === secsPaused, "meter pauses when not exploring");
+ok(T.autoExplore.credit === creditPaused, "meter pauses when not exploring");
 T.dungeon.status.exploring = true;
 // Meter persists at 5s granularity so a reload loses seconds, not minutes
-T.autoExplore.secs = 4;
+T.autoExplore.credit = 6;
 T.autoTick(); // -> 5, hits the persist mark
-ok(JSON.parse(localStorage.getItem("autoExplore")).secs === 5, "meter persisted at 5s mark");
-// Hourly recharge
-T.autoExplore.secs = hourSec - 1;
-const cryBefore = T.player.crystals;
+ok(JSON.parse(localStorage.getItem("autoExplore")).credit === 5, "credit persisted at 5s mark");
+// Expiry -> auto stops itself (no wallet auto-charge)
+T.autoExplore.credit = 1;
+const cryBefore2 = T.player.crystals;
 T.autoTick();
-ok(T.player.crystals === cryBefore - autoCost && T.autoExplore.secs === 0, `hourly charge deducts ${autoCost} (got ${T.player.crystals})`);
-// Broke -> auto stops itself
-T.player.crystals = 0;
-T.autoExplore.secs = hourSec - 1;
-T.autoTick();
-ok(T.autoExplore.on === false, "auto stops on insufficient crystals");
+ok(T.autoExplore.on === false && T.autoExplore.credit === 0 && T.player.crystals === cryBefore2, "paid-time expiry stops auto, crystals untouched");
 // Deferred level-up: popup suppressed while auto, batch offered on stop
-T.player.crystals = 50;
+T.autoExplore.credit = 600;
 T.setAutoExplore(true);
 T.enemy = { rewards: { exp: 500 } };
 const lv0 = T.player.lvl;
@@ -495,7 +493,7 @@ T.setAutoExplore(false);
 ok(document.querySelector("#lvlupPanel").style.display === "flex", "bulk lvlup popup opens when auto stops");
 // Regression: stale autoChoice must NOT resolve during combat (status.event
 // stays true through the fight — consuming it would open the event gate)
-T.player.crystals = 50;
+T.autoExplore.credit = 600;
 T.setAutoExplore(true);
 T.dungeon.status.event = true;
 T.autoChoice = "#choice1";

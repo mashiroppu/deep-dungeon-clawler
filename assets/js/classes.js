@@ -41,12 +41,12 @@ const procFxCfg = () => ((typeof BAL !== "undefined" && BAL.procFx) || {});
 // `pct`/`red`/`add`/`v` are indexes into the ability's `vals` array.
 const ABILITIES = {
     // ===== Warrior: balanced bruiser — nuke, control, defense, buffs, sustain, finisher =====
-    cleave:        { cls: "warrior", lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, hate: 3, name: "Cleave",          descT: "Deal {0}% ATK damage.", vals: [260], icon: "img:assets/icon/abilities/cleave.png?v=2", fx: [{ t: "dmg", v: 0 }] },
-    temporal_snare:{ cls: "warrior", lvl: 8,  cd: 6, rec: 1, uses: 3, hate: 2, name: "Temporal Snare",   descT: "{0}% ATK dmg, enemy ATK.SPD -{1}% for 6s.", vals: [150, 50], icon: "img:assets/icon/abilities/temporal-snare.png?v=2", fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkSpdMult", red: 1, sec: 6 }], logT: "cb.ab.timeSlows", logWho: "e" },
-    shield_wall:   { cls: "warrior", lvl: 5,  cd: 5.5, rec: 1, uses: 2, hate: 9, name: "Shield Wall",    descT: "Shield {0}% max HP + take {1}% less damage for 8s.", vals: [25, 25], icon: "img:assets/icon/abilities/shield-wall.png?v=2", ally: true, fx: [{ t: "shield", v: 0 }, { t: "pbuff", type: "damageTakenMult", red: 1, sec: 8 }], logT: "cb.ab.shieldWall", logWho: "p" },
-    warcry:        { cls: "warrior", lvl: 12, cd: 5, rec: 1, uses: 3, hate: 4, name: "War Cry",         descT: "+{0}% damage for 12s.", vals: [35], icon: "img:assets/icon/abilities/war-cry.png?v=2", fx: [{ t: "pbuff", type: "atkMult", pct: 0, sec: 12 }], logT: "cb.ab.warcry", logWho: "p" },
-    undying_oath:  { cls: "warrior", lvl: 20, cd: 6.5, rec: 1.25, uses: 2, hate: 6, name: "Undying Oath",   descT: "{0}% ATK dmg + regen {1}% max HP/s for 10s.", vals: [100, 3], icon: "img:assets/icon/abilities/undying-oath.png?v=2", fx: [{ t: "dmg", v: 0 }, { t: "hot", v: 1, ticks: 10 }], logT: "cb.ab.oath", logWho: "p" },
-    execute:       { cls: "warrior", lvl: 25, cd: 7.5, rec: 1.25, uses: 2, hate: 6, name: "Execute",         descT: "{0}% ATK dmg — {1}% if enemy HP is below 30%.", vals: [220, 550], icon: "img:assets/icon/abilities/execute.png?v=2", mech: "execute" },
+    cleave:        { cls: "warrior", lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, hate: 3, name: "Cleave",          descT: "Deal {0}% ATK damage.", vals: [260], icon: "img:assets/icon/abilities/cleave.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }] },
+    temporal_snare:{ cls: "warrior", lvl: 8,  cd: 6, rec: 1, uses: 3, hate: 2, name: "Temporal Snare",   descT: "{0}% ATK dmg, enemy ATK.SPD -{1}% for 6s.", vals: [150, 50], icon: "img:assets/icon/abilities/temporal-snare.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkSpdMult", red: 1, sec: 6 }], logT: "cb.ab.timeSlows", logWho: "e" },
+    shield_wall:   { cls: "warrior", lvl: 5,  cd: 5.5, rec: 1, uses: 2, hate: 9, name: "Shield Wall",    descT: "Shield {0}% max HP + take {1}% less damage for 8s.", vals: [25, 25], icon: "img:assets/icon/abilities/shield-wall.png?v=2", fxPlay: true, ally: true, fx: [{ t: "shield", v: 0 }, { t: "pbuff", type: "damageTakenMult", red: 1, sec: 8 }], logT: "cb.ab.shieldWall", logWho: "p" },
+    warcry:        { cls: "warrior", lvl: 12, cd: 5, rec: 1, uses: 3, hate: 4, name: "War Cry",         descT: "+{0}% damage for 12s.", vals: [35], icon: "img:assets/icon/abilities/war-cry.png?v=2", fxPlay: true, fx: [{ t: "pbuff", type: "atkMult", pct: 0, sec: 12 }], logT: "cb.ab.warcry", logWho: "p" },
+    undying_oath:  { cls: "warrior", lvl: 20, cd: 6.5, rec: 1.25, uses: 2, hate: 6, name: "Undying Oath",   descT: "{0}% ATK dmg + regen {1}% max HP/s for 10s.", vals: [100, 3], icon: "img:assets/icon/abilities/undying-oath.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "hot", v: 1, ticks: 10 }], logT: "cb.ab.oath", logWho: "p" },
+    execute:       { cls: "warrior", lvl: 25, cd: 7.5, rec: 1.25, uses: 2, hate: 6, name: "Execute",         descT: "{0}% ATK dmg — {1}% if enemy HP is below 30%.", vals: [220, 550], icon: "img:assets/icon/abilities/execute.png?v=2", fxPlay: true, mech: "execute" },
     // ===== Mage: glass cannon — nuke, multi-hit, DoT, slow, hard CC, shield =====
     fireball:      { cls: "mage",    lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, hate: 4, name: "Fireball",        descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [350], icon: "ra-fire-breath", fx: [{ t: "dmg", v: 0, defScale: 0.5 }] },
     petrify:       { cls: "mage",    lvl: 8,  cd: 6, rec: 1, uses: 3, hate: 3, name: "Petrify",          descT: "{0}% dmg. Builds petrify (5 stacks = petrified 4s: no attacks, +25% dmg taken). Hits during petrify deal bonus damage.", vals: [150], icon: "ra-hourglass", mech: "petrify" },
@@ -62,12 +62,12 @@ const ABILITIES = {
     deadly_precision:{ cls: "rogue", lvl: 18, cd: 5, rec: 1, uses: 2, hate: 2, name: "Deadly Precision",descT: "{0}% ATK dmg, +{1}% crit rate for 8s.", vals: [300, 30], icon: "img:assets/icon/abilities/Assasin/44.png", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "critRateAdd", add: 1, sec: 8 }], logT: "cb.ab.deadlyStance", logWho: "p" },
     thousand_cuts: { cls: "rogue",   lvl: 25, cd: 6, rec: 1, uses: 5, hate: 5, name: "Thousand Cuts",   descT: "7 hits of {0}% ATK damage.", vals: [70], icon: "img:assets/icon/abilities/Slash_Swing/51_14.png", mech: "multi" },
     // ===== Lancer: reach fighter — pierce nukes, atk-spd, sweep control, stun, atk debuff, ultimate =====
-    impale:        { cls: "lancer",  lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, hate: 4, name: "Impale",          descT: "{0}% ATK dmg, pierces 25% of DEF.", vals: [300], icon: "ra-spear-head", fx: [{ t: "dmg", v: 0, defScale: 0.75 }] },
-    dragon_thrust: { cls: "lancer",  lvl: 1,  cd: 3.8, rec: 0.75, uses: 4, hate: 4, name: "Dragon's Thrust",  descT: "{0}% ATK dmg, +{1}% ATK.SPD for 5s.", vals: [220, 40], icon: "ra-dragon", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "atkSpdMult", pct: 1, sec: 5 }], logT: "cb.ab.surges", logWho: "p" },
-    afterimage:    { cls: "lancer",  lvl: 8,  cd: 5.5, rec: 1, uses: 3, hate: 2, name: "Afterimage",       descT: "{0}% ATK dmg. For 8s, attacks have {1}% chance to strike again at {2}% (can chain).", vals: [100, 30, 50], icon: "ra-ghost", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "afterimage", pow: true, sec: 8 }], logT: "cb.ab.afterimageSplit", logWho: "p" },
-    sky_piercer:   { cls: "lancer",  lvl: 5,  cd: 6.5, rec: 1.25, uses: 2, hate: 5, name: "Sky Piercer",     descT: "{0}% ATK dmg, pierces 60% DEF, stuns 1s.", vals: [280], icon: "ra-supersonic-arrow", fx: [{ t: "dmg", v: 0, defScale: 0.4 }, { t: "edebuff", type: "atkSpdMult", m: 0.1, sec: 1 }], logT: "cb.ab.impaled", logWho: "e" },
-    dragon_roar:   { cls: "lancer",  lvl: 15, cd: 5, rec: 1, uses: 3, hate: 7, name: "Dragon Roar",     descT: "{0}% ATK dmg, enemy ATK -{1}% for 5s.", vals: [180, 40], icon: "ra-dragon-breath", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkMult", red: 1, sec: 5 }], logT: "cb.ab.dragonRoar", logWho: "e" },
-    dragon_fall:   { cls: "lancer",  lvl: 25, cd: 8, rec: 1.25, uses: 2, hate: 6, name: "Dragon's Fall",   descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [450], icon: "ra-two-dragons", fx: [{ t: "dmg", v: 0, defScale: 0.5 }] },
+    impale:        { cls: "lancer",  lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, hate: 4, name: "Impale",          descT: "{0}% ATK dmg, pierces 25% of DEF.", vals: [300], icon: "img:assets/icon/abilities/impale.png?v=2", fx: [{ t: "dmg", v: 0, defScale: 0.75 }] },
+    dragon_thrust: { cls: "lancer",  lvl: 1,  cd: 3.8, rec: 0.75, uses: 4, hate: 4, name: "Dragon's Thrust",  descT: "{0}% ATK dmg, +{1}% ATK.SPD for 5s.", vals: [220, 40], icon: "img:assets/icon/abilities/dragons-thrust.png?v=2", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "atkSpdMult", pct: 1, sec: 5 }], logT: "cb.ab.surges", logWho: "p" },
+    afterimage:    { cls: "lancer",  lvl: 8,  cd: 5.5, rec: 1, uses: 3, hate: 2, name: "Afterimage",       descT: "{0}% ATK dmg. For 8s, attacks have {1}% chance to strike again at {2}% (can chain).", vals: [100, 30, 50], icon: "img:assets/icon/abilities/after-image.png?v=2", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "afterimage", pow: true, sec: 8 }], logT: "cb.ab.afterimageSplit", logWho: "p" },
+    sky_piercer:   { cls: "lancer",  lvl: 5,  cd: 6.5, rec: 1.25, uses: 2, hate: 5, name: "Sky Piercer",     descT: "{0}% ATK dmg, pierces 60% DEF, stuns 1s.", vals: [280], icon: "img:assets/icon/abilities/sky-piercer.png?v=2", fx: [{ t: "dmg", v: 0, defScale: 0.4 }, { t: "edebuff", type: "atkSpdMult", m: 0.1, sec: 1 }], logT: "cb.ab.impaled", logWho: "e" },
+    dragon_roar:   { cls: "lancer",  lvl: 15, cd: 5, rec: 1, uses: 3, hate: 7, name: "Dragon Roar",     descT: "{0}% ATK dmg, enemy ATK -{1}% for 5s.", vals: [180, 40], icon: "img:assets/icon/abilities/dragon-roar.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkMult", red: 1, sec: 5 }], logT: "cb.ab.dragonRoar", logWho: "e" },
+    dragon_fall:   { cls: "lancer",  lvl: 25, cd: 8, rec: 1.25, uses: 2, hate: 6, name: "Dragon's Fall",   descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [450], icon: "img:assets/icon/abilities/dragon-fall.png?v=2", fx: [{ t: "dmg", v: 0, defScale: 0.5 }] },
     // ===== Paladin: holy counterattacker — strike+heal, reflect, armor break, shield, conditional nuke, ultimate =====
     holy_strike:   { cls: "paladin", lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, hate: 4, name: "Holy Strike",     descT: "{0}% ATK dmg, recover {1}% max HP.", vals: [240, 8], icon: "img:assets/icon/abilities/holy-strike.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "heal", v: 1 }] },
     judgment_counter:{ cls: "paladin",lvl: 15, cd: 6, rec: 1, uses: 2, hate: 8, name: "Judgment Counter",descT: "For 8s, reflect {0}% damage taken but take +{1}% damage.", vals: [200, 30], icon: "img:assets/icon/abilities/judgment-counter.png?v=2", fxPlay: true, fx: [{ t: "pbuff", type: "reflectPct", add: 0, sec: 8 }, { t: "pbuff", type: "damageTakenMult", pct: 1, sec: 8 }], logT: "cb.ab.judgment", logWho: "p" },
@@ -107,7 +107,10 @@ const MAX_ABILITY_SLOTS = 3;
 // Charges: player.abilityCharges[id] (0..uses). Missing entry = full stock.
 const abilityMaxUses = (id) => {
     const a = ABILITIES[id];
-    return a ? (a.uses || 1) : 1;
+    if (!a) return 1;
+    // OVERSTOCK (super): every ability gains +1 use
+    const saBonus = ((typeof player !== "undefined" && player.equippedStats && player.equippedStats.saAbUse) > 0) ? 1 : 0;
+    return (a.uses || 1) + saBonus;
 };
 const abilityCharges = (id) => {
     const ch = (player && player.abilityCharges) || {};
@@ -205,6 +208,31 @@ const abilityResetAll = () => {
 };
 // Potency of the ability currently being cast (set in useAbility, read by abilityDamage)
 let _abPower = 1;
+// Auto-cast pacing: the last auto-fired cast time (0.5s cadence, BAL.auto.castMs)
+let _autoCastAt = 0;
+// Auto-explore: at a fixed cadence pick ONE ready ability at random and cast
+// it — not "the instant anything readies", so the auto pilot paces itself
+// like a player would. Ally-cast abilities go to whichever of
+// player/supporter has the lower HP share.
+const autoCast = (now) => {
+    const _castMs = ((typeof BAL !== "undefined" && BAL.auto) || {}).castMs ?? 500;
+    if (typeof autoExplore === "undefined" || !autoExplore.on || autoExplore.ability === false) return;
+    if (!player.inCombat || enemyDead || playerDead) return;
+    if (combatSpeed() <= 0) return; // battle speed 0 freezes combat time — don't burn charges
+    if (now - _autoCastAt < _castMs * 0.9) return; // 0.9 tolerance: timer jitter must not skip a cycle
+    const ready = equippedAbilities().filter(a => abilityReady(a.id));
+    if (!ready.length) return;
+    const a = ready[Math.floor(Math.random() * ready.length)];
+    let tgt = "player";
+    if (a.ally && supporterAlive()) {
+        const s = supporterCurrent();
+        const sPct = (s.stats.hp || 0) / Math.max(1, s.stats.hpMax || 1);
+        const pPct = (player.stats.hp || 0) / Math.max(1, player.stats.hpMax || 1);
+        if (sPct < pPct) tgt = "supporter";
+    }
+    useAbility(a.id, tgt);
+    _autoCastAt = now;
+};
 // Charge regen tick + ability bar UI refresh
 setInterval(() => {
     if (!player) return;
@@ -223,25 +251,11 @@ setInterval(() => {
             delete player.abilityCds[a.id];
         }
     }
-    // Auto-explore: fire the first ready ability in loadout order. Ally-cast
-    // abilities go to whichever of player/supporter has the lower HP share.
-    if (typeof autoExplore !== "undefined" && autoExplore.on && autoExplore.ability !== false
-        && player.inCombat && !enemyDead && !playerDead) {
-        for (const a of equippedAbilities()) {
-            if (!abilityReady(a.id)) continue;
-            let tgt = "player";
-            if (a.ally && supporterAlive()) {
-                const s = supporterCurrent();
-                const sPct = (s.stats.hp || 0) / Math.max(1, s.stats.hpMax || 1);
-                const pPct = (player.stats.hp || 0) / Math.max(1, player.stats.hpMax || 1);
-                if (sPct < pPct) tgt = "supporter";
-            }
-            useAbility(a.id, tgt);
-            break;
-        }
-    }
     updateAbilityBar();
 }, (((typeof BAL !== "undefined" && BAL.tick) || {}).abilityMs ?? 200));
+// Auto-cast rides its own timer so the cadence is exactly castMs — on the
+// 200ms ability tick a 500ms gate quantizes up to 600ms
+setInterval(() => autoCast(combatNow()), ((typeof BAL !== "undefined" && BAL.auto) || {}).castMs ?? 500);
 const equippedAbilities = () => {
     const unlocked = unlockedAbilities();
     const picked = (player.abilityLoadout || []).filter(id => unlocked.some(a => a.id === id));
@@ -267,7 +281,11 @@ const buffAdd = (list, type) => {
     (list || []).forEach(b => { if (b.type === type && b.expire > now) s += b.add || 0; });
     return s;
 };
-const playerCritRate = () => Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 100), player.stats.critRate + buffAdd(player.combatBuffs, "critRateAdd"));
+const playerCritRate = () => {
+    // DEADEYE (super): crit rate is fixed at 100%
+    if ((player.equippedStats && player.equippedStats.saCritFull) > 0) return 100;
+    return Math.min(((typeof BAL !== "undefined" && BAL.critRateCap) || 100), player.stats.critRate + buffAdd(player.combatBuffs, "critRateAdd"));
+};
 // VAMP lifesteal: effective heal rate = vamp/div percent, capped at cap%
 // (vamp 100 -> 5%, vamp 500 -> 25%, vamp 600+ still 25%; balance.js: vamp)
 const vampLifestealPct = () => {
@@ -293,6 +311,23 @@ const spawnDamageNumber = (damage, crit) => {
     setTimeout(() => { if (dmgNumber.parentNode) dmgNumber.parentNode.removeChild(dmgNumber); }, 720);
 };
 
+// Proc-trigger feedback: small colored labels that float over the combat scene
+// (dmg-numbers house style — absolutely positioned, auto-removing, no layout
+// shift). side "player" renders lower for player-side procs like decoy/moody.
+const spawnProcPop = (key, side = "enemy") => {
+    const c = document.querySelector("#dmg-container");
+    if (!c || typeof t !== "function") return;
+    const el = document.createElement("p");
+    el.className = "proc-pop proc-" + key + (side === "player" ? " proc-side-player" : "");
+    el.textContent = t("proc." + key);
+    el.style.left = (25 + Math.random() * 45) + "%";
+    c.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 900);
+};
+
+// Hate pinned at 100 by the MAGNET super affix — every hate write routes here.
+const hateWrite = (v) => ((player.equippedStats && player.equippedStats.saHateFix) > 0 ? 100 : v);
+
 const spawnHealNumber = (amount) => {
     const host = document.querySelector("#playerPanel");
     if (!host || amount <= 0) return;
@@ -314,7 +349,7 @@ const spawnHealNumber = (amount) => {
 // Petrify helpers: enemy.petrifyStacks builds while "petrifyLink" buff is active (balance.js: petrify)
 const isEnemyPetrified = () => !!(enemy && enemy.petrifiedUntil && enemy.petrifiedUntil > combatNow());
 const petrifyOnHit = () => {
-    if (!enemy || enemyDead || isEnemyPetrified() || enemy.statusResist) return;
+    if (!enemy || enemyDead || isEnemyPetrified()) return;
     const linked = (player.combatBuffs || []).some(b => b.type === "petrifyLink" && b.expire > combatNow());
     if (!linked) return;
     const _pt = petrifyCfg();
@@ -365,9 +400,11 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         // A.DMG: equipment bonus to ability damage only (total cap 40%)
         const abDmg = Math.min(procCapsCfg().abDmg ?? 40, (player.equippedStats && player.equippedStats.abDmg) || 0);
         if (abDmg > 0) damage = damage * (1 + abDmg / 100);
+        // CANNON (super): attack speed is pinned at 0.1 — ability damage +50% as the tradeoff
+        if ((player.equippedStats && player.equippedStats.saSlowPower) > 0) damage = Math.round(damage * 1.5);
     }
-    // Critical hit (bosses with Nullify cannot be crit)
-    if (!enemy.noCrit && Math.floor(Math.random() * 100) < playerCritRate()) {
+    // Critical hit
+    if (Math.floor(Math.random() * 100) < playerCritRate()) {
         out.crit = true;
         dmgtype = "crit damage";
         damage = damage * (1 + (player.stats.critDmg / 100));
@@ -404,11 +441,11 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     const hpPctNow = (player.stats.hp / player.stats.hpMax) * 100;
     if (normal) {
         // Attacking builds player hate — HATE+ affix multiplies the gain
-        if (!echo) player.hate = (Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0))
-            + (hateCfg().normalAtk ?? 1) * (1 + ((player.equippedStats && player.equippedStats.hateGain) || 0) / 100);
+        if (!echo) player.hate = hateWrite((Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0))
+            + (hateCfg().normalAtk ?? 1) * (1 + ((player.equippedStats && player.equippedStats.hateGain) || 0) / 100));
         renderPlayerHateChip();
         // HP-conditional damage affixes
-        if (hpPctNow >= 95 && ((player.equippedStats && player.equippedStats.fullHpDmg) || 0) > 0) {
+        if (hpPctNow >= (procFxCfg().fullHpThreshold ?? 70) && ((player.equippedStats && player.equippedStats.fullHpDmg) || 0) > 0) {
             damage = Math.round(damage * (1 + player.equippedStats.fullHpDmg / 100));
         }
         if (hpPctNow <= 50 && ((player.equippedStats && player.equippedStats.lowHpDmg) || 0) > 0) {
@@ -417,11 +454,46 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         // BLEEDER: bonus damage on normal attacks (HP cost applied after the hit lands)
         const bleederPct = (player.equippedStats && player.equippedStats.bleeder) || 0;
         if (bleederPct > 0) damage = Math.round(damage * (1 + bleederPct / 100));
+        // CHARGE BRAKE (Weapon affix): attacks build charge — at 6 charges the
+        // NEXT attack is empowered. The empowered hit consumes the flag here.
+        const chargeBrakePct = (player.equippedStats && player.equippedStats.chargeBrake) || 0;
+        if (!echo && chargeBrakePct > 0) {
+            if (player.chargeBrakeEmpowered) {
+                damage = Math.round(damage * (1 + chargeBrakePct / 100));
+                player.chargeBrakeEmpowered = false;
+                spawnProcPop("charge");
+                addCombatLog(tParams("cb.proc.charge", { name: player.name }));
+            }
+            player.chargeBrakeStacks = (player.chargeBrakeStacks || 0) + 1;
+            if (player.chargeBrakeStacks >= 6) {
+                player.chargeBrakeStacks = 0;
+                player.chargeBrakeEmpowered = true;
+            }
+        }
     }
     // GRUDGE: bonus damage scaled by how much aggro the player holds
     // (normal + ability hits both; 0 while a supporter's Provoke is up)
     const _hateDmg = (player.equippedStats && player.equippedStats.hateDmg) || 0;
     if (_hateDmg > 0) damage = Math.round(damage * (1 + _hateDmg / 100 * (1 - supporterHateShare())));
+    // RESONATE: the enemy's own enhancements feed your damage — +X% per mod,
+    // boss rank, elite rank and warhorn pick (total capped).
+    const _rsn = (player.equippedStats && player.equippedStats.resonate) || 0;
+    if (_rsn > 0) {
+        const _rCount = (Array.isArray(enemy.mods) ? enemy.mods.length : 0)
+            + (enemy.isBoss ? 1 : 0)
+            + (enemy.elite ? 1 : 0)
+            + (typeof warhornTotal === "function" ? warhornTotal() : 0);
+        if (_rCount > 0) damage = Math.round(damage * (1 + Math.min(_rCount * _rsn, procCapsCfg().resonate ?? 60) / 100));
+    }
+    // MUSCLE HEAD: all damage dealt +X% (the HP bonus lives in calculateStats,
+    // the damage-taken penalty in enemyAttack)
+    const _musclePct = (player.equippedStats && player.equippedStats.muscleHead) || 0;
+    if (_musclePct > 0) damage = Math.round(damage * (1 + _musclePct / 100));
+    // SLAY (super): all damage dealt +33%
+    if ((player.equippedStats && player.equippedStats.saDmgUp) > 0) damage = Math.round(damage * 1.33);
+    // GREED (super): +0.01% damage per crystal held — hoarding itself becomes a build
+    const _saGemPower = (player.equippedStats && player.equippedStats.saGemPower) > 0;
+    if (_saGemPower && (player.crystals || 0) > 0) damage = Math.round(damage * (1 + player.crystals * 0.0001));
     // Enemies have no dodge/accuracy — player-side attacks always land.
     if (normal) {
         // Burst: each attack stacks (max = affix value, capped at 5); stacks burst into bonus fragment hits below
@@ -464,9 +536,7 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     if (vengeancePct > 0 && player.stats.hpMax > 0) {
         damage = Math.round(damage * (1 + vengeancePct * (1 - player.stats.hp / player.stats.hpMax) / 100));
     }
-    // Boss phase effects: Phantom Step dodge / Stone Skin damage reduction
     if (out.dodged) damage = 0;
-    else if (enemy.dr) damage = Math.max(1, Math.round(damage * (1 - enemy.dr / 100)));
     out.damage = damage;
 
     // Apply the damage
@@ -483,14 +553,6 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     // BLEEDER: each connecting attack costs 1% of max HP (cannot drop below 1 HP)
     if (normal && damage > 0 && ((player.equippedStats && player.equippedStats.bleeder) || 0) > 0) {
         if (!echo) player.stats.hp = Math.max(1, player.stats.hp - Math.round(player.stats.hpMax * 0.01));
-    }
-    // Boss thorns: reflect a % of damage taken
-    if (!out.dodged && !(player.invulnTrueUntil > combatNow()) && enemy.thornsPct && damage > 0) {
-        const refDmg = Math.round(damage * enemy.thornsPct / 100);
-        if (refDmg > 0) {
-            player.stats.hp -= refDmg;
-            addCombatLog(tParams("cb.reflects", { name: enemy.name, dmg: nFormatter(refDmg) }));
-        }
     }
     // Leech Lord: each connecting attack restores % of max HP
     if (normal && !out.dodged && damage > 0 && player.skills.includes("Leech Lord")) {
@@ -561,6 +623,23 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
             spawnDamageNumber(bonus, out.crit);
             addCombatLog(tParams("cb.flourish", { name: player.name, target: enemy.name }));
         }
+        // POISON: 33% chance on attack — DoT of X% enemy max HP per second for
+        // 5s. Own slot (never competes with ability dots); re-procs refresh.
+        const poisonPct = (player.equippedStats && player.equippedStats.poison) || 0;
+        if (poisonPct > 0 && enemy.stats.hp > 0 && Math.random() * 100 < (((typeof BAL !== "undefined" && BAL.procFx) || {}).poisonChance ?? 33)) {
+            enemy.affixPoison = { dps: Math.max(1, Math.round(enemy.stats.hpMax * poisonPct / 100)), ticks: 5 };
+            spawnProcPop("poison");
+            addCombatLog(tParams("cb.proc.poison", { name: enemy.name }));
+        }
+    }
+    // CLEAVER (super): 10% chance for any normal attack to unleash cleave —
+    // a bonus 260% hit with the real cleave fx/sfx feedback.
+    if (normal && !echo && !out.dodged && damage > 0 && enemy.stats.hp > 0
+        && ((player.equippedStats && player.equippedStats.saCleave) > 0) && Math.random() * 100 < 10) {
+        spawnProcPop("cleave");
+        playAbilityFx("cleave");
+        if (typeof sfxCleave !== "undefined" && sfxCleave) sfxCleave.play();
+        dealPlayerDamage({ mult: 2.6, hitFx: "ability" });
     }
     // ECHO: the whole damage instance strikes again, re-rolled independently
     // through this same engine. echo=true hits skip stack building, per-attack
@@ -599,8 +678,18 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         }
     }
 
-    // Damage numbers
-    if (!out.dodged) spawnDamageNumber(damage, out.crit);
+    // Damage numbers — BARRAGE (super): every damage instance splits visually
+    // into 5 hits (same total; first chunk carries the rounding remainder).
+    if (!out.dodged) {
+        if (((player.equippedStats && player.equippedStats.saSplitHit) > 0) && damage > 0) {
+            const chunk = Math.max(1, Math.floor(damage / 5));
+            for (let i = 0; i < 5; i++) {
+                spawnDamageNumber(i === 0 ? damage - chunk * 4 : chunk, out.crit);
+            }
+        } else {
+            spawnDamageNumber(damage, out.crit);
+        }
+    }
     return out;
 };
 
@@ -618,6 +707,12 @@ const ABILITY_FX = {
     divine_judgement:  { sheet: "./assets/effects/divine-judgement.png", cols: 14, rows: 1, frames: 14, delay: 50, dx: 0, dy: 0 },
     dragon_roar:       { sheet: "./assets/effects/dragon-roar.png", cols: 8, rows: 9, frames: 64, delay: 18, filter: "brightness(2.2) saturate(1.6)", zoom: 1.45, dx: 0, dy: 0 },
     sanctuary:         { sheet: "./assets/effects/sanctuary.png", cols: 8, rows: 12, frames: 96, delay: 17, filter: "brightness(2.2) saturate(1.6)", zoom: 1.33, dx: 0, dy: 0 },
+    cleave:            { sheet: "./assets/effects/cleave.png", cols: 5, rows: 3, frames: 15, delay: 40, dx: 0, dy: 0 },
+    execute:           { sheet: "./assets/effects/execute.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
+    undying_oath:      { sheet: "./assets/effects/undying-oath.png", cols: 5, rows: 3, frames: 15, delay: 50, dx: 0, dy: 0 },
+    temporal_snare:    { sheet: "./assets/effects/temporal-snare.png", cols: 5, rows: 7, frames: 35, delay: 40, dx: 0, dy: 0 },
+    warcry:            { sheet: "./assets/effects/warcry.png", cols: 5, rows: 6, frames: 30, delay: 40, dx: 0, dy: 0 },
+    shield_wall:       { sheet: "./assets/effects/shield-wall.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
 const ABILITY_SFX = {
@@ -627,21 +722,46 @@ const ABILITY_SFX = {
     judgment_counter:  () => (typeof sfxJudgmentCounter !== "undefined" && sfxJudgmentCounter) || sfxAbility,
     divine_judgement:  () => (typeof sfxDivineJudgement !== "undefined" && sfxDivineJudgement) || sfxAbility,
     sanctuary:         () => (typeof sfxSanctuary !== "undefined" && sfxSanctuary) || sfxAbility,
+    cleave:            () => (typeof sfxCleave !== "undefined" && sfxCleave) || sfxAbility,
+    execute:           () => (typeof sfxExecute !== "undefined" && sfxExecute) || sfxAbility,
+    undying_oath:      () => (typeof sfxUndyingOath !== "undefined" && sfxUndyingOath) || sfxAbility,
+    temporal_snare:    () => (typeof sfxTemporalSnare !== "undefined" && sfxTemporalSnare) || sfxAbility,
+    warcry:            () => (typeof sfxWarcry !== "undefined" && sfxWarcry) || sfxAbility,
+    shield_wall:       () => (typeof sfxShieldWall !== "undefined" && sfxShieldWall) || sfxAbility,
 };
-const playAbilityFx = (id) => {
+// Support-only abilities (no damage component) project onto the PLAYER panel —
+// buffs and heals belong on the caster, not the enemy. Anything carrying a
+// damage effect stays on the enemy even if it also heals/buffs (it is an attack).
+const abilityFxIsSupport = (id) => {
+    const a = ABILITIES[id];
+    if (!a || !Array.isArray(a.fx) || !a.fx.length) return false;
+    if (a.fx.some(f => f.t === "dmg")) return false;
+    // a pure enemy-control kit (edebuff only) still belongs on the enemy
+    return a.fx.some(f => f.t === "heal" || f.t === "shield" || f.t === "pbuff" || f.t === "hot");
+};
+const playAbilityFx = (id, target = "player") => {
     const fxDef = ABILITY_FX[id];
     if (!fxDef) return;
-    const wrap = document.querySelector("#enemy-sprite-wrap") || document.querySelector("#enemyPanel");
+    const _support = abilityFxIsSupport(id);
+    // Support visuals follow the cast target — a shield wall cast on the
+    // supporter blooms on the supporter's card, not the player's.
+    const _allyPanel = (target === "supporter" && typeof supporterAlive === "function" && supporterAlive())
+        ? "#supporterPanel" : "#playerPanel";
+    const wrap = _support
+        ? (document.querySelector(_allyPanel) || document.querySelector("#playerPanel") || document.querySelector("#enemy-sprite-wrap") || document.querySelector("#enemyPanel"))
+        : (document.querySelector("#enemy-sprite-wrap") || document.querySelector("#enemyPanel"));
     if (!wrap) return;
     const fx = document.createElement("div");
-    fx.className = "ability-fx";
+    fx.className = "ability-fx" + (_support ? " ability-fx-ally" : "");
     if (fxDef.dx || fxDef.dy) fx.style.transform = `translate(${fxDef.dx || 0}%, ${fxDef.dy || 0}%)`;
     wrap.appendChild(fx);
     if (fxDef.sheet) {
         // Sprite-sheet animation: step background-position through the grid
         const sheet = document.createElement("div");
         sheet.className = "ability-fx-sheet";
-        const size = (Math.min(fx.clientWidth, fx.clientHeight) || 176) * (fxDef.zoom || 1.2);
+        // Ally fx: the panel itself is the stage — modest fixed scale (enemy-panel
+        // zoom values like sanctuary's 1.33 would overflow the shallow panel).
+        const size = (Math.min(fx.clientWidth, fx.clientHeight) || 176) * (_support ? 0.85 : (fxDef.zoom || 1.2));
         sheet.style.width = sheet.style.height = size + "px";
         sheet.style.backgroundImage = `url("${fxDef.sheet}")`;
         if (fxDef.filter) sheet.style.filter = fxDef.filter;
@@ -665,7 +785,6 @@ const playAbilityFx = (id) => {
 // ===== Ability effect engine (data-driven) =====
 // Buff/debuff helpers shared by the fx interpreter and mech handlers.
 const pushEnemyDebuff = (type, mult, sec) => {
-    if (enemy.statusResist) return; // Null Ward: immune to debuffs
     enemy.combatDebuffs = enemy.combatDebuffs || [];
     enemy.combatDebuffs.push({ type, mult, expire: combatNow() + Math.round(sec * 1000) });
 };
@@ -710,7 +829,7 @@ const runAbilityFx = (a, ap, mScale, target = "player") => {
             case "dot":
                 // DoT scales off PLAYER ATK (vals = % of ATK per tick) —
                 // %-of-enemy-HP DoTs would melt HP-inflated bosses for free.
-                if (!enemy.statusResist) enemy.dot = { dps: Math.round(player.stats.atk * a.vals[f.v] / 100 * ap), ticks: f.ticks };
+                enemy.dot = { dps: Math.round(player.stats.atk * a.vals[f.v] / 100 * ap), ticks: f.ticks };
                 break;
             case "hot":
                 // HoTは対象自身の最大HP基準(サポーター対象ならサポーターのhpMax)
@@ -786,7 +905,7 @@ const useAbility = (id, target = "player") => {
     (ABILITY_SFX[id] ? ABILITY_SFX[id]() : sfxAbility).play();
     runAbilityFx(a, ap, mScale, target);
     if (a.mech) ABILITY_MECHS[a.mech](a, ap, mScale);
-    if (a.fxPlay) playAbilityFx(id);
+    if (a.fxPlay) playAbilityFx(id, target);
     if (a.logT) {
         addCombatLog(tParams(a.logT, {
             name: a.logWho === "e" ? enemy.name : player.name,
@@ -795,8 +914,8 @@ const useAbility = (id, target = "player") => {
         }));
     }
     // Ability use generates player hate — HATE+ affix multiplies the gain
-    player.hate = (Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0))
-        + (a.hate || 0) * (1 + ((player.equippedStats && player.equippedStats.hateGain) || 0) / 100);
+    player.hate = hateWrite((Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0))
+        + (a.hate || 0) * (1 + ((player.equippedStats && player.equippedStats.hateGain) || 0) / 100));
     renderPlayerHateChip();
     _abPower = 1;
     updateAbilityBar();
@@ -842,6 +961,57 @@ const combatSecondTick = () => {
         playerLoadStats();
     }
     // サポーターのHoT(ally対象のhot技で付与) — プレイヤー側と同じ口径
+    // POISON (affix): own DoT slot — mirrors the ability dot handling above.
+    if (enemy && enemy.affixPoison && enemy.affixPoison.ticks > 0 && enemy.stats.hp > 0) {
+        enemy.stats.hp -= enemy.affixPoison.dps;
+        enemy.affixPoison.ticks--;
+        if (enemy.affixPoison.ticks <= 0) delete enemy.affixPoison;
+        if (enemy.stats.hp < 1) {
+            enemy.stats.hp = 0;
+            enemy.stats.hpPercent = 0;
+            enemyLoadStats();
+            hpValidation();
+            return;
+        }
+        enemy.stats.hpPercent = Math.round((enemy.stats.hp / enemy.stats.hpMax) * 100);
+        enemyLoadStats();
+    }
+    // MOODY (affix): every 3s a coin flip — damage +X% or -(X/moodyDownDiv)% for 3s; the
+    // downswing also drops damage taken by X/5% (compensation, user-confirmed).
+    const _moodyPct = (player.equippedStats && player.equippedStats.moody) || 0;
+    if (_moodyPct > 0 && combatSeconds > 0 && combatSeconds % 3 === 0) {
+        if (Math.random() < 0.5) {
+            pushPlayerBuff("atkMult", 1 + _moodyPct / 100, 3);
+            spawnProcPop("moodyUp", "player");
+            addCombatLog(tParams("cb.proc.moodyUp", { pct: Math.round(_moodyPct) }));
+        } else {
+            const _mCfg = ((typeof BAL !== "undefined" && BAL.procFx) || {});
+            const _dDiv = _mCfg.moodyDownDiv ?? 4;
+            pushPlayerBuff("atkMult", 1 - (_moodyPct / _dDiv) / 100, 3);
+            pushPlayerBuff("damageTakenMult", 1 - (_moodyPct / (_mCfg.moodyTakenDiv ?? 5)) / 100, 3);
+            spawnProcPop("moodyDown", "player");
+            addCombatLog(tParams("cb.proc.moodyDown", { pct: Math.round(_moodyPct / _dDiv) }));
+        }
+    }
+    // DECOY (affix): every X seconds (rolled 4-8) gain a charge that nullifies
+    // one enemy hit. One charge max — re-grants while holding are skipped.
+    const _decoyRaw = (player.equippedStats && player.equippedStats.decoy) || 0;
+    const _decoySec = Math.max(2, Math.round(_decoyRaw));
+    if (_decoyRaw > 0 && combatSeconds > 0 && combatSeconds % _decoySec === 0 && !player.decoyReady) {
+        player.decoyReady = true;
+        spawnProcPop("decoy", "player");
+        addCombatLog(tParams("cb.proc.decoy", { name: player.name }));
+    }
+    // HALO (super): sanctuary triggers every 5s — base-rank values
+    // (heal 30% max HP, shield 20%, reflect 40% for 12s).
+    if (((player.equippedStats && player.equippedStats.saSanctuary) > 0) && combatSeconds > 0 && combatSeconds % 5 === 0) {
+        applyPlayerHeal(Math.round(player.stats.hpMax * 0.3));
+        player.shield = (player.shield || 0) + Math.round(player.stats.hpMax * 0.2);
+        pushPlayerBuff("reflectPct", 1, 12, 40);
+        playAbilityFx("sanctuary");
+        spawnProcPop("sanctuary", "player");
+        addCombatLog(tParams("cb.proc.sanctuary", { name: player.name }));
+    }
     const _s = supporterCurrent();
     if (_s && _s.hot && _s.hot.ticks > 0 && !_s.dead && _s.stats.hp > 0 && _s.stats.hp < _s.stats.hpMax) {
         _s.stats.hp = Math.min(_s.stats.hpMax, _s.stats.hp + Math.round(_s.hot.dps));

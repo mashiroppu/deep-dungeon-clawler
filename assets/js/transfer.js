@@ -487,13 +487,52 @@ const transferPollInbox = async (announce) => {
         if (!r || !r.ok) return -1;
         const n = Number.isFinite(r.count) ? r.count : 0;
         if (announce && __lastInboxCount >= 0 && n > __lastInboxCount) {
+            const newCount = n - __lastInboxCount;
             addDungeonLog(t("tr.logArrived"));
             sfxItem.play();
+            transferToastArrivals(newCount);
         }
         __lastInboxCount = n;
         updateTransferBadge(n);
         return n;
     } catch (e) { return -1; }
+};
+
+// ----- Arrival toast (bottom-right, non-intrusive) -----
+// Sender ids arrived during combat are queued — stopCombatTimers flushes
+// them via trFlushTransferToast() once the fight ends.
+let __pendingTransferToast = [];
+
+const trShowToast = (senders) => {
+    const el = document.createElement("div");
+    el.className = "tr-toast";
+    el.innerHTML = `<i class="fa fa-box-open"></i><span>${senders.map(s => esc(tParams("tr.toastFrom", { id: s }))).join("<br>")}</span>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("show"));
+    setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 400); }, 4000);
+};
+
+const transferToast = (senders) => {
+    if (typeof player !== "undefined" && player.inCombat) {
+        __pendingTransferToast.push(...senders);
+        return;
+    }
+    trShowToast(senders);
+};
+
+const transferToastArrivals = async (newCount) => {
+    try {
+        const rows = await transferInbox();
+        const senders = [...new Set(rows.slice(0, Math.max(1, newCount)).map(r => (r && r.from_id) || "?"))];
+        transferToast(senders.length ? senders : ["?"]);
+    } catch (e) { transferToast(["?"]); }
+};
+
+const trFlushTransferToast = () => {
+    if (!__pendingTransferToast.length) return;
+    const senders = [...new Set(__pendingTransferToast)];
+    __pendingTransferToast = [];
+    trShowToast(senders);
 };
 
 // One-time boot modal: "items arrived" → open the inbox tab or dismiss.

@@ -43,7 +43,7 @@ global.playerDead = false;
 
 const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "enemy.js", "combat.js", "classes.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
-src += `\n;globalThis.__test = { generateRandomEnemy, enemy: () => enemy, BOSS_PHASE_TABLE, ENEMY_PHASE_EFFECTS };`;
+src += `\n;globalThis.__test = { generateRandomEnemy, enemy: () => enemy };`;
 eval(src);
 const T = globalThis.__test;
 
@@ -51,7 +51,7 @@ const T = globalThis.__test;
 // NOTE: enemy is a single reused object — snapshot stats immediately.
 const snap = (e) => ({
     name: e.name, type: e.type, isBoss: e.isBoss, bossKind: e.bossKind,
-    phaseEffects: [], stats: { ...e.stats }, phaseThresholds: e.phaseThresholds,
+    stats: { ...e.stats },
 });
 const seen = {};
 for (let i = 0; i < 800 && Object.keys(seen).length < 9; i++) {
@@ -67,24 +67,9 @@ for (let i = 0; i < 1500 && Object.keys(guardians).length < 15; i++) {
     if (!guardians[s.name]) guardians[s.name] = s;
 }
 
-// Apply each boss's full phase table (simulate reaching final phase)
-function applyAllPhases(e) {
-    const table = T.BOSS_PHASE_TABLE[e.name];
-    if (!table) return;
-    for (const tier of table) {
-        for (const id of tier) {
-            const eff = T.ENEMY_PHASE_EFFECTS[id];
-            if (eff && !e.phaseEffects.includes(id)) { e.phaseEffects.push(id); eff.apply(e); }
-        }
-    }
-}
-
-// apply() mutates e.stats — snapshots have the same shape as enemy
-
 function report(list, label) {
     console.log(`\n===== ${label} (floor 950, OMEGA) =====`);
     const rows = Object.values(list).map(e => {
-        applyAllPhases(e);
         const dps = e.stats.atk * e.stats.atkSpd * (1 + e.stats.critRate / 100 * e.stats.critDmg / 100);
         const score = e.stats.hpMax * dps;
         return { name: e.name, type: e.type, hp: e.stats.hpMax, atk: e.stats.atk, def: e.stats.def, spd: +e.stats.atkSpd.toFixed(2), cr: +e.stats.critRate.toFixed(1), cd: +e.stats.critDmg.toFixed(0), vamp: e.stats.vamp, score };

@@ -155,6 +155,7 @@ const hpValidation = () => {
         player.gold += goldGain;
         dungeon.statistics.goldEarned = (dungeon.statistics.goldEarned || 0) + goldGain;
         playerLoadStats();
+        if (enemy.isGoblin) globalThis.__saBoostNext = Number((((typeof BAL !== "undefined" && BAL.goblin) || {}).superBoost) ?? 9) || 0;
         if (enemy.rewards.drop) {
             createEquipmentPrint("combat");
         }
@@ -298,6 +299,18 @@ const enemyAttack = () => {
         setTimeout(enemyAttack, 250);
         return;
     }
+    // Passive enemies (treasure goblin) never attack — but the loop keeps pace
+    if (enemy.passive) {
+        if (player.inCombat) {
+            setTimeout(() => {
+                if (player.inCombat) {
+                    enemyAttack();
+                }
+            }, nextAtkDelay(1000 / enemyAtkSpdEff()));
+        }
+        return;
+    }
+
     if (player.inCombat) {
         sfxAttack.play();
     }
@@ -829,6 +842,12 @@ const combatCounter = () => {
     if (combatSpeed() <= 0) return; // combat time frozen: dots/regen/flee timer pause too
     combatSeconds++;
     combatSecondTick();
+    // Treasure Goblin escape countdown — integer ticks inherit speed-0 freeze and survive reloads
+    if (player.inCombat && !enemyDead && !playerDead && enemy && enemy.escapeIn != null) {
+        enemy.escapeIn--;
+        if (enemy.escapeIn === 3) addCombatLog(tParams("cb.goblinTimer", { n: 3 }));
+        if (enemy.escapeIn <= 0) { goblinEscape(); return; }
+    }
     updateSupporterBar();
     if (combatSeconds === 60 && player.inCombat && !enemyDead && !playerDead) {
         addCombatLog(t("combat.fleeReady"));
@@ -873,6 +892,23 @@ const gemKillExecute = () => {
 };
 
 // Flee mid-combat: no rewards, return to dungeon exploration
+// Treasure Goblin got away — combat ends with no rewards, back to exploring.
+// Same cleanup path as fleeCombat, minus the player's intentional flee log.
+const goblinEscape = () => {
+    endCombat();
+    addDungeonLog(t("dgn.log.goblinFled"));
+
+    let dimDungeon = document.querySelector('#dungeon-main');
+    dimDungeon.style.filter = "brightness(100%)";
+    bgmDungeon.play();
+
+    dungeon.status.event = false;
+    combatPanel.style.display = "none";
+    enemyDead = false;
+    combatBacklog.length = 0;
+    saveData();
+}
+
 const fleeCombat = () => {
     sfxConfirm.play();
     endCombat();

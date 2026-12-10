@@ -171,7 +171,7 @@ const BALANCE = {
         trialRegen:  { min: 0.3,  max: 2 },          // hpTradeDmg(TRIAL)のペア(抽選対象外・w不要)
         bloodOath:   { min: 0.05, max: 0.13,w: 0.35 },
         normAtkPct:  { min: 2,    max: 4,  w: 1 },
-        opener:      { min: 50,   max: 100, w: 0.35 },
+        opener:      { min: 15,   max: 45, w: 0.35 },
         siphon:      { min: 0.3,  max: 1.2,w: 0.35 },
         flourish:    { min: 10,   max: 25, w: 0.35 },
         hunterMark:  { min: 1,    max: 3,  w: 0.35 },
@@ -251,10 +251,21 @@ const BALANCE = {
     //     全0の場合はソフトロック防止でノルマ自動達成扱い
     dungeonEvents: {
         blacksmithChance: 0.03, challengeChance: 0.01,
-        weights: { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1 },
+        weights: { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1, altar: 1 },
         door: { mimic: 1, chest: 1, empty: 1 },
         killReq: { 3: 30, 4: 50, 5: 20 },
     },
+
+    // ===== 血の祭壇 (altar event) =====
+    //   hpCostPct  : 捧げるHP割合(最大HP基準・残りHPは1で下限)
+    //   floorScale : フロア毎の強化量上乗せ(%)
+    altar: { hpCostPct: 20, floorScale: 0.5, statMin: 8, statMax: 12 },
+
+    // ===== トレジャーゴブリン (treasure goblin event) =====
+    //   chance    : 探索tick毎の出現確率(確率0-1表記・0.005=0.5%)
+    //   escapeSec : 逃走までの秒数  hpMult/defMult : DPSレース用の耐久倍率
+    //   goldMult/expMult : 報酬倍率  superBoost : ドロップのsuper排出%への加算値
+    goblin: { chance: 0.005, escapeSec: 8, hpMult: 6, defMult: 2, goldMult: 10, expMult: 5, superBoost: 9 },
 
     // ===== オート探索 =====
     //   plans : 前払い時間パック(min=付与分数 cost=消費クリスタル)

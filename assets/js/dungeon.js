@@ -393,6 +393,7 @@ const initialDungeonLoad = () => {
         }
         dungeon.progress.roomKillReq = _killReq;
         dungeon.progress.roomKills = Math.max(0, Math.floor(numOr(dungeon.progress.roomKills, 0)));
+    dungeon.altarFloor = Math.max(0, Math.floor(numOr(dungeon.altarFloor, 0)));
         if (_killReq > 0) dungeon.progress.roomKills = Math.min(dungeon.progress.roomKills, _killReq);
         if (!dungeon.settings || typeof dungeon.settings !== "object") {
             dungeon.settings = {};
@@ -518,13 +519,15 @@ const dungeonEvent = () => {
     if (dungeon.status.exploring && !dungeon.status.event) {
         // Blacksmith: 3% per action on any floor
         if (blacksmithReady()) { blacksmithEvent(); return; }
+        // Treasure Goblin: rare independent roll — a fleeing prize, not a fight you pick
+        if (goblinReady()) { goblinEvent(); return; }
         // Challenge Room: 1% per action, never while floor-replaying
         if (challengeReady()) { challengeEvent(); return; }
         dungeon.action++;
         let choices;
         let eventRoll;
         const _evW = (dungeonEventsCfg().weights) || {};
-        const _evDefaults = { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1 };
+        const _evDefaults = { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1, altar: 1 };
         let eventTypes = [];
         for (const k in _evDefaults) {
             const n = Math.max(0, Math.round(_evW[k] ?? _evDefaults[k]));
@@ -605,6 +608,10 @@ const dungeonEvent = () => {
                     dungeon.action = 0;
                     ignoreEvent();
                 };
+                break;
+            case "altar":
+                if ((dungeon.altarFloor || 0) === dungeon.progress.floor) { nothingEvent(); break; }
+                altarEvent();
                 break;
             case "treasure":
                 dungeon.status.event = true;
@@ -709,6 +716,8 @@ const dungeonEvent = () => {
 // ========== Blacksmith (3% per action, any floor) ==========
 // balance.js section accessors — {} when balance.js is missing so `??` fallbacks fire
 const dungeonEventsCfg = () => ((typeof BAL !== "undefined" && BAL.dungeonEvents) || {});
+const altarCfg = () => ((typeof BAL !== "undefined" && BAL.altar) || {});
+const goblinCfg = () => ((typeof BAL !== "undefined" && BAL.goblin) || {});
 const limitsCfg = () => ((typeof BAL !== "undefined" && BAL.limits) || {});
 const blessingCfg = () => ((typeof BAL !== "undefined" && BAL.blessing) || {});
 const chestCfg = () => ((typeof BAL !== "undefined" && BAL.chest) || {});
@@ -930,6 +939,69 @@ const warhornGain = (stat) => {
     }));
     dungeon.status.event = false;
     saveData();
+};
+
+// Blood Altar: sacrifice HP (floored at 1) for a run-permanent bonusStats gain.
+// One offer per floor — altarFloor records the floor it fired on, whether accepted or not.
+const altarEvent = () => {
+    dungeon.status.event = true;
+    dungeon.altarFloor = dungeon.progress.floor;
+    saveData(); // persist the once-per-floor flag immediately — a reload must not re-offer
+    autoChoice = "#al-leave"; // auto: never sacrifice HP silently
+    const stats = ["hp", "atk", "def", "atkSpd", "critRate", "critDmg"];
+    const buff = stats[Math.floor(Math.random() * stats.length)];
+    const a = altarCfg();
+    const base = (a.statMin ?? 8) + Math.random() * ((a.statMax ?? 12) - (a.statMin ?? 8));
+    const value = Math.round((base + (dungeon.progress.floor || 1) * (a.floorScale ?? 0.5)) * 10) / 10;
+    const cost = Math.round(player.stats.hpMax * (a.hpCostPct ?? 20) / 100);
+    const labels = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", critRate: "C.RATE", critDmg: "C.DMG" };
+    addDungeonLog(tParams("dgn.log.altar", { c: cost, s: labels[buff], v: value }),
+        '<div class="decision-panel"><button id="al-go">' + t("dgn.c.sacrifice") + '</button><button id="al-leave">' + t("dgn.c.ignore") + '</button></div>');
+    document.querySelector("#al-go").onclick = () => altarSacrifice(buff, value, cost, labels[buff]);
+    document.querySelector("#al-leave").onclick = () => ignoreEvent();
+};
+
+const altarSacrifice = (buff, value, cost, label) => {
+    sfxBuff.play();
+    player.stats.hp = Math.max(1, player.stats.hp - cost);
+    player.bonusStats[buff] = (player.bonusStats[buff] || 0) + value;
+    addDungeonLog(tParams("dgn.log.altarGain", { s: label, v: value }));
+    playerLoadStats();
+    dungeon.status.event = false;
+    autoChoice = null;
+    saveData();
+};
+
+// Treasure Goblin: a rare passive prize enemy — kill it before it flees.
+const goblinReady = () => {
+    if (dungeon.progress.room == dungeon.progress.roomLimit) return false; // not in the boss room
+    return Math.random() < (goblinCfg().chance ?? 0.005);
+};
+
+const goblinEvent = () => {
+    const g = goblinCfg();
+    generateRandomEnemy("goblin");
+    enemy.isGoblin = true;
+    enemy.passive = true;
+    enemy.escapeIn = Math.max(2, Math.round(g.escapeSec ?? 8));
+    enemy.mods = [];
+    enemy.combatDebuffs = [];
+    delete enemy.regenPerSec; // rolled mods apply effects before mods[] is cleared — regenerating would silently self-heal
+    enemy.name = "Treasure Goblin";
+    enemy.image = { name: "goblin", type: ".png", size: null };
+    enemy.stats.hp = Math.round(enemy.stats.hp * (g.hpMult ?? 6));
+    enemy.stats.hpMax = enemy.stats.hp;
+    enemy.stats.def = Math.round(enemy.stats.def * (g.defMult ?? 2));
+    enemy.stats.atk = 0;
+    enemy.stats.atkSpd = 0.01;
+    enemy.stats.vamp = 0;
+    enemy.stats.critRate = 0;
+    enemy.rewards.exp = Math.round(enemy.rewards.exp * (g.expMult ?? 5));
+    enemy.rewards.gold = Math.round(enemy.rewards.gold * (g.goldMult ?? 10));
+    enemy.rewards.drop = true;
+    enemy.crystalDrop = true;
+    engageBattle();
+    addCombatLog(tParams("dgn.log.goblinSpot", { n: enemy.escapeIn }));
 };
 
 // Ignore event and proceed exploring

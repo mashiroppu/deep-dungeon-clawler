@@ -92,6 +92,7 @@ src += `
     get AFFIX_COUNT() { return AFFIX_COUNT; },
     rollAffixes, applyEquipmentStats, enemyAttack, setVolume, generateRandomEnemy, dealPlayerDamage,
     combatSecondTick, abilityMaxUses, playerCritRate, spawnDamageNumber, hateWrite, abilityFxIsSupport,
+    altarEvent, altarSacrifice, goblinEvent, goblinEscape, createEquipment,
     get combatSeconds() { return combatSeconds; },
     set combatSeconds(v) { combatSeconds = v; },
     get SUPER_AFFIXES() { return SUPER_AFFIXES; },
@@ -781,7 +782,7 @@ console.log("Test 24: weak-affix buff bands (2025 rebalance)");
         ok(b && b[0] === mn && b[1] === mx, k + " band " + mn + "-" + mx + " (got " + (b ? b.join("-") : "none") + ")");
     };
     check("flourish", 10, 25);
-    check("opener", 50, 100);
+    check("opener", 15, 45);
     check("fullHpDmg", 15, 35);
     check("warded75", 10, 20);
     check("burst", 2, 5);
@@ -823,7 +824,7 @@ console.log("Test 26: super affix rate is 1% percent-semantics");
     // unit regression: superAffixChance is a PERCENT compared with Math.random()*100.
     // The original bug passed 0.5 into Math.random() < x — a 50% drop rate.
     const src = require("fs").readFileSync(require("path").join(__dirname, "assets/js/equipment.js"), "utf8");
-    ok(/Math\.random\(\) \* 100 < \(Number\.isFinite\(_saChance\)/.test(src), "super roll uses percent semantics");
+    ok(/Math\.random\(\) \* 100 < _saChance/.test(src), "super roll uses percent semantics");
     ok(!/Math\.random\(\) < \(Number\.isFinite\(_saChance\)/.test(src), "old probability-compare bug is gone");
     const bsrc = require("fs").readFileSync(require("path").join(__dirname, "assets/js/balance.js"), "utf8");
     ok(/superAffixChance:\s*1\b/.test(bsrc), "superAffixChance = 1 in balance.js");
@@ -832,6 +833,60 @@ console.log("Test 26: super affix rate is 1% percent-semantics");
     for (let i = 0; i < N; i++) if (Math.random() * 100 < 1) hits++;
     const pct = hits / N * 100;
     ok(pct > 0.7 && pct < 1.3, "roll formula ~1% (measured " + pct.toFixed(2) + "%)");
+}
+
+
+// =====================================================================
+console.log("Test 27: blood altar sacrifice math");
+{
+    player.stats.hpMax = 1000; player.stats.hp = 1000; player.bonusStats = {};
+    T.altarSacrifice("atk", 10, 200, "ATK");
+    ok(player.stats.hp === 800, "hp 1000 - 200 cost -> 800 (got " + player.stats.hp + ")");
+    ok(player.bonusStats.atk === 10, "bonusStats.atk +10 (got " + player.bonusStats.atk + ")");
+    // cost exceeding current hp floors at 1 — a 0-hp save would wipe the run on reload
+    player.stats.hp = 100;
+    T.altarSacrifice("atk", 5, 500, "ATK");
+    ok(player.stats.hp === 1, "hp floored at 1 (got " + player.stats.hp + ")");
+    ok(player.bonusStats.atk === 15, "bonusStats accumulates (got " + player.bonusStats.atk + ")");
+    ok(T.dungeon.status.event === false, "event flag cleared after sacrifice");
+    player.stats.hp = 1000; player.bonusStats = {};
+}
+
+console.log("Test 28: treasure goblin generation shape");
+{
+    player.inCombat = false;
+    // restore a fully-shaped enemy shell — earlier tests swap in bare mocks
+    T.enemy = { name: null, lvl: 1, mods: [], stats: { hp: 100, hpMax: 100, atk: 1, def: 0, atkSpd: 1, vamp: 0, critRate: 0, critDmg: 50 }, image: { name: null, type: null, size: null }, rewards: {}, combatDebuffs: [] };
+    T.goblinEvent();
+    const e = T.enemy;
+    ok(e.isGoblin === true, "isGoblin set");
+    ok(e.passive === true, "passive — never attacks");
+    ok(typeof e.escapeIn === "number" && e.escapeIn >= 2, "escapeIn countdown set (got " + e.escapeIn + ")");
+    ok(e.mods.length === 0, "no volatile/burning mods (got " + e.mods.length + ")");
+    ok(e.stats.atk === 0, "atk zeroed");
+    ok(e.rewards.drop === true, "guaranteed equipment drop");
+    ok(e.crystalDrop === true, "crystal drop flagged");
+    ok(e.image && e.image.name === "goblin", "goblin sprite assigned, not stale");
+    ok(e.stats.hp > 0 && e.stats.hp === e.stats.hpMax, "hp pool positive and maximized");
+    player.inCombat = false;
+    if (T.stopTimers) T.stopTimers();
+}
+
+console.log("Test 29: goblin super-boost consumption in rollAffixes");
+{
+    globalThis.__saBoostNext = 10000;
+    player.inventory.equipment = [];
+    T.createEquipment();
+    const eqA = JSON.parse(player.inventory.equipment[player.inventory.equipment.length - 1] || "{}");
+    ok((eqA.affixes || []).some(a => a.super === true), "boosted roll yields a super affix");
+    ok(globalThis.__saBoostNext === undefined, "boost consumed after one item");
+    let supers = 0;
+    for (let i = 0; i < 200; i++) {
+        T.createEquipment();
+        const eqB = JSON.parse(player.inventory.equipment[player.inventory.equipment.length - 1] || "{}");
+        if ((eqB.affixes || []).some(a => a.super === true)) supers++;
+    }
+    ok(supers < 10, "unboosted rate stays rare (got " + supers + "/200)");
 }
 
 console.log(`\nPASS: ${passed} assertions`);

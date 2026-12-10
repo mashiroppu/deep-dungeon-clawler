@@ -88,7 +88,7 @@ const AFFIXES = [
     // Total capped at procCaps.hpRegen (default 3%/tick).
     { key: "hpRegen",     label: "REGEN",     min: 0.25, max: 0.75, w: 1 },
     // ===== Signature affixes =====
-    { key: "opener",      label: "OPNR",      min: 50, max: 100, w: 0.35 },
+    { key: "opener",      label: "OPNR",      min: 15, max: 45, w: 0.35 },
     { key: "siphon",      label: "SIPHON",    min: 0.3,max: 1.2,  w: 0.35 },
     { key: "flourish",    label: "FLRSH",     min: 10, max: 25, w: 0.35 },
     { key: "hunterMark",  label: "MARK",      min: 1,  max: 3,  w: 0.35 },
@@ -508,8 +508,12 @@ const createEquipment = () => {
     // Super affix: ultra-rare independent roll that does NOT consume a normal
     // affix slot. Any rarity can roll one; one per item at most.
     // superAffixChance is a PERCENT (1 = 1% of all generated gear) — house style
-    const _saChance = Number((gearStatsCfg() || {}).superAffixChance);
-    if (Math.random() * 100 < (Number.isFinite(_saChance) ? _saChance : 1)) {
+    // globalThis.__saBoostNext: one-shot percent boost (treasure goblin kills) — consumed here
+    const _saBase = Number((gearStatsCfg() || {}).superAffixChance);
+    const _saBoost = Number(globalThis.__saBoostNext) || 0;
+    delete globalThis.__saBoostNext;
+    const _saChance = (Number.isFinite(_saBase) ? _saBase : 1) + _saBoost;
+    if (Math.random() * 100 < _saChance) {
         const _sa = SUPER_AFFIXES[Math.floor(Math.random() * SUPER_AFFIXES.length)];
         equipment.affixes.push({ key: _sa.key, value: 1, super: true });
         equipment.stats.push({ [_sa.key]: 1 });

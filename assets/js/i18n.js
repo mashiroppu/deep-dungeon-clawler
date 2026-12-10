@@ -234,6 +234,12 @@ const STRINGS = {
     // ---- Dungeon exploration ----
     "dgn.c.enter":          { en: "Enter", ja: "進む" },
     "dgn.c.ignore":         { en: "Ignore", ja: "無視" },
+    "dgn.log.altar": { en: "A blood altar demands sacrifice: lose {c} HP to gain {s} +{v}% (permanent this run).", ja: "血の祭壇が生贄を求めている: HP{c}を捧げると{s} +{v}%(このラン中永続)" },
+    "dgn.c.sacrifice": { en: "Sacrifice", ja: "捧げる" },
+    "dgn.log.altarGain": { en: "The altar drinks deep. {s} +{v}%!", ja: "祭壇が血を啜る。{s} +{v}%!" },
+    "dgn.log.goblinFled": { en: "The Treasure Goblin escaped...", ja: "トレジャーゴブリンは逃げていった…" },
+    "cb.goblinTimer": { en: "The goblin is about to flee ({n}s)!", ja: "ゴブリンの逃走まであと{n}秒!" },
+    "dgn.log.goblinSpot": { en: "A Treasure Goblin appears — it flees in {n}s!", ja: "トレジャーゴブリンが現れた — {n}秒で逃げる!" },
     "dgn.c.openChest":      { en: "Open the chest", ja: "宝箱を開ける" },
     "dgn.c.engage":         { en: "Engage", ja: "戦う" },
     "dgn.c.flee":           { en: "Flee", ja: "逃げる" },

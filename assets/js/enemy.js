@@ -68,7 +68,7 @@ const bandCurseScaling = (tier) => 1 + 0.1 * bandCurseStage(tier);
 // adds +5% to all rewards (exp/gold/drop chance/gear quality).
 const _BAL_WH = (typeof BAL !== "undefined" && BAL.warhorn) || {};
 const warhorn = () => (dungeon && dungeon.warhorn) || { hp: 0, atk: 0, def: 0 };
-// Cumulative-percent model: each pick adds a flat % until the cap (hp 25%/300%, atk+def 20%/200%)
+// Cumulative-percent model: each pick adds a flat % until the cap (hp 30%/300%, atk+def 20%/200%)
 const _whCfg = (stat) => stat === "hp"
     ? { per: _BAL_WH.hpPerPick ?? 25, cap: _BAL_WH.capHp ?? 300 }
     : { per: _BAL_WH.sdPerPick ?? 20, cap: _BAL_WH.capSd ?? 200 };

@@ -275,7 +275,7 @@ const BALANCE = {
     //   capHp/capSd : 累積上限% — 報酬+5%/回は rewardPerPick
     warhorn: {
         rewardPerPick: 0.05,
-        hpPerPick: 25, sdPerPick: 20,
+        hpPerPick: 30, sdPerPick: 20,
         capHp: 300, capSd: 200,
     },
 

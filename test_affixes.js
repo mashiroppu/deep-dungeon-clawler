@@ -881,9 +881,9 @@ console.log("Test 29: goblin super-boost consumption in rollAffixes");
 console.log("Test 30: warhorn cumulative-percent model");
 {
     T.dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
-    // 3 hp picks -> 3 x 25 = 75%
+    // 3 hp picks -> 3 x 30 = 90%
     T.dungeon.warhorn.hp = 3;
-    ok(T.warhornPct("hp") === 75, "hp 3 picks -> 75% (got " + T.warhornPct("hp") + ")");
+    ok(T.warhornPct("hp") === 90, "hp 3 picks -> 90% (got " + T.warhornPct("hp") + ")");
     // 4 atk picks -> 4 x 20 = 80%
     T.dungeon.warhorn.atk = 4;
     ok(T.warhornPct("atk") === 80, "atk 4 picks -> 80% (got " + T.warhornPct("atk") + ")");
@@ -897,7 +897,7 @@ console.log("Test 30: warhorn cumulative-percent model");
     ok(T.warhornPct("atk") === 200, "atk capped at 200% (got " + T.warhornPct("atk") + ")");
     // mid-range: next shows per-pick increment
     T.dungeon.warhorn.hp = 0;
-    ok(T.warhornNext("hp") === 25, "hp next increment 25 (got " + T.warhornNext("hp") + ")");
+    ok(T.warhornNext("hp") === 30, "hp next increment 30 (got " + T.warhornNext("hp") + ")");
     T.dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
 }
 

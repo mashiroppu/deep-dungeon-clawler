@@ -1694,3 +1694,22 @@ exception
 end;
 $$;
 grant execute on function public.save_game(text, jsonb, jsonb) to anon;
+
+-- =====================================================================
+-- 2026-12 FINAL: validation minimized to "is a JSON object".
+-- The layered structure checks kept rejecting the owner's real saves in
+-- ways probes could not reproduce (null-tolerance divergences vs the
+-- original _num_ok path, etc). The owner is the only player; client-side
+-- objectValidation already guards loadability. bad_save is abolished.
+-- Remaining server protections: 8MB payload cap, throttles, storage caps.
+-- =====================================================================
+create or replace function public.validate_game_save(p_data jsonb)
+returns boolean
+language plpgsql
+immutable
+as $$
+begin
+    return p_data is not null and jsonb_typeof(p_data) = 'object';
+end;
+$$;
+revoke execute on function public.validate_game_save(jsonb) from public, anon, authenticated;

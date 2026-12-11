@@ -48,19 +48,19 @@ const ABILITIES = {
     undying_oath:  { cls: "warrior", lvl: 20, cd: 6.5, rec: 1.25, uses: 2, hate: 6, name: "Undying Oath",   descT: "{0}% ATK dmg + regen {1}% max HP/s for 10s.", vals: [100, 3], icon: "img:assets/icon/abilities/undying-oath.png?v=2", fxPlay: true, fx: [{ t: "dmg", v: 0 }, { t: "hot", v: 1, ticks: 10 }], logT: "cb.ab.oath", logWho: "p" },
     execute:       { cls: "warrior", lvl: 25, cd: 7.5, rec: 1.25, uses: 2, hate: 6, name: "Execute",         descT: "{0}% ATK dmg — {1}% if enemy HP is below 30%.", vals: [220, 550], icon: "img:assets/icon/abilities/execute.png?v=2", fxPlay: true, mech: "execute" },
     // ===== Mage: glass cannon — nuke, multi-hit, DoT, slow, hard CC, shield =====
-    fireball:      { cls: "mage",    lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, hate: 4, name: "Fireball",        descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [350], icon: "ra-fire-breath", fx: [{ t: "dmg", v: 0, defScale: 0.5 }] },
-    petrify:       { cls: "mage",    lvl: 8,  cd: 6, rec: 1, uses: 3, hate: 3, name: "Petrify",          descT: "{0}% dmg. Builds petrify (5 stacks = petrified 4s: no attacks, +25% dmg taken). Hits during petrify deal bonus damage.", vals: [150], icon: "ra-hourglass", mech: "petrify" },
-    flame_nova:    { cls: "mage",    lvl: 5,  cd: 4, rec: 0.75, uses: 3, hate: 4, name: "Flame Nova",      descT: "{0}% ATK dmg + burn ({1}% ATK/s for 8s).", vals: [200, 15], icon: "ra-fire-ring", fx: [{ t: "dmg", v: 0 }, { t: "dot", v: 1, ticks: 8 }], logT: "cb.ab.flames", logWho: "e" },
-    frostbolt:     { cls: "mage",    lvl: 12, cd: 4, rec: 0.75, uses: 3, hate: 3, name: "Frostbolt",       descT: "{0}% dmg, slows enemy ATK.SPD {1}%/6s.", vals: [180, 35], icon: "ra-snowflake", fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkSpdMult", red: 1, sec: 6 }], logT: "cb.ab.movementsSlow", logWho: "e" },
-    stasis:        { cls: "mage",    lvl: 15, cd: 8, rec: 1.25, uses: 2, hate: 2, name: "Stasis",          descT: "Freezes enemy for 2s (ATK.SPD -{0}%).", vals: [95], icon: "ra-hourglass", fx: [{ t: "edebuff", type: "atkSpdMult", m: 0.05, sec: 2 }], logT: "cb.ab.frozenStasis", logWho: "e" },
-    mana_shield:   { cls: "mage",    lvl: 25, cd: 5.5, rec: 1, uses: 3, hate: 7, name: "Mana Shield",     descT: "Shield absorbing {0}% of max HP.", vals: [45], icon: "ra-potion", ally: true, fx: [{ t: "shield", v: 0 }], logT: "cb.ab.manaShield", logWho: "p" },
+    fireball:      { cls: "mage",    lvl: 1,  cd: 3.5, rec: 0.75, uses: 4, hate: 4, name: "Fireball",        descT: "{0}% ATK dmg, ignores 50% DEF.", vals: [350], icon: "img:assets/icon/abilities/fireball.png", fx: [{ t: "dmg", v: 0, defScale: 0.5 }] },
+    petrify:       { cls: "mage",    lvl: 8,  cd: 6, rec: 1, uses: 3, hate: 3, name: "Petrify",          descT: "{0}% dmg. Builds petrify (5 stacks = petrified 4s: no attacks, +25% dmg taken). Hits during petrify deal bonus damage.", vals: [150], icon: "img:assets/icon/abilities/petrify.png", mech: "petrify" },
+    flame_nova:    { cls: "mage",    lvl: 5,  cd: 4, rec: 0.75, uses: 3, hate: 4, name: "Flame Nova",      descT: "{0}% ATK dmg + burn ({1}% ATK/s for 8s).", vals: [200, 15], icon: "img:assets/icon/abilities/flame-nova.png", fx: [{ t: "dmg", v: 0 }, { t: "dot", v: 1, ticks: 8 }], logT: "cb.ab.flames", logWho: "e" },
+    frostbolt:     { cls: "mage",    lvl: 12, cd: 4, rec: 0.75, uses: 3, hate: 3, name: "Frostbolt",       descT: "{0}% dmg, slows enemy ATK.SPD {1}%/6s.", vals: [180, 35], icon: "img:assets/icon/abilities/frostbolt.png", fx: [{ t: "dmg", v: 0 }, { t: "edebuff", type: "atkSpdMult", red: 1, sec: 6 }], logT: "cb.ab.movementsSlow", logWho: "e" },
+    stasis:        { cls: "mage",    lvl: 15, cd: 8, rec: 1.25, uses: 2, hate: 2, name: "Stasis",          descT: "Freezes enemy for 2s (ATK.SPD -{0}%).", vals: [95], icon: "img:assets/icon/abilities/stasis.png", fx: [{ t: "edebuff", type: "atkSpdMult", m: 0.05, sec: 2 }], logT: "cb.ab.frozenStasis", logWho: "e" },
+    mana_shield:   { cls: "mage",    lvl: 25, cd: 5.5, rec: 1, uses: 3, hate: 7, name: "Mana Shield",     descT: "Shield absorbing {0}% of max HP.", vals: [45], icon: "img:assets/icon/abilities/mana-shield.png", ally: true, fx: [{ t: "shield", v: 0 }], logT: "cb.ab.manaShield", logWho: "p" },
     // ===== Rogue: speedster — nuke, atk-spd buff, poison, defense, crit buff, multi-hit =====
-    backstab:      { cls: "rogue",   lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, hate: 2, name: "Backstab",        descT: "Deal {0}% ATK damage.", vals: [350], icon: "img:assets/icon/abilities/Assasin/58.png", fx: [{ t: "dmg", v: 0 }] },
-    fan_of_knives: { cls: "rogue",   lvl: 1,  cd: 3.8, rec: 0.75, uses: 5, hate: 4, name: "Fan of Knives",   descT: "{0}% ATK dmg, +{1}% ATK.SPD for 6s.", vals: [180, 30], icon: "img:assets/icon/abilities/Assasin/187.png", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "atkSpdMult", pct: 1, sec: 6 }], logT: "cb.ab.fanKnives", logWho: "p" },
-    venom_dagger:  { cls: "rogue",   lvl: 5,  cd: 4.8, rec: 1, uses: 3, hate: 4, name: "Venom Dagger",    descT: "{0}% ATK dmg + poison ({1}% ATK/s for 8s).", vals: [120, 12.5], icon: "img:assets/icon/abilities/Assasin/96.png", fx: [{ t: "dmg", v: 0 }, { t: "dot", v: 1, ticks: 8 }], logT: "cb.ab.envenomed", logWho: "e" },
-    godspeed:      { cls: "rogue",   lvl: 12, cd: 7, rec: 1.25, uses: 2, hate: 1, name: "Godspeed",        descT: "+{0}% ATK.SPD for 10s.", vals: [100], icon: "img:assets/icon/abilities/Assasin/112.png", ally: true, fx: [{ t: "pbuff", type: "atkSpdMult", pct: 0, sec: 10 }], logT: "cb.ab.godspeed", logWho: "p" },
-    deadly_precision:{ cls: "rogue", lvl: 18, cd: 5, rec: 1, uses: 2, hate: 2, name: "Deadly Precision",descT: "{0}% ATK dmg, +{1}% crit rate for 8s.", vals: [300, 30], icon: "img:assets/icon/abilities/Assasin/44.png", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "critRateAdd", add: 1, sec: 8 }], logT: "cb.ab.deadlyStance", logWho: "p" },
-    thousand_cuts: { cls: "rogue",   lvl: 25, cd: 6, rec: 1, uses: 5, hate: 5, name: "Thousand Cuts",   descT: "7 hits of {0}% ATK damage.", vals: [70], icon: "img:assets/icon/abilities/Slash_Swing/51_14.png", mech: "multi" },
+    backstab:      { cls: "rogue",   lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, hate: 2, name: "Backstab",        descT: "Deal {0}% ATK damage.", vals: [350], icon: "img:assets/icon/abilities/backstab.png", fx: [{ t: "dmg", v: 0 }] },
+    fan_of_knives: { cls: "rogue",   lvl: 1,  cd: 3.8, rec: 0.75, uses: 5, hate: 4, name: "Fan of Knives",   descT: "{0}% ATK dmg, +{1}% ATK.SPD for 6s.", vals: [180, 30], icon: "img:assets/icon/abilities/fan-of-knives.png", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "atkSpdMult", pct: 1, sec: 6 }], logT: "cb.ab.fanKnives", logWho: "p" },
+    venom_dagger:  { cls: "rogue",   lvl: 5,  cd: 4.8, rec: 1, uses: 3, hate: 4, name: "Venom Dagger",    descT: "{0}% ATK dmg + poison ({1}% ATK/s for 8s).", vals: [120, 12.5], icon: "img:assets/icon/abilities/venom-dagger.png", fx: [{ t: "dmg", v: 0 }, { t: "dot", v: 1, ticks: 8 }], logT: "cb.ab.envenomed", logWho: "e" },
+    godspeed:      { cls: "rogue",   lvl: 12, cd: 7, rec: 1.25, uses: 2, hate: 1, name: "Godspeed",        descT: "+{0}% ATK.SPD for 10s.", vals: [100], icon: "img:assets/icon/abilities/godspeed.png", ally: true, fx: [{ t: "pbuff", type: "atkSpdMult", pct: 0, sec: 10 }], logT: "cb.ab.godspeed", logWho: "p" },
+    deadly_precision:{ cls: "rogue", lvl: 18, cd: 5, rec: 1, uses: 2, hate: 2, name: "Deadly Precision",descT: "{0}% ATK dmg, +{1}% crit rate for 8s.", vals: [300, 30], icon: "img:assets/icon/abilities/deadly-precision.png", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "critRateAdd", add: 1, sec: 8 }], logT: "cb.ab.deadlyStance", logWho: "p" },
+    thousand_cuts: { cls: "rogue",   lvl: 25, cd: 6, rec: 1, uses: 5, hate: 5, name: "Thousand Cuts",   descT: "7 hits of {0}% ATK damage.", vals: [70], icon: "img:assets/icon/abilities/thousand-cuts.png", mech: "multi" },
     // ===== Lancer: reach fighter — pierce nukes, atk-spd, sweep control, stun, atk debuff, ultimate =====
     impale:        { cls: "lancer",  lvl: 1,  cd: 3.2, rec: 0.75, uses: 4, hate: 4, name: "Impale",          descT: "{0}% ATK dmg, pierces 25% of DEF.", vals: [300], icon: "img:assets/icon/abilities/impale.png?v=2", fx: [{ t: "dmg", v: 0, defScale: 0.75 }] },
     dragon_thrust: { cls: "lancer",  lvl: 1,  cd: 3.8, rec: 0.75, uses: 4, hate: 4, name: "Dragon's Thrust",  descT: "{0}% ATK dmg, +{1}% ATK.SPD for 5s.", vals: [220, 40], icon: "img:assets/icon/abilities/dragons-thrust.png?v=2", fx: [{ t: "dmg", v: 0 }, { t: "pbuff", type: "atkSpdMult", pct: 1, sec: 5 }], logT: "cb.ab.surges", logWho: "p" },
@@ -711,7 +711,7 @@ const ABILITY_FX = {
     execute:           { sheet: "./assets/effects/execute.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
     undying_oath:      { sheet: "./assets/effects/undying-oath.png", cols: 5, rows: 3, frames: 15, delay: 50, dx: 0, dy: 0 },
     temporal_snare:    { sheet: "./assets/effects/temporal-snare.png", cols: 5, rows: 7, frames: 35, delay: 40, dx: 0, dy: 0 },
-    warcry:            { sheet: "./assets/effects/warcry.png", cols: 5, rows: 6, frames: 30, delay: 40, dx: 0, dy: 0 },
+    warcry:            { sheet: "./assets/effects/warcry.png?v=7", cols: 5, rows: 5, frames: 19, delay: 55, zoomAlly: 1.173, dx: 0, dy: -12, dyRem: -0.6 },
     shield_wall:       { sheet: "./assets/effects/shield-wall.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
@@ -753,7 +753,7 @@ const playAbilityFx = (id, target = "player") => {
     if (!wrap) return;
     const fx = document.createElement("div");
     fx.className = "ability-fx" + (_support ? " ability-fx-ally" : "");
-    if (fxDef.dx || fxDef.dy) fx.style.transform = `translate(${fxDef.dx || 0}%, ${fxDef.dy || 0}%)`;
+    if (fxDef.dx || fxDef.dy || fxDef.dyRem || fxDef.dxRem) { const _off = (p, r) => p + "%" + (r ? (r < 0 ? " - " + (-r) + "rem" : " + " + r + "rem") : ""); fx.style.transform = "translate(calc(" + _off(fxDef.dx || 0, fxDef.dxRem) + "), calc(" + _off(fxDef.dy || 0, fxDef.dyRem) + "))"; }
     wrap.appendChild(fx);
     if (fxDef.sheet) {
         // Sprite-sheet animation: step background-position through the grid
@@ -761,7 +761,7 @@ const playAbilityFx = (id, target = "player") => {
         sheet.className = "ability-fx-sheet";
         // Ally fx: the panel itself is the stage — modest fixed scale (enemy-panel
         // zoom values like sanctuary's 1.33 would overflow the shallow panel).
-        const size = (Math.min(fx.clientWidth, fx.clientHeight) || 176) * (_support ? 0.85 : (fxDef.zoom || 1.2));
+        const size = (Math.min(fx.clientWidth, fx.clientHeight) || 176) * (_support ? (fxDef.zoomAlly || 0.85) : (fxDef.zoom || 1.2));
         sheet.style.width = sheet.style.height = size + "px";
         sheet.style.backgroundImage = `url("${fxDef.sheet}")`;
         if (fxDef.filter) sheet.style.filter = fxDef.filter;

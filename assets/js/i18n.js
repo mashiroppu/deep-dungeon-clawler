@@ -102,6 +102,7 @@ const STRINGS = {
     "cloud.saveNow":        { en: "Sync now", ja: "今すぐ同期" },
     "boot.checking":        { en: "Connecting to cloud save…", ja: "クラウドセーブに接続中…" },
     "boot.fail":            { en: "Could not reach the cloud save server. Check your connection and retry.", ja: "クラウドセーブに接続できません。通信状態を確認して再試行してください。" },
+"cs.saveFail": { en: "CLOUD SAVE FAILING — progress is NOT being stored! Check connection / report", ja: "クラウドセーブ失敗中 — 進行が保存されていません！通信確認/報告してください" },
     "boot.retry":           { en: "Retry", ja: "再試行" },
 
     // ---- Loadout / ability upgrades ----
@@ -234,9 +235,6 @@ const STRINGS = {
     // ---- Dungeon exploration ----
     "dgn.c.enter":          { en: "Enter", ja: "進む" },
     "dgn.c.ignore":         { en: "Ignore", ja: "無視" },
-    "dgn.log.altar": { en: "A blood altar demands sacrifice: lose {c} HP to gain {s} +{v}% (permanent this run).", ja: "血の祭壇が生贄を求めている: HP{c}を捧げると{s} +{v}%(このラン中永続)" },
-    "dgn.c.sacrifice": { en: "Sacrifice", ja: "捧げる" },
-    "dgn.log.altarGain": { en: "The altar drinks deep. {s} +{v}%!", ja: "祭壇が血を啜る。{s} +{v}%!" },
     "dgn.log.goblinFled": { en: "The Treasure Goblin escaped...", ja: "トレジャーゴブリンは逃げていった…" },
     "cb.goblinTimer": { en: "The goblin is about to flee ({n}s)!", ja: "ゴブリンの逃走まであと{n}秒!" },
     "tr.errGold": { en: "Not enough gold (sending costs 1,000,000).", ja: "ゴールドが足りません(送信コスト: 1,000,000)" },
@@ -401,6 +399,7 @@ const STRINGS = {
     "smith.rankMax":        { en: "MAX LV", ja: "レベルMAX" },
     "smith.wardItem":       { en: "Ward — {n} crystals (this item survives death and returns next run)", ja: "ワード — クリスタル{n}個（この装備は死亡時に失われず次のランで返還）" },
     "smith.wardedTag":      { en: "Warded", ja: "ワード済" },
+    "smith.equipped":       { en: "Equipped", ja: "装備中" },
     "smith.items":          { en: "Equipment", ja: "装備" },
     "smith.noItems":        { en: "No equipment.", ja: "装備がありません。" },
     "smith.close":          { en: "Leave", ja: "立ち去る" },

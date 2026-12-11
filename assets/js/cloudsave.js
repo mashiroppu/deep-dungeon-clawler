@@ -105,6 +105,27 @@ const _cloudSaveCall = async (withFlags) => {
     if (!r || r.ok !== true) throw new Error("rejected");
 };
 
+// ----- Save-failure visibility -----
+// Rejections (bad_save/too_large/implausible) are PERMANENT: the server never accepts
+// that shape again, and the silent catch chain meant invisible data loss.
+let __cloudFailStreak = 0;
+const cloudSaveWarning = (show) => {
+    let el = document.getElementById("cloud-save-warning");
+    if (!show) { if (el) el.style.display = "none"; return; }
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "cloud-save-warning";
+        el.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;background:#4d1111;color:#ffd7d7;border:1px solid #a33;border-radius:6px;padding:6px 10px;font-size:12px;max-width:280px;pointer-events:none;";
+        document.body.appendChild(el);
+    }
+    el.textContent = (typeof t === "function" ? t("cs.saveFail") : null) || "SAVE FAILING";
+    el.style.display = "block";
+};
+const __cloudNoteFailure = (e) => {
+    __cloudFailStreak++;
+    if ((e && e.message === "rejected") || __cloudFailStreak >= 5) cloudSaveWarning(true);
+};
+const __cloudNoteSuccess = () => { __cloudFailStreak = 0; cloudSaveWarning(false); };
 const cloudSave = async () => {
     if (window.__wiping || window.__cloudDisabled) return;
     try {
@@ -115,8 +136,10 @@ const cloudSave = async () => {
         // working until the updated setup.sql runs — never retry flagless on
         // a validation rejection (it would fail the same).
         if (e && e.message === "HTTP 404") await _cloudSaveCall(false);
-        else throw e;
+        else { __cloudNoteFailure(e); throw e; }
     }
+    __cloudNoteSuccess();
+
     __saveDirty = false;
     __lastCloudSync = Date.now();
 };

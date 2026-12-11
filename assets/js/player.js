@@ -343,6 +343,8 @@ const openInventory = () => {
         // disabled (it's ignored while in select mode) so it doesn't look live
         sellSelectModeElement.classList.toggle("on", sellSelectMode);
         sellRarityElement.disabled = sellSelectMode;
+        sellRarityElement.style.visibility = sellSelectMode ? "hidden" : "";
+        if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
         updateSellSelectedLabel();
         showInventory();
     };
@@ -352,6 +354,8 @@ const openInventory = () => {
     };
     // Select mode persists across close/reopen — restore dependent states
     sellRarityElement.disabled = sellSelectMode;
+    sellRarityElement.style.visibility = sellSelectMode ? "hidden" : "";
+    if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
     if (sellSelectModeElement) sellSelectModeElement.classList.toggle("on", sellSelectMode);
     updateSellSelectedLabel();
     // The modal was hidden during prior playerLoadStats() calls, so its

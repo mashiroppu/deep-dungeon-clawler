@@ -251,15 +251,10 @@ const BALANCE = {
     //     全0の場合はソフトロック防止でノルマ自動達成扱い
     dungeonEvents: {
         blacksmithChance: 0.03, challengeChance: 0.01,
-        weights: { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1, altar: 1 },
+        weights: { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1 },
         door: { mimic: 1, chest: 1, empty: 1 },
         killReq: { 3: 30, 4: 50, 5: 20 },
     },
-
-    // ===== 血の祭壇 (altar event) =====
-    //   hpCostPct  : 捧げるHP割合(最大HP基準・残りHPは1で下限)
-    //   floorScale : フロア毎の強化量上乗せ(%)
-    altar: { hpCostPct: 20, floorScale: 0.5, statMin: 8, statMax: 12 },
 
     // ===== トレジャーゴブリン (treasure goblin event) =====
     //   chance    : 探索tick毎の出現確率(確率0-1表記・0.005=0.5%)

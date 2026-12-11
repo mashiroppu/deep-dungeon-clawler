@@ -92,7 +92,8 @@ src += `
     get AFFIX_COUNT() { return AFFIX_COUNT; },
     rollAffixes, applyEquipmentStats, enemyAttack, setVolume, generateRandomEnemy, dealPlayerDamage,
     combatSecondTick, abilityMaxUses, playerCritRate, spawnDamageNumber, hateWrite, abilityFxIsSupport,
-    altarEvent, altarSacrifice, goblinEvent, goblinEscape, createEquipment,
+    goblinEvent, goblinEscape, createEquipment,
+    itemHasSuperAffix, saDustHtml,
     warhornPct, warhornNext, warhornPicks, addCrystals,
     get combatSeconds() { return combatSeconds; },
     set combatSeconds(v) { combatSeconds = v; },
@@ -838,21 +839,6 @@ console.log("Test 26: super affix rate is 1% percent-semantics");
 
 
 // =====================================================================
-console.log("Test 27: blood altar sacrifice math");
-{
-    player.stats.hpMax = 1000; player.stats.hp = 1000; player.bonusStats = {};
-    T.altarSacrifice("atk", 10, 200, "ATK");
-    ok(player.stats.hp === 800, "hp 1000 - 200 cost -> 800 (got " + player.stats.hp + ")");
-    ok(player.bonusStats.atk === 10, "bonusStats.atk +10 (got " + player.bonusStats.atk + ")");
-    // cost exceeding current hp floors at 1 — a 0-hp save would wipe the run on reload
-    player.stats.hp = 100;
-    T.altarSacrifice("atk", 5, 500, "ATK");
-    ok(player.stats.hp === 1, "hp floored at 1 (got " + player.stats.hp + ")");
-    ok(player.bonusStats.atk === 15, "bonusStats accumulates (got " + player.bonusStats.atk + ")");
-    ok(T.dungeon.status.event === false, "event flag cleared after sacrifice");
-    player.stats.hp = 1000; player.bonusStats = {};
-}
-
 console.log("Test 28: treasure goblin generation shape");
 {
     player.inCombat = false;
@@ -938,6 +924,62 @@ console.log("Test 31: crystal economy — flat grant + 9999 cap");
     player.crystals = 0;
 }
 
+console.log("Test 32: UI polish batch — super-affix detection + source regressions");
+{
+    // itemHasSuperAffix: affix flag shape (full item)
+    ok(T.itemHasSuperAffix({ affixes: [{ key: "echo", value: 5, super: true }] }) === true, "super via affixes flag");
+    // stats-key shape (lightweight itemShow used in drop prints)
+    const saKey = T.SUPER_AFFIXES[0].key;
+    const statObj = {}; statObj[saKey] = 1;
+    ok(T.itemHasSuperAffix({ stats: [statObj] }) === true, "super via stats key");
+    ok(T.itemHasSuperAffix({ stats: [{ hp: 10 }], affixes: [] }) === false, "normal item not super");
+    ok(T.itemHasSuperAffix(null) === false && T.itemHasSuperAffix(undefined) === false && T.itemHasSuperAffix(42) === false, "garbage-safe");
+    // end-to-end: forced super roll -> createEquipment itemShow is detectable
+    globalThis.__saBoostNext = 100; // pushes chance over 100%
+    const drop = T.createEquipment();
+    ok(T.itemHasSuperAffix(drop) === true, "boosted drop detectable as super (itemShow shape)");
+
+    const rd = (f) => require("fs").readFileSync(require("path").join(__dirname, f), "utf8");
+    // warcry: new sheet geometry
+    ok(/warcry:\s*\{ sheet: "\.\/assets\/effects\/warcry\.png\?v=\d+", cols: 5, rows: 5, frames: 19/.test(rd("assets/js/classes.js")), "warcry fx config 5x5x19");
+    // menu: slots/cheat buttons carry no font icons
+    const mj = rd("assets/js/main.js");
+    ok(!/<button id="slots-btn"><i /.test(mj) && !/<button id="cheat-btn"><i /.test(mj), "menu icons removed");
+    // sell-select: filters hidden via visibility (not display)
+    const pj = rd("assets/js/player.js");
+    ok(/sellRarityElement\.style\.visibility = sellSelectMode/.test(pj), "rarity filter visibility toggle");
+    ok(/tagFilterElement\) tagFilterElement\.style\.visibility/.test(pj), "tag filter visibility toggle");
+    // dungeon log: static loot panels on older lines
+    ok(/loot-static/.test(rd("assets/js/dungeon.js")), "loot-static suppression in updateDungeonLog");
+    // css: sparkle classes + thinned victory wipe
+    const css = rd("assets/css/style.css");
+    ok(/\.sa-dust/.test(css) && /sa-twinkle/.test(css) && /\.loot-drop-panel\.loot-static/.test(css), "dust + loot-static css present");
+    ok(/rgba\(255, 210, 74, 0\.12\) 50%/.test(css), "victory wipe thinned to 0.12");
+    ok(/\.smith-item\.smith-equipped/.test(css) && /\.equipped-badge/.test(css), "smith equipped styles present");
+    // equipment.js: sparkle wired into drop print + inventory rows + detail modal
+    const ej = rd("assets/js/equipment.js");
+    ok(/sa-frame/.test(ej), "drop print sa-frame hook");
+    ok(/saDustHtml/.test(ej), "dust generator wired");
+    ok(/smith-equipped/.test(ej), "smith equipped class hook");
+    ok(/smith\.equipped/.test(rd("assets/js/i18n.js")), "smith.equipped i18n key");
+
+    // saDustHtml runtime shape: overlay span + N particles with inline positions
+    const dust = T.saDustHtml(7);
+    ok(/class="sa-dust"/.test(dust), "dust overlay wrapper");
+    ok((dust.match(/<i class=/g) || []).length === 7, "7 particles emitted (got " + (dust.match(/<i class=/g) || []).length + ")");
+    ok(/left:\d+\.\d%/.test(dust) && /animation-delay:/.test(dust), "particles positioned + staggered");
+}
+console.log("Test 33: ability icons — every img: path exists on disk, no ra- font icons left");
+{
+    const rd33 = (f) => require("fs").readFileSync(require("path").join(__dirname, f), "utf8");
+    const csrc = rd33("assets/js/classes.js");
+    const icons = [...csrc.matchAll(/icon: "img:([^"?]+)(?:\?v=\d+)?"/g)].map(m => m[1]);
+    ok(icons.length >= 30, "30+ img icons wired (got " + icons.length + ")");
+    for (const p of icons) {
+        ok(require("fs").existsSync(require("path").join(__dirname, p)), "icon exists: " + p);
+    }
+    ok(!/icon: "ra-/.test(csrc), "no ra- font icons remain in ability defs");
+}
 console.log(`\nPASS: ${passed} assertions`);
 T.stopTimers();
 process.exit(0);

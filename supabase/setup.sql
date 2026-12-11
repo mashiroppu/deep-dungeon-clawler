@@ -181,7 +181,7 @@ begin
             if jsonb_typeof(v_val) <> 'number' then
                 return false;
             end if;
-            if abs((v_val #>> '{}')::numeric) > 10000000 then
+            if abs((v_val #>> '{}')::numeric) > 1000000000000000 then
                 return false;
             end if;
         end loop;
@@ -194,7 +194,7 @@ begin
         if jsonb_typeof(p_item -> 'affixes') <> 'array' then
             return false;
         end if;
-        if jsonb_array_length(p_item -> 'affixes') > 8 then
+        if jsonb_array_length(p_item -> 'affixes') > 16 then
             return false;
         end if;
         for v_entry in select * from jsonb_array_elements(p_item -> 'affixes') loop
@@ -228,7 +228,7 @@ begin
             return false;
         end if;
         for v_entry in select * from jsonb_array_elements(p_item -> 'tags') loop
-            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 9 then
+            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 64 then
                 return false;
             end if;
         end loop;
@@ -244,7 +244,7 @@ begin
     foreach v_key in array array['lvl', 'tier', 'value', 'nameColor', 'iconColor', 'goldTier', 'lvUps', 'lvBase'] loop
         if (p_item ->> v_key) is not null
            and (jsonb_typeof(p_item -> v_key) <> 'number'
-                or abs((p_item ->> v_key)::numeric) > 10000000) then
+                or abs((p_item ->> v_key)::numeric) > 1000000000000000) then
             return false;
         end if;
     end loop;
@@ -398,7 +398,7 @@ begin
     end if;
     -- Generous cap: real saves are small JSON even with full inventories.
     -- This bounds storage abuse per row.
-    if p_data is null or length(p_data::text) > 512000 then
+    if p_data is null or length(p_data::text) > 8388608 then
         return json_build_object('ok', false, 'error', 'too_large');
     end if;
     insert into public.saves (id, data, updated_at)
@@ -519,14 +519,14 @@ begin
         -- Note: 'exp' is a nested object ({expCurr,...}), not a number —
         -- checking it as numeric would reject every legit save.
         foreach v_key in array array['lvl','gold','crystals','kills','deaths','playtime','ngPlus','levelCapUpgrades','blessing'] loop
-            if not public._num_ok(v_p, v_key, 1e10) then return false; end if;
+            if not public._num_ok(v_p, v_key, 1e15) then return false; end if;
         end loop;
         if not public._num_ok(v_p, 'lvl', 9999) then return false; end if;
         -- stats block
         if (v_p ->> 'stats') is not null and jsonb_typeof(v_p -> 'stats') <> 'object' then return false; end if;
         if (v_p -> 'stats') is not null then
             for v_key in select k from jsonb_object_keys(v_p -> 'stats') k loop
-                if not public._num_ok(v_p -> 'stats', v_key, 1e10) then return false; end if;
+                if not public._num_ok(v_p -> 'stats', v_key, 1e15) then return false; end if;
             end loop;
         end if;
         -- inventory.equipment: array of JSON strings, each an item_shape_ok item
@@ -623,7 +623,7 @@ begin
     if p_id is null or length(p_id) < 16 or length(p_id) > 64 then
         return json_build_object('ok', false, 'error', 'invalid');
     end if;
-    if p_data is null or length(p_data::text) > 512000 then
+    if p_data is null or length(p_data::text) > 8388608 then
         return json_build_object('ok', false, 'error', 'too_large');
     end if;
     -- Structure + magnitude bounds (rejects crafted absurd saves outright)
@@ -803,7 +803,7 @@ begin
     if p_id is null or length(p_id) < 16 or length(p_id) > 64 then
         return json_build_object('ok', false, 'error', 'invalid');
     end if;
-    if p_data is null or length(p_data::text) > 512000 then
+    if p_data is null or length(p_data::text) > 8388608 then
         return json_build_object('ok', false, 'error', 'too_large');
     end if;
 
@@ -988,14 +988,14 @@ begin
         -- Note: 'exp' is a nested object ({expCurr,...}), not a number —
         -- checking it as numeric would reject every legit save.
         foreach v_key in array array['lvl','gold','crystals','kills','deaths','playtime','ngPlus','levelCapUpgrades','blessing'] loop
-            if not public._num_ok(v_p, v_key, 1e10) then return false; end if;
+            if not public._num_ok(v_p, v_key, 1e15) then return false; end if;
         end loop;
         if not public._num_ok(v_p, 'lvl', 9999) then return false; end if;
         -- stats block
         if (v_p ->> 'stats') is not null and jsonb_typeof(v_p -> 'stats') <> 'object' then return false; end if;
         if (v_p -> 'stats') is not null then
             for v_key in select k from jsonb_object_keys(v_p -> 'stats') k loop
-                if not public._num_ok(v_p -> 'stats', v_key, 1e10) then return false; end if;
+                if not public._num_ok(v_p -> 'stats', v_key, 1e15) then return false; end if;
             end loop;
         end if;
         -- inventory.equipment: array of JSON strings, each an item_shape_ok item
@@ -1124,7 +1124,7 @@ begin
         if jsonb_typeof(p_item -> 'affixes') <> 'array' then
             return false;
         end if;
-        if jsonb_array_length(p_item -> 'affixes') > 8 then
+        if jsonb_array_length(p_item -> 'affixes') > 16 then
             return false;
         end if;
         for v_entry in select * from jsonb_array_elements(p_item -> 'affixes') loop
@@ -1158,7 +1158,7 @@ begin
             return false;
         end if;
         for v_entry in select * from jsonb_array_elements(p_item -> 'tags') loop
-            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 9 then
+            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 64 then
                 return false;
             end if;
         end loop;
@@ -1174,7 +1174,7 @@ begin
     foreach v_key in array array['lvl', 'tier', 'value', 'nameColor', 'iconColor', 'goldTier', 'lvUps', 'lvBase'] loop
         if (p_item ->> v_key) is not null
            and (jsonb_typeof(p_item -> v_key) <> 'number'
-                or abs((p_item ->> v_key)::numeric) > 10000000) then
+                or abs((p_item ->> v_key)::numeric) > 1000000000000000) then
             return false;
         end if;
     end loop;
@@ -1273,7 +1273,7 @@ begin
     if p_id is null or length(p_id) < 16 or length(p_id) > 64 then
         return json_build_object('ok', false, 'error', 'invalid');
     end if;
-    if p_data is null or length(p_data::text) > 512000 then
+    if p_data is null or length(p_data::text) > 8388608 then
         return json_build_object('ok', false, 'error', 'too_large');
     end if;
 
@@ -1406,3 +1406,6 @@ exception
 end;
 $$;
 grant execute on function public.save_game(text, jsonb, jsonb) to anon;
+
+-- 2026-07 caps raised aggressively: payload 8MB, item stats 1e15, player nums 1e15, tags 64 chars, affixes 16.
+-- Rerun this whole file in the Supabase SQL editor (idempotent) to apply.

@@ -2979,7 +2979,7 @@ body {
     animation: screen-wipe 0.48s ease-out forwards;
 }
 #dungeon-main.victory-wipe::after {
-    background: linear-gradient(100deg, transparent 0%, rgba(126, 200, 227, 0.12) 38%, rgba(255, 210, 74, 0.28) 50%, rgba(126, 200, 227, 0.12) 62%, transparent 100%);
+    background: linear-gradient(100deg, transparent 0%, rgba(126, 200, 227, 0.05) 38%, rgba(255, 210, 74, 0.12) 50%, rgba(126, 200, 227, 0.05) 62%, transparent 100%);
     animation-duration: 0.58s;
 }
 @keyframes screen-wipe {
@@ -3293,9 +3293,12 @@ body {
     #playerEquipment .items button.Heirloom,
     .lb-cell.lb-today,
     .new-badge::after,
-    .ability-btn .cd::before {
+    .ability-btn .cd::before,
+    .sa-dust i {
         animation: none;
     }
+    /* frozen mid-twinkle: faint static specks instead of motion */
+    .sa-dust i { opacity: 0.35; transform: none; }
 }
 
 /* Heal numbers anchor to the card, not the viewport. */
@@ -3319,4 +3322,64 @@ body {
 .modal-container[style*="display: none"] .content {
     transform: scale(0.96) translateY(0.25rem);
     opacity: 0;
+}
+
+/* ===== Super-affix sparkle: dust particles layered over the panel ===== */
+/* sa-frame marks the positioning host; the dust overlay (.sa-dust) is injected
+   by saDustHtml() at render time — pure CSS animation, no timers. */
+.sa-frame { position: relative; }
+/* name-scoped dust host: sparkle hugs the item text, not the row */
+.sa-namehost { position: relative; }
+.sa-dust {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 6;
+}
+.sa-dust i {
+    position: absolute;
+    border-radius: 50%;
+    background: #fff8e0;
+    box-shadow: 0 0 4px 1px rgba(255, 220, 130, 0.75);
+    opacity: 0;
+    animation: sa-twinkle 2s ease-in-out infinite;
+}
+/* 4-point star variant: the classic kirakira shape */
+.sa-dust i.st {
+    border-radius: 0;
+    background: linear-gradient(135deg, #fff6d8, #ffd76e);
+    box-shadow: 0 0 6px 1px rgba(255, 225, 140, 0.85);
+    clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+@keyframes sa-twinkle {
+    0%, 100% { opacity: 0.18; transform: translateY(2px) scale(0.55); }
+    50%      { opacity: 1; transform: translateY(-2px) scale(1); }
+}
+
+/* Loot panels in older log lines must not replay their entrance animation —
+   updateDungeonLog rebuilds the whole log every line, so anything but the
+   newest entry is marked static. */
+.loot-drop-panel.loot-static { animation: none; }
+
+/* Blacksmith: equipped rows pinned at top get a distinct treatment */
+.smith-item.smith-equipped {
+    background: rgba(76, 175, 80, 0.07);
+    border-top-color: rgba(76, 175, 80, 0.4);
+    border-right-color: rgba(76, 175, 80, 0.4);
+    border-bottom-color: rgba(76, 175, 80, 0.4);
+}
+.equipped-badge {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #a5e8a8;
+    border: 1px solid rgba(76, 175, 80, 0.55);
+    border-radius: 3px;
+    padding: 0 0.28rem;
+    margin-right: 0.3rem;
+    vertical-align: middle;
 }

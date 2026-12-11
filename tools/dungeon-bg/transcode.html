@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- tools/dungeon-bg/transcode.html — torch-flame.png を WebP(アルファ付き) に変換するだけのページ
+     使い方: node build.js export page=transcode q=0.9 dest=assets/bg/torch-flame.webp -->
+<html>
+<body>
+<div id="out"></div>
+<script>
+const img = new Image();
+img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0);
+    const q = +(new URLSearchParams(location.search).get("q") || 0.9);
+    document.getElementById("out").textContent = c.toDataURL("image/webp", q);
+};
+img.src = "../../assets/bg/torch-flame.png";
+</script>
+</body>
+</html>

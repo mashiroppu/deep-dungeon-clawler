@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>dungeon hall painter</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}#view{display:block}</style>
+</head><body><canvas id="view"></canvas><pre id="out" style="display:none"></pre>
+<script>
+"use strict";
+/* ==========================================================================
+ * tools/dungeon-bg/hall.html — procedural painter for assets/bg/hall.webp
+ * Deferred-lighting pipeline on Canvas 2D: geometry is drawn into separate
+ * buffers (albedo / base normal / relief height / surface type), then every
+ * pixel is reconstructed into 3D (one-point perspective about VP) and lit by
+ * the two wall torches, a cold glow from the corridor depths and a faint
+ * frontal fill. Composition is built around the game's UI column: the centre
+ * (arch interior) stays dark, the lit set-pieces live on the flanks.
+ * Torch flame base points are a contract with ambience.css: (22%, 40%) and
+ * (78%, 40%) of the 16:9 stage. Flames themselves are NOT painted here — the
+ * animated sprite overlay draws them.
+ *   ?layer=alb|nrm|hgt|typ|lit   debug buffers      ?view=x,y,w,h   crop
+ *   ?export=1&q=0.85             write a WebP data URL into #out
+ * ========================================================================== */
+const Q = new URLSearchParams(location.search);
+const W = 2560, H = 1440;
+const VP = { x: 1280, y: 640 };
+const FLOOR_Y = 1010, CORNICE_Y = 150, CORNICE_H = 34;
+const ARCH = { cx: 1280, spring: 520, rIn: 330, ring: 110 };
+const PK = 1.15;            // pillar front plane scale about VP
+const DZ = 1500;            // world depth: z = DZ * (1 - 1/k)
+const K_END = 0.32;         // corridor depth where it dissolves into the void
+const PILLARS = [
+    { x0: 280, x1: 440, inner: 440, side: 1 },
+    { x0: 2120, x1: 2280, inner: 2120, side: -1 },
+];
+const TORCHES = [{ x: 563, y: 576 }, { x: 1997, y: 576 }];
+const SEED = +(Q.get("seed") || 11);
+const T = { WALL: 1, FLOOR: 2, PFL: 3, PSL: 4, PFR: 5, PSR: 6, TUL: 7, TUR: 8, TUF: 9, TUV: 10, VOID: 11, PROP: 12 };
+
+/* ---------------- RNG / noise ---------------- */
+function mulberry32(a) {
+    return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+}
+function stream(name) {
+    let h = SEED >>> 0;
+    for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0;
+    return mulberry32(h);
+}
+const rr = (r, a, b) => a + (b - a) * r();
+function makeNoise(seed) {
+    const r = mulberry32(seed), p = new Uint8Array(512), perm = [...Array(256).keys()];
+    for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    for (let i = 0; i < 512; i++) p[i] = perm[i & 255];
+    const grad = (h, x, y) => { const g = h & 7, u = g < 4 ? x : y, v = g < 4 ? y : x; return ((g & 1) ? -u : u) + ((g & 2) ? -2 * v : 2 * v); };
+    const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    return (x, y) => {
+        const X = Math.floor(x), Y = Math.floor(y), xf = x - X, yf = y - Y, xi = X & 255, yi = Y & 255;
+        const u = fade(xf), v = fade(yf);
+        const aa = p[p[xi] + yi], ab = p[p[xi] + yi + 1], ba = p[p[xi + 1] + yi], bb = p[p[xi + 1] + yi + 1];
+        const g00 = grad(aa, xf, yf), g10 = grad(ba, xf - 1, yf), g01 = grad(ab, xf, yf - 1), g11 = grad(bb, xf - 1, yf - 1);
+        const x1 = g00 + u * (g10 - g00), x2 = g01 + u * (g11 - g01);
+        return (x1 + v * (x2 - x1)) * 0.36;
+    };
+}
+const NZ = makeNoise(SEED * 7 + 3), NZ2 = makeNoise(SEED * 13 + 5);
+function fbm(x, y, oct = 4, nz = NZ) {
+    let s = 0, a = 1, f = 1, n = 0;
+    for (let i = 0; i < oct; i++) { s += a * nz(x * f, y * f); n += a; a *= 0.5; f *= 2.03; }
+    return s / n;
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+/* ---------------- canvases & multi-buffer drawing ---------------- */
+function mk(w = W, h = H) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+const cA = mk(), cN = mk(), cH = mk(), cT = mk();
+const xA = cA.getContext("2d"), xN = cN.getContext("2d"), xH = cH.getContext("2d"), xT = cT.getContext("2d");
+const LAYERS = [[xA, "alb"], [xN, "nrm"], [xH, "hgt"], [xT, "typ"]];
+const b255 = (v) => Math.round(clamp(v, 0, 1) * 255);
+const rgb = (r, g, b, a = 1) => `rgba(${b255(r)},${b255(g)},${b255(b)},${a})`;
+const gray = (v, a = 1) => rgb(v, v, v, a);
+function nrm(nx, ny, nz) { const l = Math.hypot(nx, ny, nz) || 1; return rgb(nx / l * 0.5 + 0.5, ny / l * 0.5 + 0.5, nz / l * 0.5 + 0.5); }
+const typ = (id, spec = 0.04, z = 0) => `rgb(${id * 20},${b255(spec)},${Math.round(clamp(z / 4, 0, 255))})`;
+// Fill one path into several buffers. `s[key]` is a fill style or (ctx) => style.
+function shape(path, s, opt = {}) {
+    for (const [ctx, key] of LAYERS) {
+        const f = s[key];
+        if (f === undefined) continue;
+        ctx.save();
+        if (opt.blur && key === "hgt") ctx.filter = `blur(${opt.blur}px)`;
+        ctx.beginPath(); path(ctx);
+        ctx.fillStyle = typeof f === "function" ? f(ctx) : f;
+        ctx.fill(opt.rule || "nonzero");
+        ctx.restore();
+    }
+}
+function stroke(path, s, width, opt = {}) {
+    for (const [ctx, key] of LAYERS) {
+        const f = s[key];
+        if (f === undefined) continue;
+        ctx.save();
+        if (opt.blur && key === "hgt") ctx.filter = `blur(${opt.blur}px)`;
+        ctx.lineCap = opt.cap || "round"; ctx.lineJoin = "round";
+        ctx.lineWidth = key === "hgt" && opt.hw ? opt.hw : width;
+        ctx.beginPath(); path(ctx);
+        ctx.strokeStyle = typeof f === "function" ? f(ctx) : f;
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+const polyPath = (pts) => (c) => { c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); };
+const P = (x, y, k) => [VP.x + (x - VP.x) * k, VP.y + (y - VP.y) * k];
+
+// Hand-cut stone outline: chamfered corners + jittered edges
+function stonePoly(r, x, y, w, h, rough = 1) {
+    const c = () => rr(r, 2, 9) * rough, j = () => rr(r, -1.6, 1.6) * rough, pts = [];
+    const tl = [c(), c()], tr = [c(), c()], br = [c(), c()], bl = [c(), c()];
+    const edge = (ax, ay, bx, by, n) => { for (let i = 1; i < n; i++) { const t = i / n; pts.push([ax + (bx - ax) * t + j(), ay + (by - ay) * t + j()]); } };
+    pts.push([x + tl[0], y]); edge(x + tl[0], y, x + w - tr[0], y, 3); pts.push([x + w - tr[0], y]);
+    pts.push([x + w, y + tr[1]]); edge(x + w, y + tr[1], x + w, y + h - br[1], 2); pts.push([x + w, y + h - br[1]]);
+    pts.push([x + w - br[0], y + h]); edge(x + w - br[0], y + h, x + bl[0], y + h, 3); pts.push([x + bl[0], y + h]);
+    pts.push([x, y + h - bl[1]]); edge(x, y + h - bl[1], x, y + tl[1], 2); pts.push([x, y + tl[1]]);
+    return pts;
+}
+// Same idea for an arbitrary quad (perspective faces): jitter + corner chamfers
+function quadStone(r, q, rough = 1) {
+    const pts = [];
+    for (let i = 0; i < 4; i++) {
+        const a = q[i], b = q[(i + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const ch = Math.min(len * 0.2, rr(r, 2, 7) * rough) / len;
+        const n = Math.max(2, Math.round(len / 60));
+        for (let s = 0; s <= n; s++) {
+            const t = ch + (1 - 2 * ch) * s / n;
+            pts.push([a[0] + (b[0] - a[0]) * t + rr(r, -1.3, 1.3) * rough, a[1] + (b[1] - a[1]) * t + rr(r, -1.3, 1.3) * rough]);
+        }
+    }
+    return pts;
+}
+function insetPoly(pts, d) {
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    return pts.map(([x, y]) => { const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1; return [x - dx / l * d, y - dy / l * d]; });
+}
+// Slate stone albedo with occasional moss/warm variants
+function stoneColor(r, dim = 1, lo = 0.34, hi = 0.47) {
+    const v = rr(r, lo, hi) * dim, t = r();
+    if (t < 0.13) return [v * 0.86, v * 0.97, v * 0.94];
+    if (t < 0.25) return [v * 0.99, v * 0.94, v * 0.9];
+    return [v * 0.88, v * 0.95, v * 1.07];
+}
+const cracks = [];  // drawn into albedo/height after the bevel blur
+function addCrack(r, x, y, w, h) {
+    const pts = []; let px = x + rr(r, 0.1, 0.9) * w, py = y + (r() < 0.5 ? 2 : h - 2);
+    let ang = py < y + h / 2 ? rr(r, 0.9, 2.2) : rr(r, -2.2, -0.9);
+    pts.push([px, py]);
+    const n = 2 + Math.floor(r() * 3), step = Math.min(w, h) * rr(r, 0.1, 0.2);
+    for (let i = 0; i < n; i++) { ang += rr(r, -0.42, 0.42); px += Math.cos(ang) * step; py += Math.sin(ang) * step; pts.push([px, py]); }
+    cracks.push({ pts, w: rr(r, 0.9, 1.35) });
+}
+
+/* ---------------- 1. back wall ---------------- */
+function stoneBlock(r, x, y, w, h, dim, gap = 7) {
+    const pts = stonePoly(r, x + gap / 2, y + gap / 2, w - gap, h - gap, 1);
+    const [cr, cg, cb] = stoneColor(r, dim);
+    shape(polyPath(pts), {
+        alb: rgb(cr, cg, cb),
+        nrm: nrm(rr(r, -0.17, 0.17), rr(r, -0.17, 0.17), 1),
+        hgt: gray(rr(r, 0.74, 0.95)),
+        typ: typ(T.WALL, 0.05),
+    });
+    if (r() < 0.22 && w > 60) addCrack(r, x + gap, y + gap, w - 2 * gap, h - 2 * gap);
+}
+function drawWall() {
+    const r = stream("wall");
+    shape((c) => c.rect(0, 0, W, FLOOR_Y + 2), { alb: rgb(0.13, 0.14, 0.165), nrm: nrm(0, 0, 1), hgt: gray(0.18), typ: typ(T.WALL, 0.02) });
+    // main wall: exactly 9 courses between the cornice and the floor
+    const hs = Array.from({ length: 9 }, () => rr(r, 0.85, 1.15)), sum = hs.reduce((a, b) => a + b, 0);
+    let y = FLOOR_Y;
+    for (const hv of hs) {
+        const h = hv / sum * (FLOOR_Y - CORNICE_Y), y0 = y - h;
+        let x = -rr(r, 0, 220);
+        while (x < W) { const w = rr(r, 150, 300); stoneBlock(r, x, y0, w, h, 1); x += w; }
+        y = y0;
+    }
+    // upper wall above the cornice: smaller, darker courses fading into the vault
+    y = CORNICE_Y - CORNICE_H;
+    while (y > -20) {
+        const h = rr(r, 58, 76), y0 = y - h;
+        let x = -rr(r, 0, 180);
+        while (x < W) { const w = rr(r, 110, 230); stoneBlock(r, x, y0, w, h, 0.7); x += w; }
+        y = y0;
+    }
+    // cornice: long dressed blocks + the underside lip (faces down -> catches torchlight)
+    let x = -rr(r, 0, 300);
+    while (x < W) {
+        const w = rr(r, 320, 520);
+        const pts = stonePoly(r, x + 3, CORNICE_Y - CORNICE_H + 3, w - 6, CORNICE_H - 6, 0.45);
+        const [cr, cg, cb] = stoneColor(r, 1.05, 0.4, 0.48);
+        shape(polyPath(pts), { alb: rgb(cr, cg, cb), nrm: nrm(rr(r, -0.05, 0.05), -0.18, 1), hgt: gray(1), typ: typ(T.WALL, 0.05) });
+        x += w;
+    }
+    shape((c) => c.rect(0, CORNICE_Y - 3, W, 12), { alb: rgb(0.36, 0.38, 0.42), nrm: nrm(0, 0.85, 0.52), hgt: gray(0.62), typ: typ(T.WALL, 0.04) });
+}
+
+/* ---------------- 2. the great arch + corridor ---------------- */
+function archOpeningPath(c) {
+    const { cx, spring, rIn } = ARCH;
+    c.moveTo(cx - rIn, FLOOR_Y + 2); c.lineTo(cx - rIn, spring); c.arc(cx, spring, rIn, Math.PI, Math.PI * 2); c.lineTo(cx + rIn, FLOOR_Y + 2); c.closePath();
+}
+function drawCorridor() {
+    const r = stream("corridor"), { cx, spring, rIn } = ARCH;
+    const xl = cx - rIn, xr = cx + rIn;
+    for (const [ctx] of LAYERS) { ctx.save(); ctx.beginPath(); archOpeningPath(ctx); ctx.clip(); }
+    shape((c) => c.rect(xl - 10, 0, 2 * rIn + 20, FLOOR_Y + 10), { alb: rgb(0.02, 0.025, 0.035), nrm: nrm(0, 0, 1), hgt: gray(0), typ: typ(T.VOID) });
+    const ks = []; for (let j = 0; ; j++) { const k = 1 / (1 + j * 0.27); if (k < K_END) break; ks.push(k); } ks.push(K_END);
+    // side walls: courses converge to VP
+    const courseY = [spring, spring + 98, spring + 196, spring + 294, spring + 392, FLOOR_Y];
+    for (const [px, id, sx] of [[xl, T.TUL, 1], [xr, T.TUR, -1]]) {
+        for (let ci = 0; ci < courseY.length - 1; ci++) {
+            for (let j = 0; j < ks.length - 1; j++) {
+                const ka = ks[j], kb = ks[j + 1];
+                const q = [P(px, courseY[ci], ka), P(px, courseY[ci], kb), P(px, courseY[ci + 1], kb), P(px, courseY[ci + 1], ka)];
+                const [cr, cg, cb] = stoneColor(r, 0.9);
+                shape(polyPath(quadStone(r, insetPoly(q, 2.5 * ka), 0.6)), { alb: rgb(cr, cg, cb), nrm: nrm(sx + rr(r, -0.12, 0.12), rr(r, -0.12, 0.12), 0.25), hgt: gray(rr(r, 0.75, 0.92)), typ: typ(id, 0.04) });
+            }
+        }
+    }
+    // corridor floor slabs
+    for (let j = 0; j < ks.length - 1; j++) {
+        const ka = ks[j], kb = ks[j + 1];
+        let x = xl - rr(r, 0, 120);
+        while (x < xr) {
+            const w = rr(r, 140, 230), xa = Math.max(xl, x), xb = Math.min(xr, x + w);
+            if (xb - xa > 20) {
+                const q = [P(xa, FLOOR_Y, ka), P(xb, FLOOR_Y, ka), P(xb, FLOOR_Y, kb), P(xa, FLOOR_Y, kb)];
+                const [cr, cg, cb] = stoneColor(r, 0.85, 0.3, 0.4);
+                shape(polyPath(quadStone(r, insetPoly(q, 2.2 * ka), 0.5)), { alb: rgb(cr, cg, cb), nrm: nrm(rr(r, -0.1, 0.1), -0.92, 0.38), hgt: gray(rr(r, 0.75, 0.92)), typ: typ(T.TUF, 0.18) });
+            }
+            x += w;
+        }
+    }
+    // barrel vault: ring segments between depths
+    const NV = 11;
+    for (let j = 0; j < ks.length - 1; j++) {
+        const ka = ks[j], kb = ks[j + 1], [ax, ay] = P(cx, spring, ka), [bx, by] = P(cx, spring, kb);
+        for (let i = 0; i < NV; i++) {
+            const t0 = Math.PI + (i + 0.04) * Math.PI / NV, t1 = Math.PI + (i + 0.96) * Math.PI / NV, pts = [];
+            for (let s = 0; s <= 4; s++) { const t = t0 + (t1 - t0) * s / 4; pts.push([ax + Math.cos(t) * rIn * ka, ay + Math.sin(t) * rIn * ka]); }
+            for (let s = 4; s >= 0; s--) { const t = t0 + (t1 - t0) * s / 4; pts.push([bx + Math.cos(t) * rIn * kb, by + Math.sin(t) * rIn * kb]); }
+            const [cr, cg, cb] = stoneColor(r, 0.85);
+            shape(polyPath(pts), { alb: rgb(cr, cg, cb), nrm: nrm(0, 0.9, 0.3), hgt: gray(rr(r, 0.75, 0.92)), typ: typ(T.TUV, 0.04) });
+        }
+    }
+    // far opening dissolves into the void
+    const [fx, fy] = P(cx, spring, K_END), fr = rIn * K_END, fb = P(cx, FLOOR_Y, K_END)[1];
+    shape((c) => { c.moveTo(fx - fr, fb); c.lineTo(fx - fr, fy); c.arc(fx, fy, fr, Math.PI, Math.PI * 2); c.lineTo(fx + fr, fb); c.closePath(); },
+        { alb: rgb(0.02, 0.025, 0.035), nrm: nrm(0, 0, 1), hgt: gray(0), typ: typ(T.VOID) });
+    for (const [ctx] of LAYERS) ctx.restore();
+}
+function drawArchRing() {
+    const r = stream("arch"), { cx, spring, rIn, ring } = ARCH;
+    const N = 15, D = Math.PI / N;
+    for (let i = 0; i < N; i++) {
+        const key = i === (N - 1) / 2;
+        const rOut = rIn + ring + (key ? 30 : rr(r, -6, 9));
+        const ga = 4 / rIn, t0 = Math.PI + i * D + ga, t1 = Math.PI + (i + 1) * D - ga, pts = [];
+        const kw = key ? D * 0.12 : 0, rI = rIn - (key ? 8 : 0);
+        for (let s = 0; s <= 5; s++) { const t = t0 + (t1 - t0) * s / 5; pts.push([cx + Math.cos(t) * rI, spring + Math.sin(t) * rI]); }
+        for (let s = 5; s >= 0; s--) { const t = t0 - kw + (t1 - t0 + 2 * kw) * s / 5; pts.push([cx + Math.cos(t) * rOut + rr(r, -1.2, 1.2), spring + Math.sin(t) * rOut + rr(r, -1.2, 1.2)]); }
+        shape(polyPath(pts), { alb: rgb(0.11, 0.12, 0.14), hgt: gray(0.12) });
+        const sp = insetPoly(pts, 3.5);
+        const [cr, cg, cb] = stoneColor(r, 1.08, 0.4, 0.49);
+        const mid = (t0 + t1) / 2;
+        shape(polyPath(sp), { alb: rgb(cr, cg, cb), nrm: nrm(Math.cos(mid) * 0.12 + rr(r, -0.06, 0.06), Math.sin(mid) * 0.12, 1), hgt: gray(key ? 1 : rr(r, 0.9, 0.98)), typ: typ(T.WALL, 0.06) });
+        if (r() < 0.25) { const bx = Math.min(...sp.map((p) => p[0])), by = Math.min(...sp.map((p) => p[1])); addCrack(r, bx + 10, by + 10, 60, 50); }
+    }
+    // jamb quoins: alternating long/short below the springline
+    const qh = (FLOOR_Y - spring) / 5;
+    for (const side of [-1, 1]) {
+        for (let q = 0; q < 5; q++) {
+            const w = q % 2 === 0 ? ring + 30 : ring - 14, y0 = spring + q * qh;
+            const x0 = side < 0 ? cx - rIn - w : cx + rIn;
+            shape((c) => c.rect(x0 - 2, y0, w + 4, qh), { alb: rgb(0.11, 0.12, 0.14), hgt: gray(0.12) });
+            const pts = stonePoly(r, x0 + 3, y0 + 3.5, w - 6, qh - 7, 0.6);
+            const [cr, cg, cb] = stoneColor(r, 1.06, 0.4, 0.49);
+            shape(polyPath(pts), { alb: rgb(cr, cg, cb), nrm: nrm(rr(r, -0.1, 0.1), rr(r, -0.1, 0.1), 1), hgt: gray(rr(r, 0.9, 0.98)), typ: typ(T.WALL, 0.06) });
+        }
+        // impost block at the springline
+        const ix0 = side < 0 ? cx - rIn - ring - 30 : cx + rIn - 14, iw = ring + 44;
+        const ip = stonePoly(r, ix0, spring - 22, iw, 26, 0.4);
+        const [cr, cg, cb] = stoneColor(r, 1.1, 0.42, 0.48);
+        shape(polyPath(ip), { alb: rgb(cr, cg, cb), nrm: nrm(0, -0.25, 1), hgt: gray(1), typ: typ(T.WALL, 0.06) });
+        shape((c) => c.rect(ix0 + 4, spring + 3, iw - 8, 7), { alb: rgb(0.3, 0.32, 0.36), nrm: nrm(0, 0.85, 0.5), hgt: gray(0.7), typ: typ(T.WALL, 0.04) });
+    }
+}
+
+/* ---------------- 3. floor ---------------- */
+function drawFloor() {
+    const r = stream("floor");
+    shape((c) => c.rect(0, FLOOR_Y, W, H - FLOOR_Y), { alb: rgb(0.09, 0.095, 0.11), nrm: nrm(0, -0.92, 0.38), hgt: gray(0.15), typ: typ(T.FLOOR, 0.1) });
+    for (let n = 0; n < 7; n++) {
+        const ka = 1 / (1 - (n + 0.02) * 0.1), kb = 1 / (1 - (n + 0.98) * 0.1);
+        if (P(0, FLOOR_Y, ka)[1] > H) break;
+        let x = -rr(r, 0, 260) - 900;
+        while (x < W + 900) {
+            const w = rr(r, 190, 300);
+            const q = [P(x + 3, FLOOR_Y, ka), P(x + w - 3, FLOOR_Y, ka), P(x + w - 3, FLOOR_Y, kb), P(x + 3, FLOOR_Y, kb)];
+            if ((q[1][0] > -40 && q[0][0] < W + 40) || (q[2][0] > -40 && q[3][0] < W + 40)) {
+                const [cr, cg, cb] = stoneColor(r, 0.92, 0.3, 0.42);
+                shape(polyPath(quadStone(r, q, 0.8 * ka)), { alb: rgb(cr, cg, cb), nrm: nrm(rr(r, -0.12, 0.12), -0.92 + rr(r, -0.08, 0.08), 0.38), hgt: gray(rr(r, 0.74, 0.9)), typ: typ(T.FLOOR, 0.14) });
+                if (r() < 0.16) { const bx = Math.min(q[0][0], q[3][0]), by = q[0][1]; addCrack(r, bx + 8, by + 4, Math.max(30, (q[1][0] - q[0][0]) * 0.9), Math.max(16, q[3][1] - q[0][1] - 8)); }
+            }
+            x += w;
+        }
+    }
+}
+
+/* ---------------- 4. pillars + banners ---------------- */
+function drawPillar(pi) {
+    const pl = PILLARS[pi], r = stream("pillar" + pi);
+    const front = pi === 0 ? T.PFL : T.PFR, sideT = pi === 0 ? T.PSL : T.PSR;
+    const fx0 = P(pl.x0, 0, PK)[0], fx1 = P(pl.x1, 0, PK)[0];
+    const yTopW = -260, zF = DZ * (1 - 1 / PK);
+    const cy = [FLOOR_Y];
+    while (cy[cy.length - 1] > yTopW) cy.push(cy[cy.length - 1] - rr(r, 96, 118));
+    // inner side face (visible toward the centre)
+    const sx = pl.inner;
+    shape(polyPath([P(sx, yTopW - 200, PK), P(sx, yTopW - 200, 1), P(sx, FLOOR_Y, 1), P(sx, FLOOR_Y, PK)]),
+        { alb: rgb(0.1, 0.105, 0.12), nrm: nrm(pl.side, 0, 0.25), hgt: gray(0.15), typ: typ(sideT, 0.03) });
+    for (let i = 0; i < cy.length - 1; i++) {
+        const q = [P(sx, cy[i + 1], PK), P(sx, cy[i + 1], 1), P(sx, cy[i], 1), P(sx, cy[i], PK)];
+        const [cr, cg, cb] = stoneColor(r, 1, 0.37, 0.47);
+        shape(polyPath(quadStone(r, insetPoly(q, 3.5), 0.8)), { alb: rgb(cr, cg, cb), nrm: nrm(pl.side + rr(r, -0.1, 0.1), rr(r, -0.12, 0.12), 0.25), hgt: gray(rr(r, 0.78, 0.95)), typ: typ(sideT, 0.05) });
+    }
+    // front face
+    const yF = (yw) => P(0, yw, PK)[1];
+    shape((c) => c.rect(fx0, yF(yTopW - 200), fx1 - fx0, yF(FLOOR_Y) - yF(yTopW - 200)), { alb: rgb(0.1, 0.105, 0.12), nrm: nrm(0, 0, 1), hgt: gray(0.15), typ: typ(front, 0.03) });
+    for (let i = 0; i < cy.length - 1; i++) {
+        const y0 = yF(cy[i + 1]), y1 = yF(cy[i]);
+        const split = i % 2 ? rr(r, 0.35, 0.65) : 0;
+        const parts = split ? [[fx0, fx0 + (fx1 - fx0) * split], [fx0 + (fx1 - fx0) * split, fx1]] : [[fx0, fx1]];
+        for (const [a, b] of parts) {
+            const pts = stonePoly(r, a + 4, y0 + 4, b - a - 8, y1 - y0 - 8, 1);
+            const [cr, cg, cb] = stoneColor(r, 1, 0.37, 0.47);
+            shape(polyPath(pts), { alb: rgb(cr, cg, cb), nrm: nrm(rr(r, -0.15, 0.15), rr(r, -0.15, 0.15), 1), hgt: gray(rr(r, 0.78, 0.95)), typ: typ(front, 0.05) });
+            if (r() < 0.2) addCrack(r, a + 10, y0 + 10, b - a - 20, y1 - y0 - 20);
+        }
+    }
+    // plinth (wider base) and capital (aligned with the cornice)
+    const band = (ywTop, ywBot, grow, faceDown) => {
+        const y0 = yF(ywTop), y1 = yF(ywBot), a = fx0 - grow, b = fx1 + grow;
+        const pts = stonePoly(r, a, y0, b - a, y1 - y0, 0.5);
+        const [cr, cg, cb] = stoneColor(r, 1.08, 0.42, 0.48);
+        shape(polyPath(pts), { alb: rgb(cr, cg, cb), nrm: nrm(0, faceDown ? 0.2 : -0.2, 1), hgt: gray(1), typ: typ(front, 0.05) });
+        const ly = faceDown ? y1 - 2 : y0 - 8;
+        shape((c) => c.rect(a + 3, ly, b - a - 6, 10), { alb: rgb(0.34, 0.36, 0.4), nrm: nrm(0, faceDown ? 0.85 : -0.85, 0.5), hgt: gray(0.8), typ: typ(front, 0.04) });
+    };
+    band(FLOOR_Y - 80, FLOOR_Y, 16, false);
+    band(CORNICE_Y - CORNICE_H, CORNICE_Y, 14, true);
+    drawBanner(pi, fx0, fx1, zF);
+}
+function drawBanner(pi, fx0, fx1, zF) {
+    const r = stream("banner" + pi);
+    const bx0 = fx0 + 20, bx1 = fx1 - 20, top = 178, bot = 790 + rr(r, -20, 20), notch = bot - rr(r, 60, 80);
+    const bw = bx1 - bx0, z = zF + 9;
+    // ragged outline (swallowtail + torn notches)
+    const pts = [[bx0, top], [bx1, top]];
+    for (let s = 1; s <= 8; s++) pts.push([bx1 + Math.sin(s * 1.3) * 2.5, top + (bot - top) * s / 8]);
+    for (let s = 0; s <= 14; s++) {
+        const t = s / 14, x = bx1 - bw * t;
+        const yb = (t < 0.5 ? bot + (notch - bot) * (t / 0.5) : notch + (bot - notch) * ((t - 0.5) / 0.5)) + rr(r, -9, 9) + (r() < 0.18 ? -rr(r, 20, 44) : 0);
+        pts.push([x, yb]);
+    }
+    for (let s = 7; s >= 1; s--) pts.push([bx0 + Math.sin(s * 1.7) * 2.5, top + (bot - top) * s / 8]);
+    const folds = (ctx, a, b) => {
+        const g = ctx.createLinearGradient(bx0, 0, bx1, 0);
+        for (let s = 0; s <= 20; s++) { const t = s / 20, f = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 3.5 + 0.6); g.addColorStop(t, gray(a + (b - a) * f)); }
+        return g;
+    };
+    const cloth = (ctx) => { const g = ctx.createLinearGradient(0, top, 0, bot); g.addColorStop(0, rgb(0.54, 0.12, 0.14)); g.addColorStop(0.7, rgb(0.45, 0.1, 0.12)); g.addColorStop(1, rgb(0.34, 0.08, 0.1)); return g; };
+    shape(polyPath(pts), { alb: cloth, nrm: nrm(0, 0, 1), hgt: (ctx) => folds(ctx, 0.35, 0.95), typ: typ(T.PROP, 0.06, z) }, { blur: 1.5 });
+    // gold trim + emblem (an arch-gate with descending chevrons: "the deep")
+    const gold = rgb(0.8, 0.61, 0.27), cxm = (bx0 + bx1) / 2;
+    for (const ctx of [xA, xT, xH]) { ctx.save(); ctx.beginPath(); polyPath(pts)(ctx); ctx.clip(); }
+    const trim = { alb: gold, typ: typ(T.PROP, 0.5, z), hgt: gray(1) };
+    stroke((c) => { c.moveTo(bx0 + 11, top + 22); c.lineTo(bx0 + 11, bot + 40); }, trim, 4, { cap: "butt" });
+    stroke((c) => { c.moveTo(bx1 - 11, top + 22); c.lineTo(bx1 - 11, bot + 40); }, trim, 4, { cap: "butt" });
+    stroke((c) => { c.moveTo(bx0, top + 24); c.lineTo(bx1, top + 24); }, trim, 5, { cap: "butt" });
+    const ey = top + 150, er = bw * 0.28;
+    stroke((c) => { c.moveTo(cxm - er, ey + er * 1.25); c.lineTo(cxm - er, ey); c.arc(cxm, ey, er, Math.PI, Math.PI * 2); c.lineTo(cxm + er, ey + er * 1.25); }, trim, 5);
+    stroke((c) => { c.moveTo(cxm - er * 0.55, ey + er * 0.05); c.lineTo(cxm, ey + er * 0.6); c.lineTo(cxm + er * 0.55, ey + er * 0.05); }, trim, 5);
+    stroke((c) => { c.moveTo(cxm - er * 0.55, ey + er * 0.55); c.lineTo(cxm, ey + er * 1.1); c.lineTo(cxm + er * 0.55, ey + er * 0.55); }, trim, 5);
+    for (const ctx of [xA, xT, xH]) ctx.restore();
+    // iron hanging rod with finials and rings
+    const rod = { alb: rgb(0.2, 0.2, 0.23), nrm: nrm(0, 0, 1), hgt: gray(1), typ: typ(T.PROP, 0.55, z + 4) };
+    stroke((c) => { c.moveTo(fx0 + 8, top - 2); c.lineTo(fx1 - 8, top - 2); }, rod, 8, { blur: 1.5 });
+    for (const ex of [fx0 + 8, fx1 - 8]) shape((c) => c.arc(ex, top - 2, 8, 0, Math.PI * 2), rod, { blur: 1.5 });
+    for (let s = 0; s < 5; s++) { const rx = bx0 + 8 + (bw - 16) * s / 4; stroke((c) => c.ellipse(rx, top + 2, 5, 7, 0, 0, Math.PI * 2), rod, 2.5, { blur: 0.8 }); }
+}
+
+/* ---------------- 5. torch sconces + chains ---------------- */
+function drawSconce(tx, ty) {
+    // iron is flat-shaded, brass warm and specular; z lifts the prop toward the torch light
+    const iron = (z, sp = 0.4) => ({ alb: rgb(0.2, 0.2, 0.23), nrm: nrm(0, 0, 1), hgt: gray(1), typ: typ(T.PROP, sp, z) });
+    const brass = (z, sp = 0.9) => ({ alb: rgb(0.78, 0.58, 0.26), nrm: nrm(0, 0, 1), hgt: gray(1), typ: typ(T.PROP, sp, z) });
+    const cyl = (x0, x1) => (c) => { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, gray(0.3)); g.addColorStop(0.45, gray(1)); g.addColorStop(1, gray(0.3)); return g; };
+    // shield-shaped back plate with a recessed inner panel and rivets
+    shape((c) => { c.moveTo(tx - 30, ty + 58); c.lineTo(tx + 30, ty + 58); c.lineTo(tx + 30, ty + 118); c.quadraticCurveTo(tx + 30, ty + 148, tx, ty + 158); c.quadraticCurveTo(tx - 30, ty + 148, tx - 30, ty + 118); c.closePath(); }, { ...iron(6, 0.35), hgt: gray(0.85) }, { blur: 2 });
+    shape((c) => { c.moveTo(tx - 24, ty + 64); c.lineTo(tx + 24, ty + 64); c.lineTo(tx + 24, ty + 116); c.quadraticCurveTo(tx + 24, ty + 140, tx, ty + 149); c.quadraticCurveTo(tx - 24, ty + 140, tx - 24, ty + 116); c.closePath(); }, { ...iron(9, 0.3), alb: rgb(0.16, 0.16, 0.185), hgt: gray(0.7) }, { blur: 1.5 });
+    for (const [dx, dy] of [[-19, 70], [19, 70], [-19, 122], [19, 122]]) shape((c) => c.arc(tx + dx, ty + dy, 4.4, 0, Math.PI * 2), { ...iron(12, 0.8), hgt: gray(1) }, { blur: 0.8 });
+    // scrollwork curling off the plate sides
+    for (const sg of [-1, 1]) stroke((c) => { c.moveTo(tx + sg * 4, ty + 72); c.bezierCurveTo(tx + sg * 30, ty + 74, tx + sg * 38, ty + 56, tx + sg * 26, ty + 48); c.bezierCurveTo(tx + sg * 16, ty + 42, tx + sg * 12, ty + 52, tx + sg * 19, ty + 55); }, iron(26, 0.5), 5.5, { blur: 1 });
+    // sweeping arm reaching out to the cup
+    stroke((c) => { c.moveTo(tx, ty + 84); c.bezierCurveTo(tx + 24, ty + 66, tx - 20, ty + 52, tx, ty + 34); }, iron(36, 0.55), 12, { blur: 1.6 });
+    // funnel cup: wide lip narrowing to a stem, brass rim catching the flame light
+    shape(polyPath([[tx - 24, ty + 22], [tx + 24, ty + 22], [tx + 10, ty + 52], [tx - 10, ty + 52]]), { ...iron(52, 0.5), hgt: cyl(tx - 24, tx + 24) }, { blur: 1 });
+    shape((c) => c.roundRect(tx - 26, ty + 15, 52, 12, 5), { ...brass(56), hgt: cyl(tx - 26, tx + 26) }, { blur: 0.8 });
+    shape((c) => c.ellipse(tx, ty + 21, 25, 6.5, 0, 0, Math.PI * 2), { ...brass(58), alb: rgb(0.86, 0.66, 0.32), nrm: nrm(0, -0.8, 0.6) });
+    shape((c) => c.roundRect(tx - 8, ty + 48, 16, 10, 3), { ...iron(50, 0.4), hgt: cyl(tx - 8, tx + 8) });
+    // torch shaft rising out of the cup into the charred, cloth-wrapped head the flame sits on
+    shape(polyPath([[tx - 8, ty + 4], [tx + 8, ty + 4], [tx + 6, ty + 22], [tx - 6, ty + 22]]), { alb: rgb(0.32, 0.2, 0.11), nrm: nrm(0, 0, 1), hgt: cyl(tx - 8, tx + 8), typ: typ(T.PROP, 0.12, 60) });
+    shape((c) => c.roundRect(tx - 12, ty - 12, 24, 20, 6), { alb: rgb(0.1, 0.08, 0.065), nrm: nrm(0, 0, 1), hgt: cyl(tx - 12, tx + 12), typ: typ(T.PROP, 0.05, 62) });
+    for (let i = 0; i < 3; i++) stroke((c) => { c.moveTo(tx - 12, ty - 7 + i * 6); c.lineTo(tx + 12, ty - 4 + i * 6); }, { alb: rgb(0.05, 0.04, 0.035), hgt: gray(0.4) }, 2);
+}
+function drawChain(ax, ay, bx, by, sag) {
+    const pt = (t) => [ax + (bx - ax) * t, ay + (by - ay) * t + sag * 4 * t * (1 - t)];
+    let len = 0, p = pt(0);
+    for (let i = 1; i <= 50; i++) { const q = pt(i / 50); len += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
+    const n = Math.floor(len / 13);
+    const iron = { alb: rgb(0.17, 0.17, 0.19), nrm: nrm(0, 0, 1), hgt: gray(1), typ: typ(T.PROP, 0.6, 38) };
+    for (let i = 0; i <= n; i++) {
+        const t = i / n, [x, y] = pt(t), [x2, y2] = pt(Math.min(1, t + 0.01)), a = Math.atan2(y2 - y, x2 - x);
+        if (i % 2 === 0) stroke((c) => c.ellipse(x, y, 9.5, 5.5, a, 0, Math.PI * 2), iron, 3.2, { blur: 0.9 });
+        else stroke((c) => { c.moveTo(x - Math.cos(a) * 9, y - Math.sin(a) * 9); c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); }, iron, 4.2, { blur: 0.9 });
+    }
+    for (const [x, y] of [[ax, ay], [bx, by]]) {
+        shape((c) => c.roundRect(x - 9, y - 12, 18, 24, 4), { ...iron, typ: typ(T.PROP, 0.4, 6) }, { blur: 1.5 });
+        stroke((c) => c.arc(x, y + 6, 7, 0, Math.PI * 2), iron, 3, { blur: 0.9 });
+    }
+}
+
+/* ---------------- render geometry ---------------- */
+const t0 = performance.now();
+drawWall();
+drawArchRing();
+drawCorridor();
+drawFloor();
+for (let i = 0; i < 2; i++) drawPillar(i);
+// relief bevels: one global blur over the masonry height map (props carry their own)
+{ const t = mk(), c = t.getContext("2d"); c.filter = "blur(2.6px)"; c.drawImage(cH, 0, 0); xH.clearRect(0, 0, W, H); xH.drawImage(t, 0, 0); }
+for (const { pts, w } of cracks) {
+    const pth = (c) => { c.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) c.lineTo(q[0], q[1]); };
+    stroke(pth, { alb: rgb(0.06, 0.065, 0.075, 0.55), hgt: gray(0.25) }, w, { hw: w + 1 });
+    xA.save(); xA.translate(0.8, 1.6); stroke(pth, { alb: rgb(0.66, 0.7, 0.76, 0.3) }, w * 0.7); xA.restore();
+}
+for (const t of TORCHES) drawSconce(t.x, t.y);
+drawChain(458, 248, 828, 300, 112);
+drawChain(2102, 252, 1732, 296, 124);
+const tGeo = performance.now();
+
+/* ---------------- read buffers ---------------- */
+const N = W * H;
+const dA = xA.getImageData(0, 0, W, H).data, dN = xN.getImageData(0, 0, W, H).data, dH = xH.getImageData(0, 0, W, H).data, dT = xT.getImageData(0, 0, W, H).data;
+const alb = new Float32Array(N * 3), hgt = new Float32Array(N), tid = new Uint8Array(N), spec = new Float32Array(N), pz = new Float32Array(N);
+for (let i = 0; i < N; i++) {
+    const x = i % W, y = (i / W) | 0, j = i * 4;
+    // albedo texture: broad mottling + fine grain + damp darkening near the floor line
+    const mott = fbm(x / 210, y / 210, 3), grain = NZ2(x / 3.1, y / 3.1);
+    const damp = y <= FLOOR_Y ? 1 - 0.18 * smooth(FLOOR_Y - 190, FLOOR_Y, y) * (0.6 + 0.4 * fbm(x / 60, y / 40, 2)) : 1;
+    const m = (0.9 + 0.2 * (mott * 0.5 + 0.5) + 0.05 * grain) * damp;
+    alb[i * 3] = dA[j] / 255 * m; alb[i * 3 + 1] = dA[j + 1] / 255 * m; alb[i * 3 + 2] = dA[j + 2] / 255 * m;
+    hgt[i] = dH[j] / 255 + fbm(x / 9, y / 9, 3, NZ2) * 0.05 + fbm(x / 34, y / 34, 2) * 0.05;
+    tid[i] = Math.round(dT[j] / 20); spec[i] = dT[j + 1] / 255; pz[i] = dT[j + 2] * 4;
+}
+const tBuf = performance.now();
+
+/* ---------------- lighting ---------------- */
+const LIGHTS = [
+    ...TORCHES.map((t) => ({ x: t.x, y: t.y - 28, z: 70, c: [1.0, 0.6, 0.27], I: 2.4, R: 320, Rmax: 2300, bounce: 0.16, Rb: 720, shadow: true })),
+    { x: 1280, y: 880, z: -3600, c: [0.3, 0.68, 1.0], I: 1.4, R: 1300, Rmax: 4200 },
+];
+const FILL = (() => { const v = [0.18, -0.38, 1], l = Math.hypot(...v); return { d: v.map((a) => a / l), c: [0.2, 0.28, 0.44], I: 0.75 }; })();
+const AMB_UP = [0.1, 0.135, 0.21], AMB_DN = [0.05, 0.06, 0.09];
+const FOG = [0.012, 0.025, 0.04];
+// box-blurred height for cavity AO
+const hb = (() => {
+    const tmp = new Float32Array(N), o = new Float32Array(N), R = 7, D = 2 * R + 1;
+    for (let y = 0; y < H; y++) { let s = 0; for (let x = -R; x <= R; x++) s += hgt[y * W + clamp(x, 0, W - 1)]; for (let x = 0; x < W; x++) { tmp[y * W + x] = s / D; s += hgt[y * W + Math.min(W - 1, x + R + 1)] - hgt[y * W + Math.max(0, x - R)]; } }
+    for (let x = 0; x < W; x++) { let s = 0; for (let y = -R; y <= R; y++) s += tmp[clamp(y, 0, H - 1) * W + x]; for (let y = 0; y < H; y++) { o[y * W + x] = s / D; s += tmp[Math.min(H - 1, y + R + 1) * W + x] - tmp[Math.max(0, y - R) * W + x]; } }
+    return o;
+})();
+const lit = new Float32Array(N * 3);
+const propH = new Float32Array(N).fill(-1);
+for (let i = 0; i < N; i++) if (tid[i] === T.PROP) propH[i] = pz[i];
+const BUMP = +(Q.get("bump") || 7.5);
+for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x, t = tid[i];
+        if (t === T.VOID || t === 0) { lit[i * 3] = FOG[0]; lit[i * 3 + 1] = FOG[1]; lit[i * 3 + 2] = FOG[2]; continue; }
+        // world position by surface type
+        let X = x, Y = y, Z = 0, k;
+        switch (t) {
+            case T.FLOOR: case T.TUF: k = Math.max(0.05, (y - VP.y) / (FLOOR_Y - VP.y)); X = VP.x + (x - VP.x) / k; Y = FLOOR_Y; Z = DZ * (1 - 1 / k); break;
+            case T.PFL: case T.PFR: X = VP.x + (x - VP.x) / PK; Y = VP.y + (y - VP.y) / PK; Z = DZ * (1 - 1 / PK); break;
+            case T.PSL: case T.PSR: { const px = t === T.PSL ? PILLARS[0].inner : PILLARS[1].inner; k = clamp((x - VP.x) / (px - VP.x), 1, PK); X = px; Y = VP.y + (y - VP.y) / k; Z = DZ * (1 - 1 / k); break; }
+            case T.TUL: case T.TUR: { const px = t === T.TUL ? ARCH.cx - ARCH.rIn : ARCH.cx + ARCH.rIn; k = clamp((x - VP.x) / (px - VP.x), K_END, 1); X = px; Y = VP.y + (y - VP.y) / k; Z = DZ * (1 - 1 / k); break; }
+            case T.TUV: { const dx = x - VP.x, dy = y - VP.y, a = 14400 - ARCH.rIn * ARCH.rIn, b = 240 * dy, c = dx * dx + dy * dy; k = clamp((-b - Math.sqrt(Math.max(0, b * b - 4 * a * c))) / (2 * a), K_END, 1); X = VP.x + dx / k; Y = VP.y + dy / k; Z = DZ * (1 - 1 / k); break; }
+            case T.PROP: Z = pz[i]; break;
+            default: Z = hgt[i] * 12;
+        }
+        // normal: base (with block tilt) + relief bump
+        const j = i * 4;
+        let nx = dN[j] / 127.5 - 1, ny = dN[j + 1] / 127.5 - 1, nz = dN[j + 2] / 127.5 - 1;
+        if (t === T.TUV) { const vx = X - ARCH.cx, vy = Y - ARCH.spring, l = Math.hypot(vx, vy) || 1; nx = -vx / l * 0.95; ny = -vy / l * 0.95; nz = 0.3; }
+        const gx = hgt[i + 1] - hgt[i - 1], gy = hgt[i + W] - hgt[i - W];
+        nx -= gx * BUMP; ny -= gy * BUMP;
+        const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        const ao = clamp(1 + (hgt[i] - hb[i]) * 2.4, 0.42, 1.12);
+        const ar = alb[i * 3], ag = alb[i * 3 + 1], ab = alb[i * 3 + 2];
+        const hemi = clamp(0.5 - 0.5 * ny, 0, 1);
+        let r = ar * (AMB_DN[0] + (AMB_UP[0] - AMB_DN[0]) * hemi) * ao,
+            g = ag * (AMB_DN[1] + (AMB_UP[1] - AMB_DN[1]) * hemi) * ao,
+            b = ab * (AMB_DN[2] + (AMB_UP[2] - AMB_DN[2]) * hemi) * ao;
+        const fd = Math.max(0, nx * FILL.d[0] + ny * FILL.d[1] + nz * FILL.d[2]) * FILL.I * ao;
+        r += ar * FILL.c[0] * fd; g += ag * FILL.c[1] * fd; b += ab * FILL.c[2] * fd;
+        const sp = spec[i];
+        for (const L of LIGHTS) {
+            const lx = L.x - X, ly = L.y - Y, lz = L.z - Z, d2 = lx * lx + ly * ly + lz * lz, d = Math.sqrt(d2);
+            if (d > L.Rmax) continue;
+            const ix = lx / d, iy = ly / d, iz = lz / d, nd = nx * ix + ny * iy + nz * iz;
+            if (L.bounce) { const eb = L.bounce * L.I / (1 + d2 / (L.Rb * L.Rb)) * (nd + 1) * 0.5 * ao; r += ar * L.c[0] * eb; g += ag * L.c[1] * eb; b += ab * L.c[2] * eb; }
+            const ndl = (nd + 0.12) / 1.12;
+            if (ndl <= 0) continue;
+            let shd = 1;
+            if (L.shadow && t === T.WALL && d < 470) {
+                // soft shadow of the props (sconce, chains) sampled toward three points across the flame
+                let hits = 0;
+                for (let o = -1; o <= 1; o++) {
+                    const ox = lx + o * 9;
+                    for (let q = 1; q <= 12; q++) {
+                        const f = q / 13 * 0.92, sx = (X + ox * f) | 0, sy = (Y + ly * f) | 0;
+                        if (sx < 0 || sy < 0 || sx >= W || sy >= H) break;
+                        if (propH[sy * W + sx] > Z + lz * f + 2) { hits++; break; }
+                    }
+                }
+                shd = 1 - 0.27 * hits;
+            }
+            const att = L.I / (1 + d2 / (L.R * L.R)) * (1 - smooth(L.Rmax * 0.55, L.Rmax, d)) * shd;
+            const e = ndl * att * (0.55 + 0.45 * ao);
+            r += ar * L.c[0] * e; g += ag * L.c[1] * e; b += ab * L.c[2] * e;
+            if (sp > 0.08) {
+                let hx = ix, hy = iy, hz = iz + 1; const hl = Math.hypot(hx, hy, hz); hx /= hl; hy /= hl; hz /= hl;
+                const s = Math.pow(Math.max(0, nx * hx + ny * hy + nz * hz), sp > 0.5 ? 34 : 14) * sp * att * 1.6;
+                r += L.c[0] * s; g += L.c[1] * s; b += L.c[2] * s;
+            }
+        }
+        // depth fog: corridor recedes into blue-black
+        if (Z < 0) { const f = 1 - Math.exp(Z / 1500); r += (FOG[0] - r) * f; g += (FOG[1] - g) * f; b += (FOG[2] - b) * f; }
+        lit[i * 3] = r; lit[i * 3 + 1] = g; lit[i * 3 + 2] = b;
+    }
+}
+const tLit = performance.now();
+
+/* ---------------- tone map + split-tone grade ---------------- */
+const out = mk(), xo = out.getContext("2d");
+const EXPO = +(Q.get("expo") || 1.35);
+{
+    const im = xo.createImageData(W, H), d = im.data;
+    for (let i = 0; i < N; i++) {
+        let r = 1 - Math.exp(-lit[i * 3] * EXPO), g = 1 - Math.exp(-lit[i * 3 + 1] * EXPO), b = 1 - Math.exp(-lit[i * 3 + 2] * EXPO);
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b, sh = (1 - lum) * (1 - lum), hi = lum * lum;
+        r += -0.006 * sh + 0.04 * hi; g += 0.002 * sh + 0.012 * hi; b += 0.016 * sh - 0.03 * hi;
+        d[i * 4] = b255(r); d[i * 4 + 1] = b255(g); d[i * 4 + 2] = b255(b); d[i * 4 + 3] = 255;
+    }
+    xo.putImageData(im, 0, 0);
+}
+
+/* ---------------- atmosphere ---------------- */
+function glow(x, y, r0, r1, col, a, op = "lighter") {
+    xo.save(); xo.globalCompositeOperation = op;
+    const g = xo.createRadialGradient(x, y, r0, x, y, r1);
+    g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.35, `rgba(${col},${a * 0.38})`); g.addColorStop(1, `rgba(${col},0)`);
+    xo.fillStyle = g; xo.fillRect(x - r1, y - r1, r1 * 2, r1 * 2); xo.restore();
+}
+// wet-floor reflections: broken horizontal strokes under each torch
+{
+    const r = stream("reflect");
+    xo.save(); xo.beginPath(); xo.rect(0, FLOOR_Y + 3, W, H); xo.clip(); xo.globalCompositeOperation = "lighter";
+    for (const t of TORCHES) {
+        for (let s = 0; s < 70; s++) {
+            const yy = FLOOR_Y + 6 + Math.pow(r(), 1.5) * 330, fall = 1 - (yy - FLOOR_Y) / 340;
+            const ww = rr(r, 10, 46) * (0.6 + (yy - FLOOR_Y) / 300), xx = t.x + rr(r, -16, 16) * (1 + (yy - FLOOR_Y) / 200);
+            xo.fillStyle = `rgba(255,${Math.round(150 + 50 * fall)},90,${(0.07 + 0.18 * fall) * rr(r, 0.4, 1)})`;
+            xo.fillRect(xx - ww / 2, yy, ww, rr(r, 1.5, 3.5));
+        }
+    }
+    xo.restore();
+}
+// low floor mist (noise, stretched horizontally)
+{
+    const mw = 640, mh = 90, m = mk(mw, mh), mx = m.getContext("2d"), id = mx.createImageData(mw, mh);
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+        const v = clamp(fbm(x / 70, y / 18, 4, NZ2) * 0.9 + 0.35, 0, 1) * Math.sin(Math.PI * y / mh);
+        const j = (y * mw + x) * 4; id.data[j] = 150; id.data[j + 1] = 170; id.data[j + 2] = 200; id.data[j + 3] = b255(v * 0.55);
+    }
+    mx.putImageData(id, 0, 0);
+    xo.save(); xo.globalCompositeOperation = "screen"; xo.globalAlpha = 0.22; xo.filter = "blur(6px)"; xo.drawImage(m, 0, FLOOR_Y - 120, W, 330); xo.restore();
+}
+// torch halos (air glow) + embers at the torch heads (the sprite flame sits on top)
+for (const t of TORCHES) {
+    glow(t.x, t.y - 30, 0, 360, "255,150,70", 0.17);
+    glow(t.x, t.y - 20, 0, 120, "255,190,110", 0.22);
+    glow(t.x, t.y + 2, 0, 16, "255,210,140", 0.9);
+}
+// the deep: faint cold glow at the end of the corridor
+{ const [fx, fy] = P(ARCH.cx, ARCH.spring, K_END); glow(fx, fy + 70, 0, 230, "90,170,230", 0.16); glow(fx, fy + 100, 0, 70, "150,215,255", 0.18); }
+// darkness pressing in from the vault and the edges
+{
+    const g = xo.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, "rgba(2,3,6,0.78)"); g.addColorStop(1, "rgba(2,3,6,0)");
+    xo.fillStyle = g; xo.fillRect(0, 0, W, 420);
+    const g2 = xo.createLinearGradient(0, H - 260, 0, H); g2.addColorStop(0, "rgba(2,3,6,0)"); g2.addColorStop(1, "rgba(2,3,6,0.55)");
+    xo.fillStyle = g2; xo.fillRect(0, H - 260, W, 260);
+    const g3 = xo.createRadialGradient(W / 2, H * 0.48, H * 0.45, W / 2, H * 0.48, W * 0.62);
+    g3.addColorStop(0, "rgba(0,0,0,0)"); g3.addColorStop(1, "rgba(0,0,0,0.4)");
+    xo.fillStyle = g3; xo.fillRect(0, 0, W, H);
+}
+// bloom: bright areas, blurred, added back
+{
+    const s = 4, bw = W / s, bh = H / s, bc = mk(bw, bh), bx = bc.getContext("2d");
+    bx.drawImage(out, 0, 0, bw, bh);
+    const id = bx.getImageData(0, 0, bw, bh), d = id.data;
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, d[i + c] - 120) * 1.6;
+    bx.putImageData(id, 0, 0);
+    xo.save(); xo.globalCompositeOperation = "lighter"; xo.globalAlpha = 0.55; xo.filter = "blur(18px)"; xo.drawImage(bc, 0, 0, W, H); xo.restore();
+}
+const tEnd = performance.now();
+console.log(`geo ${(tGeo - t0) | 0}ms buf ${(tBuf - tGeo) | 0}ms lit ${(tLit - tBuf) | 0}ms post ${(tEnd - tLit) | 0}ms`);
+
+/* ---------------- output ---------------- */
+const view = document.getElementById("view");
+if (Q.get("export")) {
+    document.getElementById("out").textContent = out.toDataURL("image/webp", +(Q.get("q") || 0.85));
+} else {
+    const layer = Q.get("layer");
+    let src = { alb: cA, nrm: cN, hgt: cH }[layer] || out;
+    if (layer === "lit") {
+        const c = mk(), x = c.getContext("2d"), im = x.createImageData(W, H);
+        for (let i = 0; i < N; i++) { for (let q = 0; q < 3; q++) im.data[i * 4 + q] = b255(lit[i * 3 + q]); im.data[i * 4 + 3] = 255; }
+        x.putImageData(im, 0, 0); src = c;
+    }
+    if (layer === "typ") {
+        const c = mk(), x = c.getContext("2d"), im = x.createImageData(W, H);
+        const pal = [[0, 0, 0], [90, 90, 110], [120, 90, 60], [200, 60, 60], [240, 140, 140], [60, 200, 60], [140, 240, 140], [60, 60, 200], [140, 140, 240], [200, 200, 60], [200, 60, 200], [20, 20, 20], [255, 255, 255]];
+        for (let i = 0; i < N; i++) { const p = pal[tid[i]] || [255, 0, 255]; im.data[i * 4] = p[0]; im.data[i * 4 + 1] = p[1]; im.data[i * 4 + 2] = p[2]; im.data[i * 4 + 3] = 255; }
+        x.putImageData(im, 0, 0); src = c;
+    }
+    const [vx, vy, vw, vh] = (Q.get("view") || `0,0,${W},${H}`).split(",").map(Number);
+    view.width = innerWidth; view.height = innerHeight;
+    const sc = Math.min(innerWidth / vw, innerHeight / vh);
+    view.getContext("2d").drawImage(src, vx, vy, vw, vh, 0, 0, vw * sc, vh * sc);
+}
+</script></body></html>

@@ -636,7 +636,7 @@ const showItemInfo = (item, icon, type, i) => {
     // Inventory slots hold JSON strings; equipped slots hold live objects
     const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); showInventory(); showEquipment(); };
     itemInfo.innerHTML = `
-            <div class="content">
+            <div class="content${itemHasSuperAffix(item) ? " sa-frame" : ""}">${itemHasSuperAffix(item) ? saDustHtml(24) : ""}
                 <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <p class="slot-line">${t("eq.slot")}: ${slotLabel(item.type)}${item.type === "Weapon" ? ` — <span class="${isProficientWeapon(item) ? "proficient" : "improper"}">${isProficientWeapon(item) ? t("eq.proficient") : t("eq.improper")}</span>` : ""}</p>
@@ -748,7 +748,7 @@ const showItemInfo = (item, icon, type, i) => {
                     ${[...Array(ITEM_COLOR_COUNT).keys()].map(c => `<button class="nc-swatch itm-nc${c} ${cur === c ? "on" : ""}" data-c="${c}">${gid === "nc-icon" ? equipmentIcon(item.category) : "A"}</button>`).join("")}
                 </div>`;
         itemInfo.innerHTML = `
-            <div class="content">
+            <div class="content${itemHasSuperAffix(item) ? " sa-frame" : ""}">
                 <h3 class="${item.rarity}"><span id="rename-icon">${itemIcon(previewItem())}</span><span id="rename-preview">${itemName(previewItem())}</span></h3>
                 <input type="text" id="rename-input" value="${(item.customName || "").replace(/"/g, "&quot;")}" maxlength="18" autocomplete="off">
                 <p class="legacy-hint">${t("eq.renamePh")}</p>
@@ -815,7 +815,7 @@ const showItemInfo = (item, icon, type, i) => {
         const curTags = item.tags || [];
         const renderTags = () => {
             itemInfo.innerHTML = `
-            <div class="content">
+            <div class="content${itemHasSuperAffix(item) ? " sa-frame" : ""}">
                 <h3 class="${item.rarity}">${icon}${itemName(item)}</h3>
                 <p class="legacy-hint">${t("eq.tagMax")}</p>
                 <div class="tag-list">
@@ -979,7 +979,7 @@ const showInventory = () => {
         if (sellSelectMode && item.uid && sellSelectedUids.has(item.uid)) itemDiv.classList.add("sell-marked");
         const isNewDrop = item.uid && newItemUids.has(item.uid);
         if (isNewDrop) itemDiv.classList.add("new-item");
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${tagBadgesHtml(item)}</p>${isNewDrop ? `<span class="new-badge"><span>NEW</span></span>` : ""}`;
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemHasSuperAffix(item) ? `<span class="sa-namehost">${itemName(item)}${saDustHtml(7, 0.6)}</span>` : itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${tagBadgesHtml(item)}</p>${isNewDrop ? `<span class="new-badge"><span>NEW</span></span>` : ""}`;
         itemDiv.addEventListener('click', function () {
             if (item.uid) newItemUids.delete(item.uid);
             if (sellSelectMode) {
@@ -1019,10 +1019,11 @@ const showEquipment = () => {
         let equipDiv = document.createElement('div');
         let icon = itemIcon(item);
         equipDiv.className = "items";
+        if (itemHasSuperAffix(item)) equipDiv.classList.add("sa-frame");
         const plainName = (item.customName || `${rarityLabel(item.rarity)} ${catLabel(item.category)}`)
             .replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
         const equipTitle = `${plainName}${item.locked ? ` — ${t("eq.locked")}` : ""}`;
-        equipDiv.innerHTML = `<button class="${item.rarity}" title="${equipTitle}" aria-label="${equipTitle}">${icon}${item.locked ? `<span class="eq-lock">${eqSvgIcon("lock")}</span>` : ""}</button>`;
+        equipDiv.innerHTML = `<button class="${item.rarity}" title="${equipTitle}" aria-label="${equipTitle}">${icon}${item.locked ? `<span class="eq-lock">${eqSvgIcon("lock")}</span>` : ""}</button>${itemHasSuperAffix(item) ? saDustHtml(8) : ""}`;
         const equipBtn = equipDiv.querySelector("button");
         if (equipBtn) equipBtn.dataset.eqType = item.type;
         equipDiv.addEventListener('click', function () {
@@ -1500,7 +1501,7 @@ const createEquipmentPrint = (condition) => {
         return;
     }
     let panel = `
-        <div class="primary-panel loot-drop-panel" style="padding: 0.5rem; margin-top: 0.5rem;">
+        <div class="primary-panel loot-drop-panel${itemHasSuperAffix(item) ? " sa-frame" : ""}" style="padding: 0.5rem; margin-top: 0.5rem;">${itemHasSuperAffix(item) ? saDustHtml(20) : ""}
                 <h4 class="${item.rarity}"><b>${item.icon}${itemName(item)}</b></h4>
                 <h5 class="${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
@@ -1594,6 +1595,37 @@ const parseItemSafe = (s) => {
 const itemGold = (item) => {
     const v = Number(item && item.value);
     return Number.isFinite(v) && v > 0 ? v : 0;
+};
+const itemHasSuperAffix = (it) => {
+    if (!it || typeof it !== "object") return false;
+    if (Array.isArray(it.affixes) && it.affixes.some(a => a && a.super)) return true;
+    if (Array.isArray(it.stats)) return it.stats.some(s => s && typeof s === "object" && Object.keys(s).some(k => SUPER_AFFIX_KEYS.has(k)));
+    return false;
+};
+// Sparkling dust overlay for super-affix gear: N particles (dots + 4-point
+// stars) scattered over the host panel. Positions/delays are randomized at
+// render time; the animation itself is pure CSS, no timers involved.
+const saDustHtml = (n, scale = 1) => {
+    // Jittered-grid placement: one particle per cell of a roughly square grid,
+    // so coverage spreads across the whole panel instead of clumping by chance.
+    const cols = Math.max(2, Math.round(Math.sqrt(n * 1.7)));
+    const rows = Math.max(1, Math.ceil(n / cols));
+    const cells = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
+    // shuffle so unused cells (rows*cols > n) are random
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    let p = "";
+    for (let i = 0; i < n; i++) {
+        const [c, r] = cells[i % cells.length];
+        const star = Math.random() < 0.35;
+        const x = ((c + 0.15 + Math.random() * 0.7) * 100 / cols).toFixed(1);
+        const y = ((r + 0.15 + Math.random() * 0.7) * 100 / rows).toFixed(1);
+        const s = (star ? (Math.random() * 4 + 6) : (Math.random() * 2 + 2)) * scale;
+        const dl = (-(Math.random() * 2.6)).toFixed(2);
+        const du = (Math.random() * 1.6 + 1.6).toFixed(2);
+        p += `<i class="${star ? "st" : ""}" style="left:${x}%;top:${y}%;width:${s.toFixed(1)}px;height:${s.toFixed(1)}px;animation-delay:${dl}s;animation-duration:${du}s"></i>`;
+    }
+    return `<span class="sa-dust" aria-hidden="true">${p}</span>`;
 };
 const itemAt = (src, idx) => {
     const v = src === "eq" ? player.equipped[idx] : parseItemSafe(player.inventory.equipment[idx]);
@@ -1711,11 +1743,12 @@ const showBlacksmithModal = (onDone) => {
                     const gTier = c.item.goldTier || 0;
                     const gMaxed = gTier >= GOLD_ENHANCE_MAX;
                     const nextG = GOLD_ENHANCE_TIERS[gTier];
-                    return `<div class="smith-item ${c.item.rarity}">
+                    return `<div class="smith-item ${c.item.rarity}${c.src === "eq" ? " smith-equipped" : ""}">
                         <div class="smith-item-icon">${icon}</div>
                         <div class="smith-item-info">
                             <p class="${c.item.rarity}">${itemName(c.item)}</p>
                             <div class="smith-badges">
+                                ${c.src === "eq" ? `<span class="equipped-badge">${t("smith.equipped")}</span>` : ""}
                                 ${lvUp > 0 ? `<span class="rank-badge">Lv+${lvUp}</span>` : ""}
                                 ${warded ? `<span class="gold-badge ward">${t("smith.wardedTag")}</span>` : ""}
                                 ${gTier > 0 ? `<span class="gold-badge">G${gTier}</span>` : ""}

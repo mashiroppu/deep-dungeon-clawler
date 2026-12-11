@@ -1,0 +1,20 @@
+const fs = require("fs");
+let src = fs.readFileSync("test_affixes.js", "utf8");
+const tail = "console.log(`\\nPASS: ${passed} assertions`);";
+if (!src.includes(tail)) { console.error("MISS tail"); process.exit(1); }
+const lines = [];
+lines.push('console.log("Test 33: ability icons — every img: path exists on disk, no ra- font icons left");');
+lines.push('{');
+lines.push('    const rd33 = (f) => require("fs").readFileSync(require("path").join(__dirname, f), "utf8");');
+lines.push('    const csrc = rd33("assets/js/classes.js");');
+lines.push('    const icons = [...csrc.matchAll(/icon: "img:([^"?]+)(?:\\?v=\\d+)?"/g)].map(m => m[1]);');
+lines.push('    ok(icons.length >= 30, "30+ img icons wired (got " + icons.length + ")");');
+lines.push('    for (const p of icons) {');
+lines.push('        ok(require("fs").existsSync(require("path").join(__dirname, p)), "icon exists: " + p);');
+lines.push('    }');
+lines.push('    ok(!/icon: "ra-/.test(csrc), "no ra- font icons remain in ability defs");');
+lines.push('}');
+lines.push('');
+src = src.split(tail).join(lines.join("\n") + tail);
+fs.writeFileSync("test_affixes.js", src);
+console.log("test33 added");

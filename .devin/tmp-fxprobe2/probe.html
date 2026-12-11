@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body { margin: 0; background: #0a0a12; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; font-family: monospace; }
+.cell { width: 240px; }
+.cell .stage {
+    position: relative; width: 240px; height: 200px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(34, 34, 52, 0.9), rgba(18, 18, 28, 0.95));
+    border: 1px solid #333;
+}
+.cell .stage img.enemy { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); width: 130px; image-rendering: pixelated; }
+.fx { position: absolute; inset: -16%; display: flex; align-items: center; justify-content: center; mix-blend-mode: screen; }
+.sheet { width: 176px; height: 176px; }
+.label { color: #8af; font-size: 11px; padding: 3px 0; }
+/* player-panel simulation for ally fx */
+.allystage { position: relative; width: 240px; height: 90px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(34, 34, 52, 0.9), rgba(18, 18, 28, 0.95)); border: 1px solid #333; }
+.allystage .bar { position: absolute; left: 8px; right: 8px; height: 10px; background: #222; border: 1px solid #444; }
+.allystage .bar1 { top: 20px; } .allystage .bar2 { top: 38px; }
+.allystage .bar .fill { height: 100%; width: 65%; background: #a33; }
+.fxally { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; mix-blend-mode: screen; overflow: hidden; }
+</style>
+</head>
+<body>
+<script>
+// keyframe poses: sheet grid math identical to playAbilityFx
+const SHEETS = [
+    { name: "shield-wall KEYED", file: "../../assets/effects/shield-wall.png", cols: 5, rows: 5, frames: 25 },
+    { name: "sanctuary KEYED", file: "../../assets/effects/sanctuary.png", cols: 8, rows: 12, frames: 96 },
+    { name: "dragon-roar KEYED", file: "../../assets/effects/dragon-roar.png", cols: 8, rows: 9, frames: 64 },
+    { name: "cleave (reference)", file: "../../assets/effects/cleave.png", cols: 5, rows: 3, frames: 15 },
+];
+const pickFrame = (def) => Math.floor(def.frames * 0.45); // mid-animation pose
+for (const def of SHEETS) {
+    const f = pickFrame(def);
+    const c = f % def.cols, r = Math.floor(f / def.cols);
+    const bpx = (c * 100 / (def.cols - 1));
+    const bpy = def.rows > 1 ? (r * 100 / (def.rows - 1)) : 0;
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = `<div class="label">${def.name} f${f}</div>
+      <div class="stage">
+        <img class="enemy" src="../../assets/sprites/ore-no-frakkin-defense.png" onerror="this.style.display='none'">
+        <div class="fx"><div class="sheet" style="background-image:url('${def.file}');background-size:${def.cols * 100}% ${def.rows * 100}%;background-position:${bpx}% ${bpy}%"></div></div>
+      </div>`;
+    document.body.appendChild(cell);
+}
+// ally panel simulation: shield wall on player panel
+const ally = document.createElement("div");
+ally.className = "cell";
+ally.innerHTML = `<div class="label">shield-wall on PLAYER PANEL (ally fx)</div>
+  <div class="allystage">
+    <div class="bar bar1"><div class="fill"></div></div>
+    <div class="bar bar2"></div>
+    <div class="fxally"><div class="sheet" style="width:80px;height:80px;background-image:url('../../assets/effects/shield-wall.png');background-size:500% 500%;background-position:50% 50%"></div></div>
+  </div>`;
+document.body.appendChild(ally);
+</script>
+</body>
+</html>

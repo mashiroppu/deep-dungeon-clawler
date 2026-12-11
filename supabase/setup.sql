@@ -582,7 +582,7 @@ begin
         if (v_d -> 'backlog') is not null then
             if jsonb_typeof(v_d -> 'backlog') <> 'array' or jsonb_array_length(v_d -> 'backlog') > 500 then return false; end if;
             for v_item in select * from jsonb_array_elements(v_d -> 'backlog') loop
-                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 2000 then return false; end if;
+                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 8000 then return false; end if;
             end loop;
         end if;
     end if;
@@ -1051,7 +1051,7 @@ begin
         if (v_d -> 'backlog') is not null then
             if jsonb_typeof(v_d -> 'backlog') <> 'array' or jsonb_array_length(v_d -> 'backlog') > 500 then return false; end if;
             for v_item in select * from jsonb_array_elements(v_d -> 'backlog') loop
-                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 2000 then return false; end if;
+                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 8000 then return false; end if;
             end loop;
         end if;
     end if;

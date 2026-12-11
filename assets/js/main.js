@@ -892,7 +892,20 @@ const saveData = () => {
     try {
         if (player && typeof __gameSnapshot !== "undefined" && __gameSnapshot) {
             __gameSnapshot.playerData = JSON.stringify(player);
-            __gameSnapshot.dungeonData = JSON.stringify(dungeon);
+            __gameSnapshot.dungeonData = JSON.stringify((() => {
+                // Strip loot-panel presentation HTML from the persisted copy only:
+                // drop panels (stat lines with inline SVG + super-affix dust) exceed
+                // the server backlog cap (2000 chars/entry) — every save after a
+                // super drop was silently rejected. Live DOM keeps full panels;
+                // reloaded logs show the text without the panel (acceptable).
+                const cut = (s) => {
+                    const i = typeof s === "string" ? s.indexOf('<div class="primary-panel loot-drop-panel') : -1;
+                    return i === -1 ? s : s.slice(0, i);
+                };
+                return Array.isArray(dungeon.backlog) && dungeon.backlog.some(s => typeof s === "string" && s.includes("loot-drop-panel"))
+                    ? Object.assign({}, dungeon, { backlog: dungeon.backlog.map(cut) })
+                    : dungeon;
+            })());
             // Write enemyData only when a real enemy is live — the eval-time
             // placeholder (name null) would clobber the in-combat enemy that
             // enterDungeon restores from the cloud-loaded snapshot.

@@ -711,7 +711,7 @@ const ABILITY_FX = {
     execute:           { sheet: "./assets/effects/execute.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
     undying_oath:      { sheet: "./assets/effects/undying-oath.png", cols: 5, rows: 3, frames: 15, delay: 50, dx: 0, dy: 0 },
     temporal_snare:    { sheet: "./assets/effects/temporal-snare.png", cols: 5, rows: 7, frames: 35, delay: 40, dx: 0, dy: 0 },
-    warcry:            { sheet: "./assets/effects/warcry.png?v=8", cols: 5, rows: 3, frames: 15, delay: 55, zoomAlly: 0.821, dx: 0, dy: -12, dyRem: -0.9 },
+    warcry:            { sheet: "./assets/effects/warcry.png?v=8", cols: 5, rows: 3, frames: 15, delay: 55, zoomAlly: 0.586, mask: "radial-gradient(circle, black 55%, transparent 72%)", dx: 0, dy: 0 },
     shield_wall:       { sheet: "./assets/effects/shield-wall.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
@@ -765,6 +765,7 @@ const playAbilityFx = (id, target = "player") => {
         sheet.style.width = sheet.style.height = size + "px";
         sheet.style.backgroundImage = `url("${fxDef.sheet}")`;
         if (fxDef.filter) sheet.style.filter = fxDef.filter;
+        if (fxDef.mask) { sheet.style.maskImage = fxDef.mask; sheet.style.webkitMaskImage = fxDef.mask; }
         sheet.style.backgroundSize = `${fxDef.cols * 100}% ${fxDef.rows * 100}%`;
         fx.appendChild(sheet);
         const delay = fxDef.delay || 80;

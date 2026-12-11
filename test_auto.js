@@ -85,7 +85,7 @@ const stashWardedItems = () => {};
 src += `
 ;globalThis.__test = {
     setAutoExplore, buyAutoPlan, autoTick, loadAuto, autoPlans, setVolume,
-    autoCast, equippedAbilities, abilityReady,
+    autoCast, equippedAbilities, abilityReady, autoResolvePending, setAutoChoice,
     get autoExplore() { return autoExplore; },
     get dungeon() { return dungeon; },
     set enemyDead(v) { enemyDead = v; }, set playerDead(v) { playerDead = v; },
@@ -244,6 +244,44 @@ console.log("Test 10: autoCast fires at most once per castMs, random among ready
     const balSrc = fs.readFileSync(path.join(__dirname, "assets/js/balance.js"), "utf8");
     const m = balSrc.match(/castMs:\s*(\d+)/);
     ok(m && Number(m[1]) === 1000, `balance.js castMs is 1000 (got ${m && m[1]})`);
+}
+
+
+// ---------- Auto resolve: press waits pressDelayMs after panel appears ----------
+console.log("Test 11: auto choice press waits pressDelayMs");
+{
+    const P = global.player;
+    (globalThis.BAL.auto = globalThis.BAL.auto || {}).pressDelayMs = 250;
+    T.autoExplore.on = true; P.inCombat = false;
+    let presses = 0;
+    const btn = document.querySelector("#choice1");
+    btn.onclick = () => { presses++; };
+    T.dungeon.status.event = true;
+    T.setAutoChoice("#choice1");
+    T.autoResolvePending();
+    ok(presses === 0, "no instant press — panel gets its visible time first");
+    // busy-wait past the delay (sync test, one-time cost)
+    const until = Date.now() + 300;
+    while (Date.now() < until) {}
+    T.autoResolvePending();
+    ok(presses === 1, `press fires after the delay (${presses})`);
+    // a fresh choice re-arms the delay
+    T.dungeon.status.event = true;
+    T.setAutoChoice("#choice1");
+    T.autoResolvePending();
+    ok(presses === 1, "fresh choice re-arms the delay");
+    const until2 = Date.now() + 300;
+    while (Date.now() < until2) {}
+    T.autoResolvePending();
+    ok(presses === 2, "second press after re-armed delay");
+    // zero wait = immediate resolution (knob off)
+    globalThis.BAL.auto.pressDelayMs = 0;
+    T.dungeon.status.event = true;
+    T.setAutoChoice("#choice1");
+    T.autoResolvePending();
+    ok(presses === 3, "pressDelayMs 0 resolves immediately");
+    T.dungeon.status.event = false;
+    btn.onclick = null;
 }
 
 T.stopTimers();

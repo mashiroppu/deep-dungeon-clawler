@@ -198,6 +198,7 @@ const applyReplayFloor = (v) => {
         dungeon.status.event = false;
         dungeon.action = 0;
         autoChoice = null;
+        autoChoiceAt = 0;
     }
     loadDungeonProgress();
     updateSettingsButton();
@@ -213,6 +214,10 @@ let autoExplore = { on: false, credit: 0, ability: true };
 // Which live button auto would press on the pending decision panel —
 // set by each event branch; consumed once then cleared.
 let autoChoice = null;
+// When the pending choice was created — the auto press waits at least
+// BAL.auto.pressDelayMs so the panel is visible before it resolves.
+let autoChoiceAt = 0;
+const setAutoChoice = (sel) => { autoChoice = sel; autoChoiceAt = Date.now(); };
 const autoCfg = () => ((typeof BAL !== "undefined" && BAL.auto) || {});
 const AUTO_LS_KEY = "autoExplore";
 const saveAuto = () => {
@@ -277,8 +282,13 @@ const updateAutoLabel = () => {
 // would open the event gate mid-fight or orphan the claim button.
 const autoResolvePending = () => {
     if (!(dungeon.status.event && autoChoice && !player.inCombat && !endCombatAction)) return;
+    // Minimum visible time before the auto press. No timers involved — the
+    // 1s autoTick re-validates everything, so death/pause mid-wait is safe.
+    const wait = Math.max(0, Number(autoCfg().pressDelayMs) || 0);
+    if (autoChoiceAt && Date.now() - autoChoiceAt < wait) return;
     const sel = autoChoice;
     autoChoice = null;
+    autoChoiceAt = 0;
     const b = document.querySelector(sel);
     if (b && typeof b.onclick === "function") b.onclick();
     else ignoreEvent(); // panel already re-rendered away — abandon safely
@@ -302,6 +312,7 @@ const setAutoExplore = (on) => {
             dungeon.action = 0;
         }
         autoChoice = null;
+        autoChoiceAt = 0;
         addDungeonLog(t("dgn.autoOff"));
         // Level-up picks deferred during auto are offered as one batch now —
         // mid-combat they stay deferred and the next exp gain re-triggers it
@@ -432,6 +443,7 @@ const initialDungeonLoad = () => {
     // Auto-explore is a persisted setting (like battleSpeed): the meter and
     // ON state survive reloads, pending choice tokens never do
     autoChoice = null;
+    autoChoiceAt = 0;
     loadAuto();
     updateSettingsButton();
     dungeonAction.innerHTML = t("dgn.resting");
@@ -549,7 +561,7 @@ const dungeonEvent = () => {
         switch (event) {
             case "nextroom":
                 dungeon.status.event = true;
-                autoChoice = "#choice1"; // auto: always enter (mimic/chest/empty roll inside)
+                setAutoChoice("#choice1"); // auto: always enter (mimic/chest/empty roll inside)
                 choices = `
                     <div class="decision-panel">
                         <button id="choice1">${t("dgn.c.enter")}</button>
@@ -588,7 +600,7 @@ const dungeonEvent = () => {
                                     <button id="choice2">${t("dgn.c.ignore")}</button>
                                 </div>`;
                             addDungeonLog(t("dgn.log.roomChest"), choices);
-                            autoChoice = "#choice1"; // auto: open the room chest too
+                            setAutoChoice("#choice1"); // auto: open the room chest too
                             document.querySelector("#choice1").onclick = function () {
                                 chestEvent();
                             }
@@ -610,7 +622,7 @@ const dungeonEvent = () => {
                 break;
             case "treasure":
                 dungeon.status.event = true;
-                autoChoice = "#choice1"; // auto: open chests
+                setAutoChoice("#choice1"); // auto: open chests
                 choices = `
                     <div class="decision-panel">
                         <button id="choice1">${t("dgn.c.openChest")}</button>
@@ -629,7 +641,7 @@ const dungeonEvent = () => {
                 break;
             case "enemy":
                 dungeon.status.event = true;
-                autoChoice = "#choice1"; // auto: always engage
+                setAutoChoice("#choice1"); // auto: always engage
                 choices = `
                     <div class="decision-panel">
                         <button id="choice1">${t("dgn.c.engage")}</button>
@@ -652,7 +664,7 @@ const dungeonEvent = () => {
                 eventRoll = _bsPool.length ? _bsPool[Math.floor(Math.random() * _bsPool.length)] : "nothing";
                 if (eventRoll === "offer") {
                     dungeon.status.event = true;
-                    autoChoice = "#choice2"; // auto: never spend gold on blessings silently
+                    setAutoChoice("#choice2"); // auto: never spend gold on blessings silently
                     blessingValidation();
                     const _bl = blessingCfg();
                     let cost = player.blessing * ((_bl.costScale ?? 500) * (player.blessing * (_bl.costRate ?? 0.5))) + (_bl.costBase ?? 750);
@@ -688,7 +700,7 @@ const dungeonEvent = () => {
                 eventRoll = randomizeNum(1, 7);
                 if (eventRoll == 1) {
                     dungeon.status.event = true;
-                    autoChoice = "#choice1"; // auto: enter the mysterious boss (user chose both-enter)
+                    setAutoChoice("#choice1"); // auto: enter the mysterious boss (user chose both-enter)
                     choices = `
                             <div class="decision-panel">
                                 <button id="choice1">${t("dgn.c.enter")}</button>
@@ -719,7 +731,7 @@ const challengeCfg = () => ((typeof BAL !== "undefined" && BAL.challenge) || {})
 const blacksmithReady = () => Math.random() < (dungeonEventsCfg().blacksmithChance ?? 0.03);
 const blacksmithEvent = () => {
     dungeon.status.event = true;
-    autoChoice = "#choice2"; // auto: skip the shop (it needs interactive input anyway)
+    setAutoChoice("#choice2"); // auto: skip the shop (it needs interactive input anyway)
     const choices = `
         <div class="decision-panel">
             <button id="choice1">${t("dgn.c.visit")}</button>
@@ -783,7 +795,7 @@ const specialBossBattle = () => {
 const challengeReady = () => !(dungeon.replayFloor > 0) && Math.random() < (dungeonEventsCfg().challengeChance ?? 0.01);
 const challengeEvent = () => {
     dungeon.status.event = true;
-    autoChoice = "#choice1"; // auto: enter the challenge room (user chose both-enter)
+    setAutoChoice("#choice1"); // auto: enter the challenge room (user chose both-enter)
     const choices = `
         <div class="decision-panel">
             <button id="choice1">${t("dgn.c.enter")}</button>
@@ -903,7 +915,7 @@ const statBlessing = () => {
 // Picks are permanent until the difficulty band changes.
 const warhornEvent = () => {
     dungeon.status.event = true;
-    autoChoice = "#wh-ignore"; // auto: never buff enemies silently
+    setAutoChoice("#wh-ignore"); // auto: never buff enemies silently
     dungeon.warhorn = dungeon.warhorn || { hp: 0, atk: 0, def: 0 };
     const labels = { hp: "HP", atk: "ATK", def: "DEF" };
     const rewardPct = Math.round((warhornRewardMult() - 1) * 100);
@@ -972,6 +984,7 @@ const ignoreEvent = () => {
     sfxConfirm.play();
     dungeon.status.event = false;
     autoChoice = null;
+    autoChoiceAt = 0;
     addDungeonLog(t("dgn.log.ignore"));
 }
 

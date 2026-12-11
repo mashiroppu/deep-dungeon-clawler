@@ -713,7 +713,9 @@ const ABILITY_FX = {
     temporal_snare:    { sheet: "./assets/effects/temporal-snare.png", cols: 5, rows: 7, frames: 35, delay: 40, dx: 0, dy: 0 },
     warcry:            { sheet: "./assets/effects/warcry.png?v=10", cols: 5, rows: 3, frames: 15, delay: 46, zoomAlly: 0.742,  dx: 0, dy: 0, dyRem: -0.15 },
     shield_wall:       { sheet: "./assets/effects/shield-wall.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
-    s_provoke:         { sheet: "./assets/effects/provoke.png?v=1", cols: 5, rows: 3, frames: 10, delay: 55, zoomAlly: 0.85, ally: true, panel: "supporter", dx: 0, dy: 0 },
+    s_slam:            { sheet: "./assets/effects/shield-slam.png?v=1", cols: 5, rows: 5, frames: 23, delay: 45, dx: 0, dy: 0 },
+    s_bulwark:         { sheet: "./assets/effects/bulwark.png?v=1", cols: 5, rows: 4, frames: 17, delay: 55, zoomAlly: 0.9, ally: true, panel: "supporter", dx: 0, dy: 0 },
+    s_provoke:         { sheet: "./assets/effects/provoke.png?v=1", cols: 5, rows: 3, frames: 10, delay: 55, dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
 const ABILITY_SFX = {

@@ -989,8 +989,12 @@ console.log("Test 34: ability FX sheets — every sheet path exists, supporter F
         ok(require("fs").existsSync(require("path").join(__dirname, p)), "fx sheet exists: " + p);
     }
     ok(/s_provoke:\s*\{[^}]*sheet/.test(csrc34), "s_provoke has an fx sheet entry");
-    ok(/s_provoke:\s*\{[^}]*ally:\s*true/.test(csrc34), "s_provoke fxdef keeps ally:true (else lands on enemy panel)");
-    ok(/s_provoke:\s*\{[^}]*panel:\s*"supporter"/.test(csrc34), "s_provoke fxdef keeps panel:supporter (else lands on player panel)");
+    ok(!/s_provoke:\s*\{[^}]*ally/.test(csrc34), "s_provoke has NO ally flag — impact belongs on the enemy panel");
+    ok(/s_slam:\s*\{[^}]*shield-slam\.png/.test(csrc34), "s_slam has shield-slam fx sheet");
+    ok(!/s_slam:\s*\{[^}]*ally/.test(csrc34), "s_slam has NO ally flag — damage fx on enemy panel");
+    ok(/s_bulwark:\s*\{[^}]*bulwark\.png/.test(csrc34), "s_bulwark has bulwark fx sheet");
+    ok(/s_bulwark:\s*\{[^}]*ally:\s*true/.test(csrc34), "s_bulwark keeps ally:true — self-buff on supporter panel");
+    ok(/s_bulwark:\s*\{[^}]*panel:\s*"supporter"/.test(csrc34), "s_bulwark keeps panel:supporter");
     const ssrc34 = require("fs").readFileSync(require("path").join(__dirname, "assets/js/supporter.js"), "utf8");
     ok(/playAbilityFx\(id, target\)/.test(ssrc34), "supporter casts fire playAbilityFx");
 }

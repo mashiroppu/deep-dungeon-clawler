@@ -980,6 +980,18 @@ console.log("Test 33: ability icons — every img: path exists on disk, no ra- f
     }
     ok(!/icon: "ra-/.test(csrc), "no ra- font icons remain in ability defs");
 }
+console.log("Test 34: ability FX sheets — every sheet path exists, supporter FX wired");
+{
+    const csrc34 = require("fs").readFileSync(require("path").join(__dirname, "assets/js/classes.js"), "utf8");
+    const sheets = [...csrc34.matchAll(/sheet: "\.\/([^"?]+)(?:\?v=\d+)?"/g)].map(m => m[1]);
+    ok(sheets.length >= 10, "10+ fx sheets wired (got " + sheets.length + ")");
+    for (const p of sheets) {
+        ok(require("fs").existsSync(require("path").join(__dirname, p)), "fx sheet exists: " + p);
+    }
+    ok(/s_provoke:\s*\{[^}]*sheet/.test(csrc34), "s_provoke has an fx sheet entry");
+    const ssrc34 = require("fs").readFileSync(require("path").join(__dirname, "assets/js/supporter.js"), "utf8");
+    ok(/playAbilityFx\(id, target\)/.test(ssrc34), "supporter casts fire playAbilityFx");
+}
 console.log(`\nPASS: ${passed} assertions`);
 T.stopTimers();
 process.exit(0);

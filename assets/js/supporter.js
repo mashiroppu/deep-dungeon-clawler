@@ -387,6 +387,7 @@ const useSupporterAbility = (id, target = "player") => {
     s.abilityRecs[id] = nowMs + (a.rec || 0.3) * 1000;
     sfxAbility.play();
     if (SUPPORTER_ABILITY_RUNS[id]) SUPPORTER_ABILITY_RUNS[id](a, target);
+    if (typeof playAbilityFx === "function") playAbilityFx(id, target);
     addCombatLog(tParams("cb.sup.cast", { name: t("sup." + s.id), ab: t("sup.ab." + a.id) }));
     updateSupporterBar();
     restartCssAnim(document.querySelector(`#supporter-ability-bar [data-sab="${id}"]`), "ability-cast");

@@ -713,6 +713,7 @@ const ABILITY_FX = {
     temporal_snare:    { sheet: "./assets/effects/temporal-snare.png", cols: 5, rows: 7, frames: 35, delay: 40, dx: 0, dy: 0 },
     warcry:            { sheet: "./assets/effects/warcry.png?v=10", cols: 5, rows: 3, frames: 15, delay: 46, zoomAlly: 0.742,  dx: 0, dy: 0, dyRem: -0.15 },
     shield_wall:       { sheet: "./assets/effects/shield-wall.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
+    s_provoke:         { sheet: "./assets/effects/provoke.png?v=1", cols: 5, rows: 3, frames: 10, delay: 55, zoomAlly: 0.85, ally: true, panel: "supporter", dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)
 const ABILITY_SFX = {
@@ -742,11 +743,13 @@ const abilityFxIsSupport = (id) => {
 const playAbilityFx = (id, target = "player") => {
     const fxDef = ABILITY_FX[id];
     if (!fxDef) return;
-    const _support = abilityFxIsSupport(id);
+    const _support = abilityFxIsSupport(id) || fxDef.ally === true;
     // Support visuals follow the cast target — a shield wall cast on the
     // supporter blooms on the supporter's card, not the player's.
-    const _allyPanel = (target === "supporter" && typeof supporterAlive === "function" && supporterAlive())
-        ? "#supporterPanel" : "#playerPanel";
+    const _allyPanel = fxDef.panel === "supporter"
+        ? "#supporterPanel"
+        : (target === "supporter" && typeof supporterAlive === "function" && supporterAlive())
+            ? "#supporterPanel" : "#playerPanel";
     const wrap = _support
         ? (document.querySelector(_allyPanel) || document.querySelector("#playerPanel") || document.querySelector("#enemy-sprite-wrap") || document.querySelector("#enemyPanel"))
         : (document.querySelector("#enemy-sprite-wrap") || document.querySelector("#enemyPanel"));

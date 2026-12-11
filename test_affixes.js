@@ -989,6 +989,8 @@ console.log("Test 34: ability FX sheets — every sheet path exists, supporter F
         ok(require("fs").existsSync(require("path").join(__dirname, p)), "fx sheet exists: " + p);
     }
     ok(/s_provoke:\s*\{[^}]*sheet/.test(csrc34), "s_provoke has an fx sheet entry");
+    ok(/s_provoke:\s*\{[^}]*ally:\s*true/.test(csrc34), "s_provoke fxdef keeps ally:true (else lands on enemy panel)");
+    ok(/s_provoke:\s*\{[^}]*panel:\s*"supporter"/.test(csrc34), "s_provoke fxdef keeps panel:supporter (else lands on player panel)");
     const ssrc34 = require("fs").readFileSync(require("path").join(__dirname, "assets/js/supporter.js"), "utf8");
     ok(/playAbilityFx\(id, target\)/.test(ssrc34), "supporter casts fire playAbilityFx");
 }

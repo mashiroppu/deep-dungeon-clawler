@@ -29,7 +29,7 @@ const SUPPORTERS = {
         // 装備不可の補正: 装備相当のステータスブースト(乗算+副ステータス加算)
         gearEq: supBalVal("guardian", "gearEq", { hp: 1.4, atk: 1.2, def: 1.4, critRate: 10, critDmg: 40, dodge: 5 }),
         abilities: [
-            { id: "s_provoke", name: "Provoke", icon: "img:assets/icon/abilities/provoke.png?v=1", cd: 14, uses: 2, rec: 1.5 },
+            { id: "s_provoke", name: "Provoke", icon: "img:assets/icon/abilities/provoke.png?v=2", cd: 14, uses: 2, rec: 1.5 },
             { id: "s_bulwark", name: "Bulwark", icon: "img:assets/icon/abilities/bulwark.png?v=1", cd: 14, uses: 2, rec: 1.5 },
             { id: "s_slam", name: "Shield Slam", icon: "img:assets/icon/abilities/shield-slam.png?v=1", cd: 8, uses: 4, rec: 0.75 },
         ],

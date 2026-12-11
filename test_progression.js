@@ -328,7 +328,7 @@ T.incrementRoom();
 ok(T.dungeon.progress.room === 1 && [3, 4, 5].includes(T.dungeon.progress.roomKillReq), `wrap to room 1 rolls fresh quota (floor ${T.dungeon.progress.floor}, req ${T.dungeon.progress.roomKillReq})`);
 ok(elements.get("#roomCount").innerHTML.includes("("), `room 1 header shows fresh quota (got "${elements.get("#roomCount").innerHTML}")`);
 // the door event is gated on the quota: unmet -> never appears, met -> forced
-BAL.dungeonEvents.blacksmithChance = 0; BAL.dungeonEvents.challengeChance = 0;
+BAL.dungeonEvents.blacksmithChance = 0; BAL.dungeonEvents.challengeChance = 0; BAL.goblin.chance = 0;
 T.dungeon.status.exploring = true; T.dungeon.status.event = false;
 T.dungeon.progress.roomKillReq = 5; T.dungeon.progress.roomKills = 0; T.dungeon.action = 6;
 T.dungeon.backlog.length = 0;
@@ -337,7 +337,7 @@ ok(!T.dungeon.backlog.some(m => /扉|door/i.test(m)), "door never appears while 
 T.dungeon.progress.roomKills = 5; T.dungeon.action = 6;
 T.dungeonEvent();
 ok(T.dungeon.backlog.slice(-3).some(m => /扉|door/i.test(m)), "door appears immediately once quota met");
-BAL.dungeonEvents.blacksmithChance = 0.03; BAL.dungeonEvents.challengeChance = 0.01;
+BAL.dungeonEvents.blacksmithChance = 0.03; BAL.dungeonEvents.challengeChance = 0.01; BAL.goblin.chance = 0.005;
 T.dungeon.status.exploring = false;
 // old saves without the fields get a fresh quota on load
 const noQuota = seedDungeon();

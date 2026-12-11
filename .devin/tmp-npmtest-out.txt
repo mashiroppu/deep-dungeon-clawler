@@ -1,0 +1,819 @@
+
+> dungeon-crawler-rpg-od@1.2.0 test
+> node -e "const p=require('path');const d=p.dirname(process.env.npm_package_json||p.join(process.cwd(),'package.json'));require(p.join(d,'run-tests.js'))"
+
+
+===== test_bosses =====
+
+===== MONARCHS (floor 950, OMEGA) =====
+Zalaras, Dragon Emperor          Offensive  HP=379626156 ATK=45840 DEF=16179 SPD=2.5 CR=33% CD=213% VAMP=0
+Ifrit                            Balanced   HP=420250740 ATK=38520 DEF=33513 SPD=2.5 CR=33% CD=213% VAMP=8
+Shiva                            Balanced   HP=470205008 ATK=32356 DEF=27156 SPD=2.5 CR=33% CD=213% VAMP=0
+Behemoth                         Offensive  HP=365642004 ATK=38520 DEF=23112 SPD=2.5 CR=33% CD=213% VAMP=8
+Blood Magic Feral                Lethal     HP=375628708 ATK=36208 DEF=23112 SPD=2.5 CR=33% CD=213% VAMP=8
+Naizicher, Spider Dragon         Quick      HP=389619776 ATK=29276 DEF=27156 SPD=2.5 CR=33% CD=213% VAMP=0
+Thanatos                         Balanced   HP=396279884 ATK=28120 DEF=21957 SPD=2.5 CR=33% CD=213% VAMP=8
+Dark Angel Reaper                Quick      HP=389619776 ATK=28504 DEF=40675 SPD=2.5 CR=33% CD=213% VAMP=8
+Ulliot, Deathlord                Defensive  HP=486851820 ATK=23496 DEF=30624 SPD=2.5 CR=20% CD=213% VAMP=0
+
+Top 3 by HP×DPS score:
+  1. Zalaras, Dragon Emperor (score 74084933M)
+  2. Ifrit (score 68916612M)
+  3. Shiva (score 64769602M)
+
+===== GUARDIANS (floor 950, OMEGA) =====
+Aragorn, Lethal Wolf             Lethal     HP=103076064 ATK=27706 DEF=12356 SPD=2.5 CR=33% CD=213% VAMP=0
+Tiamat, Dragon Knight            Balanced   HP=114362976 ATK=23212 DEF=16473 SPD=2.5 CR=33% CD=213% VAMP=0
+Berthelot, Undead King           Offensive  HP=99922368 ATK=25958 DEF=7488 SPD=2.5 CR=33% CD=213% VAMP=0
+Hellhound Inferni                Lethal     HP=87141600 ATK=27456 DEF=14976 SPD=2.5 CR=33% CD=213% VAMP=0
+Clockwork Spider                 Quick      HP=101582208 ATK=23212 DEF=16100 SPD=2.5 CR=33% CD=213% VAMP=8
+Banshee, Skeleton Lord           Offensive  HP=100254336 ATK=23212 DEF=8612 SPD=2.5 CR=33% CD=213% VAMP=8
+Nameless King                    Balanced   HP=106727712 ATK=21466 DEF=17597 SPD=2.5 CR=33% CD=213% VAMP=0
+Zodiac Aries                     Balanced   HP=108885504 ATK=19968 DEF=22464 SPD=2.5 CR=33% CD=213% VAMP=0
+Cerberus Ptolemaios              Lethal     HP=84651840 ATK=24460 DEF=11232 SPD=2.5 CR=33% CD=213% VAMP=0
+Zaart, Dominator Goblin          Offensive  HP=93946944 ATK=21964 DEF=13779 SPD=2.5 CR=33% CD=213% VAMP=0
+Molten Spider                    Offensive  HP=89797344 ATK=22464 DEF=14376 SPD=2.5 CR=33% CD=213% VAMP=0
+Llyrrad, Ant Queen               Quick      HP=104403936 ATK=17472 DEF=22089 SPD=2.5 CR=33% CD=213% VAMP=0
+Zodiac Cancer                    Defensive  HP=137102784 ATK=13978 DEF=31150 SPD=2.5 CR=20% CD=213% VAMP=8
+Slime King                       Defensive  HP=139094592 ATK=13478 DEF=24336 SPD=2.5 CR=20% CD=213% VAMP=8
+Alfadriel, Light Titan           Defensive  HP=128471616 ATK=14476 DEF=28755 SPD=2.5 CR=20% CD=213% VAMP=0
+
+Top 3 by HP×DPS score:
+  1. Aragorn, Lethal Wolf (score 12157963M)
+  2. Tiamat, Dragon Knight (score 11301268M)
+  3. Berthelot, Undead King (score 11042390M)
+
+[hits] floor 5    build early    (75 samples)
+  P->E base hit : 1.0-21.7% (med 11.3%)   hitsToKill ~8.8
+  P->E w/ PEN   : 1.0-21.7% (med 11.3%)   (breakthrough lever)
+  E->P base hit : 1.9-16.4% (med 5.6%)   hitsToDie ~17.8
+  E->P crit hit : 3.0-29.2% (med 9.4%)   critRate med 3%
+
+[hits] floor 45   build mid      (75 samples)
+  P->E base hit : 6.9-72.3% (med 38.7%)   hitsToKill ~2.6
+  P->E w/ PEN   : 6.9-72.3% (med 38.7%)   (breakthrough lever)
+  E->P base hit : 0.0-0.0% (med 0.0%)   hitsToDie ~14134.4
+  E->P crit hit : 0.0-0.1% (med 0.0%)   critRate med 12%
+
+[hits] floor 105  build midhi    (75 samples)
+  P->E base hit : 1.8-18.4% (med 10.7%)   hitsToKill ~9.3
+  P->E w/ PEN   : 1.8-18.4% (med 10.7%)   (breakthrough lever)
+  E->P base hit : 0.0-0.0% (med 0.0%)   hitsToDie ~10681.0
+  E->P crit hit : 0.0-0.1% (med 0.0%)   critRate med 29%
+
+[hits] floor 145  build late     (75 samples)
+  P->E base hit : 4.8-47.4% (med 27.9%)   hitsToKill ~3.6
+  P->E w/ PEN   : 4.8-47.4% (med 27.9%)   (breakthrough lever)
+  E->P base hit : 0.0-0.0% (med 0.0%)   hitsToDie ~35391.2
+  E->P crit hit : 0.0-0.0% (med 0.0%)   critRate med 29%
+
+[hits] floor 185  build endgame  (75 samples)
+  P->E base hit : 154.4-1485.0% (med 862.8%)   hitsToKill ~0.1
+  P->E w/ PEN   : 154.5-1485.2% (med 862.9%)   (breakthrough lever)
+  E->P base hit : 0.0-0.0% (med 0.0%)   hitsToDie ~2120205.1
+  E->P crit hit : 0.0-0.0% (med 0.0%)   critRate med 29%
+
+[hits] floor 950  build endgame  (75 samples)
+  P->E base hit : 6.0-57.5% (med 34.3%)   hitsToKill ~2.9
+  P->E w/ PEN   : 6.0-57.5% (med 34.3%)   (breakthrough lever)
+  E->P base hit : 0.0-0.0% (med 0.0%)   hitsToDie ~89167.7
+  E->P crit hit : 0.0-0.0% (med 0.0%)   critRate med 33%
+
+[hits] floor 105  build weak     (75 samples)
+  P->E base hit : 0.0-0.2% (med 0.1%)   hitsToKill ~1354.2
+  P->E w/ PEN   : 0.0-0.2% (med 0.1%)   (breakthrough lever)
+  E->P base hit : 1.2-10.0% (med 4.3%)   hitsToDie ~23.5
+  E->P crit hit : 3.9-31.3% (med 13.3%)   critRate med 26%
+
+[hits] floor 105  build tank     (75 samples)
+  P->E base hit : 0.7-7.6% (med 4.5%)   hitsToKill ~22.3
+  P->E w/ PEN   : 0.7-7.6% (med 4.5%)   (breakthrough lever)
+  E->P base hit : 0.0-0.0% (med 0.0%)   hitsToDie ~1549370.5
+  E->P crit hit : 0.0-0.0% (med 0.0%)   critRate med 28%
+
+[hits] floor 950  build tank     (75 samples)
+  P->E base hit : 0.0-0.1% (med 0.0%)   hitsToKill ~2287.2
+  P->E w/ PEN   : 0.0-0.1% (med 0.0%)   (breakthrough lever)
+  E->P base hit : 0.0-0.0% (med 0.0%)   hitsToDie ~23415.2
+  E->P crit hit : 0.0-0.1% (med 0.0%)   critRate med 33%
+
+===== test_smoke =====
+Test 1: corrupt save load
+  ok - floor clamped >=1 (got 1)
+  ok - roomLimit clamped >=1 (got 10)
+  ok - room in range (got 10)
+  ok - enemyBaseLvl clamped (got 1)
+  ok - statistics.runtime is finite
+  ok - backlog is array
+Test 2: non-object dungeonData
+  ok - non-object save recovered
+Test 3: guardian stageBoss boundary (guardFloor)
+  ok - guardFloor=19 (got 19)
+  ok - floor-19 guardian is not stageBoss
+  ok - floor advanced to 20 (got 20)
+  ok - guardFloor=20 (got 20)
+  ok - floor-20 guardian is stageBoss
+Test 4: floorLimit migration (pre-change saves)
+  ok - old save floor=150 (on boundary) caps at 150 (got 150)
+  ok - old save floor=50 migrates cap to 100 (got 100)
+  ok - legit NG+ grown limit 110 is preserved (got 110)
+  ok - mid-replay save migrates on real floor (got 150)
+  ok - old save floor=153 (mid-band) migrates to 160 (got 160)
+  ok - grown cap floor=190 limit=200 preserved (got 200)
+  ok - pre-change floor=190 migrates cap to 190 (got 190)
+  ok - floor>limit save heals to 210 (got 210)
+Test: warrior ability sfx/fx wiring
+  ok - cleave has fxPlay: true
+  ok - cleave sfx resolves to per-ability howl cleave.mp3 (got ./assets/sfx/cleave.mp3)
+  ok - cleave has ABILITY_FX entry
+  ok - cleave sheet exists on disk
+  ok - cleave sheet 960x576 matches grid 5x3 frames=15
+  ok - cleave fx duration reasonable (600ms)
+  ok - temporal_snare has fxPlay: true
+  ok - temporal_snare sfx resolves to per-ability howl temporal_snare.mp3 (got ./assets/sfx/temporal_snare.mp3)
+  ok - temporal_snare has ABILITY_FX entry
+  ok - temporal_snare sheet exists on disk
+  ok - temporal_snare sheet 960x1344 matches grid 5x7 frames=35
+  ok - temporal_snare fx duration reasonable (1400ms)
+  ok - shield_wall has fxPlay: true
+  ok - shield_wall sfx resolves to per-ability howl shield_wall.mp3 (got ./assets/sfx/shield_wall.mp3)
+  ok - shield_wall has ABILITY_FX entry
+  ok - shield_wall sheet exists on disk
+  ok - shield_wall sheet 960x960 matches grid 5x5 frames=25
+  ok - shield_wall fx duration reasonable (1000ms)
+  ok - warcry has fxPlay: true
+  ok - warcry sfx resolves to per-ability howl warcry.mp3 (got ./assets/sfx/warcry.mp3)
+  ok - warcry has ABILITY_FX entry
+  ok - warcry sheet exists on disk
+  ok - warcry sheet 960x576 matches grid 5x3 frames=15
+  ok - warcry fx duration reasonable (690ms)
+  ok - undying_oath has fxPlay: true
+  ok - undying_oath sfx resolves to per-ability howl undying_oath.mp3 (got ./assets/sfx/undying_oath.mp3)
+  ok - undying_oath has ABILITY_FX entry
+  ok - undying_oath sheet exists on disk
+  ok - undying_oath sheet 960x576 matches grid 5x3 frames=15
+  ok - undying_oath fx duration reasonable (750ms)
+  ok - execute has fxPlay: true
+  ok - execute sfx resolves to per-ability howl execute.mp3 (got ./assets/sfx/execute.mp3)
+  ok - execute has ABILITY_FX entry
+  ok - execute sheet exists on disk
+  ok - execute sheet 960x960 matches grid 5x5 frames=25
+  ok - execute fx duration reasonable (1000ms)
+  ok - sfx file exists: cleave.mp3
+  ok - sfx file exists: temporal_snare.mp3
+  ok - sfx file exists: shield_wall.mp3
+  ok - sfx file exists: warcry.mp3
+  ok - sfx file exists: undying_oath.mp3
+  ok - sfx file exists: execute.mp3
+
+ALL SMOKE TESTS PASSED (62 assertions)
+
+===== test_hate =====
+  ok  cleave.hate 3
+  ok  sanctuary.hate 9
+  ok  godspeed.hate 1 (low)
+  ok  all 30 hate in 1-9
+  ok  guardian 20/+4
+  ok  cleric 5/+1
+  ok  guardian playerHateStart 0 -> 100% start
+  ok  cleric playerHateStart 5 -> 50/50 start
+  ok  guardian start -> supporter share 100%
+  ok  cleric start -> 50/50
+  ok  cleave cast -> hate 3
+  ok  share 20/23 = 87%
+  ok  hateGain +50% -> +4.5 (7.5)
+  ok  no cap: hate grows past 60
+  ok  share = hate/total
+  ok  normal attack -> +1 hate
+  ok  supporter attack -> +4 hate
+  ok  taunt -> share 1
+  ok  dead supporter -> share 0
+  ok  hateDmg scales by player share
+  ok  hateGain is special
+  ok  hateDmg is special
+  ok  hateGain w=0.35
+  ok  chip: player share HT 33%
+  ok  chip: dead sup -> HT 100%
+  ok  negative hate -> finite share
+
+26 passed, 0 failed
+
+===== test_targeting =====
+  ok  sanctuary.ally = true
+  ok  shield_wall.ally = true
+  ok  mana_shield.ally = true
+  ok  godspeed.ally = true
+  ok  aegis_oath.ally = true
+  ok  cleave.ally falsy (hybrid/attack/excluded)
+  ok  undying_oath.ally falsy (hybrid/attack/excluded)
+  ok  fan_of_knives.ally falsy (hybrid/attack/excluded)
+  ok  deadly_precision.ally falsy (hybrid/attack/excluded)
+  ok  dragon_thrust.ally falsy (hybrid/attack/excluded)
+  ok  afterimage.ally falsy (hybrid/attack/excluded)
+  ok  holy_strike.ally falsy (hybrid/attack/excluded)
+  ok  thorns_nova.ally falsy (hybrid/attack/excluded)
+  ok  warcry.ally falsy (hybrid/attack/excluded)
+  ok  judgment_counter.ally falsy (hybrid/attack/excluded)
+  ok  s_heal.ally = true
+  ok  s_blessing.ally = true
+  ok  guardian abilities self-only
+  ok  sanctuary->supporter: sup HP up
+  ok  heal = sup hpMax*30%
+  ok  player HP untouched
+  ok  shield = sup hpMax*20%
+  ok  reflectPct buff on supporter
+  ok  player shield untouched
+  ok  sanctuary->player: player HP up
+  ok  player shield = own hpMax*20%
+  ok  dead supporter -> falls back to player
+  ok  shield absorbs 100 then hp -50
+  ok  supporter reflect 40% -> enemy -40
+  ok  atkMult x1.5 boosts sup damage
+  ok  supporterBuffMult reads buff
+  ok  damageTakenMult halves taken
+  ok  atkMult does NOT reduce taken
+  ok  s_heal->sup: 100 + 35%*1000
+  ok  s_heal->sup: player untouched
+  ok  s_heal->player: 100 + 35%*100000
+  ok  s_blessing->sup: atkMult x1.2
+  ok  non-ally cast -> no targeting mode
+  ok  sanctuary -> targeting mode
+  ok  re-click cancels targeting
+  ok  dead supporter -> direct self-cast, no mode
+  ok  self-cast applied
+  ok  non-ally supporter ability -> direct
+  ok  s_heal -> targeting mode
+  ok  sup hot ticks +50
+  ok  legacy {mult} buff = damageTakenMult
+  ok  supporter attack always hits (enemy dodge ignored)
+  ok  player attack always hits (enemy dodge ignored)
+  ok  ability defs have no acc field
+  ok  no slow gear = no reduction
+  ok  slow 30 = x0.7 enemy atk spd
+  ok  slow over cap clamps at 55% (x0.45)
+  ok  slow exactly at cap = x0.45
+  ok  enemyAtkSpdEff = base x slow mult (no debuff)
+  ok  multiplicative with atkSpd debuff
+  ok  attack interval widened by slow factor
+
+56 passed, 0 failed
+
+===== test_itemimport =====
+  ok  normalizeImportedItem accepts editor JSON
+  ok  stats+affixes survive
+  ok  pair affix survives
+  ok  gift flag + uid assigned
+  ok  colors/goldTier survive
+  ok  warded/lvUps/lvBase survive
+  ok  goldStats survive (present in stats)
+  ok  importItemData pushes to inventory
+  ok  inventory entry is JSON string
+  ok  atk applied w/ wProf x1.25 + goldMult
+  ok  affix stat applied (also scaled)
+  ok  goldStats stat boosted
+  ok  pair stat applied
+  ok  special affix applied
+  ok  goldTier is not a stat
+  ok  dup special: first item wins
+  ok  null rejected
+  ok  empty stats rejected
+  ok  non-JSON rejected
+  ok  empty-stat-item rejected
+  ok  __proto__ key stripped
+  ok  constructor key stripped
+  ok  slow affix registered in AFFIXES
+  ok  slow min/max/weight correct
+  ok  slow valueWeights table correct
+  ok  valueWeights sum to 100
+  ok  weighted roll hits exact bucket boundaries
+  ok  all buckets hit over 20k rolls
+  ok  frequency ordering sane (2>1>>8)
+  ok  value 1 within ±2% of design 18%
+  ok  value 2 within ±2% of design 22%
+  ok  value 3 within ±2% of design 16%
+  ok  value 4 within ±2% of design 14%
+  ok  value 5 within ±2% of design 12%
+  ok  value 6 within ±2% of design 10%
+  ok  value 7 within ±2% of design 6%
+  ok  value 8 within ±2% of design 2%
+  ok  slow aggregation caps at 55
+  ok  slow below cap passes through
+  ok  proficient weapon slow scaled x1.25 (40->50)
+  ok  post-scaling total caps at 55 (50x1.25=62.5)
+
+41 passed, 0 failed
+
+===== test_progression =====
+Test 1: save-wipe regression (hydration)
+  ok - dungeon hydrated at script load (clearedTiers present before enterDungeon)
+  ok - clearedFloors hydrated (got 20)
+  ok - clearedTiers survives objectValidation saveData
+  ok - clearedFloors survives objectValidation saveData
+  ok - difficulty unlock persisted to player (got 1)
+Test 1b: orphan dungeon hydration guard
+  ok - orphan dungeon not hydrated without a player
+  ok - orphan clearedFloors not hydrated
+Test 2: curse clamp
+  ok - legacy curse clamped to baseline (got 1)
+  ok - mid-band curse clamped (got 1)
+  ok - warhorn wiped on band change
+  ok - band scaling correct (got 1)
+Test 3: blacksmith crystal level-up
+  ok - first level-up succeeds
+  ok - Lv10 gain clamped to +5 (got 15)
+  ok - first cost is 10 (got 10)
+  ok - second level-up in the same visit succeeds (no per-visit limit)
+  ok - second cost is 15 (total 25, got 25)
+  ok - Lv100 gain is +25 (got 125)
+  ok - Lv300 gain clamped to +50 (got 350)
+  ok - lvUps capped counter at 5 (got 5)
+  ok - 6th enhancement denied (cap 5)
+  ok - denied enhancement costs nothing
+  ok - cost sequence 10..30
+  ok - C.DMG item level-up succeeds
+  ok - rescaled C.DMG keeps its rolled value (got 24)
+  ok - legacy C.DMG item level-up succeeds
+  ok - legacy C.DMG 40 clamps down to band max (got 25)
+Test 4: roomLimit config adoption
+  ok - roomLimit follows config (got 10)
+  ok - room stays in range
+Test 5: equipment C.DMG roll band
+  ok - generated at least one base C.DMG roll
+  ok - base C.DMG values in 5-25 (min 5.200226353481412, max 25)
+  ok - affix C.DMG values in 5-25 (n=3)
+  ok - critDmg affix config is a single 5-25 band
+Test 6: daily login bonus
+  ok - first daily claim is +50 streak1 (got 50/1)
+  ok - same-day repeat does not pay twice
+  ok - 7-day milestone pays 50+100 once (got 150)
+  ok - day-7 total crystals correct (got 450)
+  ok - continued day-8 streak has no repeated milestone bonus (got 50)
+  ok - missed day resets streak to 1 (got 1)
+  ok - milestone can be earned again after a reset/rebuilt streak
+  ok - stamp modal renders
+  ok - stamp card has 7 cells (got 7)
+  ok - day-7 cell is today+gift tagged
+  ok - earlier days render stamped
+  ok - post-milestone card shows all stamped (no misleading pending gift)
+  ok - post-milestone hint shows daily line
+Test 7: room kill quota
+  ok - quota values only 3/4/5 (got {"3":250,"4":475,"5":175})
+  ok - quota distribution ~30/50/20 (got {"3":250,"4":475,"5":175})
+  ok - room advance resets quota (room 4, req 4)
+  ok - boss room exempt (room 10, req 0)
+  ok - boss room header hides quota (got "Room 10")
+  ok - wrap to room 1 rolls fresh quota (floor 2, req 5)
+  ok - room 1 header shows fresh quota (got "Room 1 (foes 0/5)")
+  ok - door never appears while quota unmet
+  ok - door appears immediately once quota met
+  ok - old save gets fresh quota (req 4)
+  ok - boss-room save req forced 0 (got 0)
+  ok - progressReset rolls fresh quota (req 4)
+  ok - guardian kill does not feed next room quota (got 0)
+  ok - trash kill counts toward quota (got 1)
+  ok - challenge skip carries 10 battles across rooms (room 5, kills 3)
+  ok - exact-fill skip leaves full quota behind (room 2, kills 3)
+  ok - skip halts at the boss-room door (room 9, kills 3)
+Test 8: transfer secret separation + inbox badge
+  ok - transferSecret reads migrated secret
+  ok - secret removed from player payload (won't reach cloud)
+  ok - secret persisted under obfuscated credential key
+  ok - secret restored from credential store
+  ok - badge shows count 3 (got "3")
+  ok - badge hides at count 0
+  ok - badge caps at 9+ (got "9+")
+Test 9: merged sell button + tag char limit
+  ok - sell-all shows selective label in select mode (got "Sell Sel.<span class="sell-sel-info"></span>")
+  ok - sell-all shows selected count (got "Sell Sel.<span class="sell-sel-info"> (1) 123<i class="fas fa-coins" style="color: #FFD700;"></i></span>")
+  ok - sell-all restores Sell label (got "Sell")
+  ok - ja tags cap at 8, ascii at 9
+  ok - mixed tag containing ja caps at 8
+Test 10: auto-explore
+  ok - auto refuses to start with 0 credit
+  ok - plan purchase succeeds
+  ok - purchase deducts 10 (got 90)
+  ok - credit = 600 (got 600)
+  ok - purchase does not auto-start
+  ok - auto turns on with credit
+  ok - start charges nothing (prepaid)
+  ok - auto state persisted to settings key
+  ok - auto tick resolves pending event via autoChoice
+  ok - auto tick claims combat victory
+  ok - meter pauses when not exploring
+  ok - credit persisted at 5s mark
+  ok - paid-time expiry stops auto, crystals untouched
+  ok - levels accumulate during auto
+  ok - lvlup popup suppressed during auto
+  ok - bulk lvlup popup opens when auto stops
+  ok - stale autoChoice not consumed mid-combat
+  ok - auto-off abandons pending panel
+
+ALL PROGRESSION TESTS PASSED (92 assertions)
+
+===== test_boot =====
+
+===== boot scenario: save =====
+  PASS: save: boot produced no errors
+  PASS: save: title has 2 click listeners (music + main)
+  PASS: save: click produced no errors
+  PASS: save: click opens stat allocation
+  PASS: save: login bonus modal rendered at boot
+
+===== boot scenario: newsave =====
+  PASS: newsave: boot produced no errors
+  PASS: newsave: title has 2 click listeners (music + main)
+  PASS: newsave: click produced no errors
+  PASS: newsave: click opens stat allocation
+  PASS: newsave: character creation shown at boot
+  PASS: newsave: no errors during character creation
+
+11 passed, 0 failed
+
+===== test_auto =====
+  ok - plan table loaded (got [{"min":10,"cost":10},{"min":30,"cost":25},{"min":60,"cost":50},{"min":120,"cost":100}])
+Test 1: old `secs` blob migrates to credit
+  ok - credit = 3600 - 1800 = 1800 (got 1800)
+  ok - on preserved
+Test 2: buyAutoPlan deducts & credits
+  ok - 120min/100 plan purchase succeeds
+  ok - crystals 100 -> 0 (got 0)
+  ok - credit += 7200 (got 7200)
+  ok - purchase does NOT auto-start (decision: credit only)
+Test 3: insufficient crystals rejected
+  ok - 30min/25 rejected at 10 crystals
+  ok - crystals untouched on reject
+Test 4: purchases stack credit
+  ok - 10min/10 purchase succeeds
+  ok - credit 7200+600=7800 (got 7800)
+Test 5: start requires credit > 0
+  ok - start with 0 credit denied
+  ok - still off
+  ok - start with credit>0 works
+  ok - auto on
+  ok - start charges nothing (prepaid)
+Test 6: tick drains credit, expiry stops auto
+  ok - draining (credit=1)
+  ok - expired -> auto off, credit clamped 0
+Test 7: paused meter does not consume
+  ok - paused: no drain
+Test 8: non-exploring state does not consume
+  ok - idle: no drain
+Test 9: save/load round-trip keeps credit
+  ok - purchase persisted blob (credit=600, on=false)
+  ok - round-trip restores blob state (credit=600)
+Test 10: autoCast fires at most once per castMs, random among ready
+  ok - loadout contains shield_wall (got cleave,temporal_snare,shield_wall)
+  ok - first autoCast consumed a charge (2,2,2 -> 2,2,1)
+  ok - exactly one ability fired (got shield_wall)
+  ok - cadence gate blocks second cast within 500ms (2,2,1)
+  ok - cast resumes after castMs elapsed (2,1,1)
+  ok - cast at exactly +450ms allowed by jitter tolerance (1,1,1)
+  ok - dedicated auto-cast timer registered once at castMs=500 (delays: 200,500,200,40,40,40)
+  ok - no cast when out of combat
+  ok - no cast when enemy dead
+  ok - no cast when ability toggle off
+  ok - no cast when auto off
+  ok - empty ready pool fires nothing
+
+ALL AUTO TESTS PASSED (34 assertions)
+
+===== test_affixes =====
+Test 1: new affixes registered as normal (non-SPECIAL)
+  ok - guard exists in AFFIXES
+  ok - guard range 1-3 w=1 (want 1-3 w1)
+  ok - guard is NOT in SPECIAL_AFFIX_KEYS (normal affix)
+  ok - critGuard exists in AFFIXES
+  ok - critGuard range 8-20 w=1 (want 8-20 w1)
+  ok - critGuard is NOT in SPECIAL_AFFIX_KEYS (normal affix)
+  ok - itemFind exists in AFFIXES
+  ok - itemFind range 8-20 w=1 (want 8-20 w1)
+  ok - itemFind is NOT in SPECIAL_AFFIX_KEYS (normal affix)
+  ok - hpRegen exists in AFFIXES
+  ok - hpRegen range 0.25-0.75 w=1 (want 0.25-0.75 w1)
+  ok - hpRegen is NOT in SPECIAL_AFFIX_KEYS (normal affix)
+  ok - hpTradeDmg still SPECIAL (TRIAL exclusivity intact)
+Test 2: rollAffixes rolls each new affix within its band
+  ok - guard rolled on Legendary
+  ok - guard value 1.9 in [1, 3]
+  ok - guard present in item.stats
+  ok - critGuard rolled on Legendary
+  ok - critGuard value 8.6 in [8, 20]
+  ok - critGuard present in item.stats
+  ok - itemFind rolled on Legendary
+  ok - itemFind value 11.3 in [8, 20]
+  ok - itemFind present in item.stats
+  ok - hpRegen rolled on Legendary
+  ok - hpRegen value 0.4 in [0.25, 0.75]
+  ok - hpRegen present in item.stats
+Test 3: REGEN coexists with special affixes on one item
+  ok - hpRegen + burst coexist (got burst,hpRegen)
+Test 4: aggregation caps (guard 25 / critGuard 75 / hpRegen 3)
+  ok - guard 15+20=35 -> capped 25 (got 25)
+  ok - critGuard 40+40=80 -> capped 75 (got 75)
+  ok - hpRegen 5x0.75=3.75 -> capped 3 (got 3)
+Test 5: standalone REGEN stacks; TRIAL items still dedup via hpTradeDmg
+  ok - hpRegen stacks across gear (got 1.1)
+  ok - second TRIAL deduped (hpTradeDmg 15)
+  ok - dedup skips whole pair entry (trialRegen 1)
+  ok - TRIAL pair does not feed standalone hpRegen pool (got 0)
+Test 6: enemyAttack honors C.GRD (crit shave) and GUARD (flat cut)
+  ok - baseline crit hit 20000 (hp 980000)
+  ok - critGuard50+guard25 -> 11250 dmg (hp 988750)
+  ok - critGuard50 alone -> 15000 dmg (hp 985000)
+  ok - guard25 on normal hit -> 7500 dmg (hp 992500)
+Test 7: I.FIND adds to enemy.rewards.drop chance
+  ok - 40 vs ~33% base -> no drop (got false)
+  ok - 40 vs ~53% with I.FIND+20 -> drop (got true)
+Test 8: supporter tanking ignores player GUARD/C.GRD (sup-guarded)
+  ok - player untouched while supporter tanks (hp 1000000)
+  ok - supporter took full 10000, no GUARD shave (sup hp 990000)
+  ok - damageTaken recorded full 10000 (got 10000)
+  ok - player path GUARD 25 -> 7500 dmg (hp 992500)
+Test 9: RSON scales per enemy enhancement (mods+elite+phase+warhorn), capped
+  ok - resonate is SPECIAL (unique per gear set)
+  ok - resonate row 5-12 w0.35 label RSON (got {"key":"resonate","label":"RSON","min":5,"max":12,"w":0.35})
+  ok - second RSON deduped (got 10)
+  ok - no enhancements -> base 10000 (got 10000)
+  ok - 2 mods + elite = 3 stacks -> +30% -> 13000 (got 13000)
+  ok - +boss = 4 stacks -> +40% -> 14000 (got 14000)
+  ok - 3 mods + boss + elite = 5 stacks -> +50% -> 15000 (got 15000)
+  ok - +15 warhorn picks -> capped +60% -> 16000 (got 16000)
+  ok - ability mult 2 with 3 stacks -> 26000 (got 26000)
+  ok - enemy.mods undefined -> base 10000 (got 10000)
+Test 7: six special affixes registered; chargeBrake is Weapon-only
+  ok - poison exists in AFFIXES
+  ok - poison band 0.5-1.5
+  ok - poison is SPECIAL (slot-excluded)
+  ok - moody exists in AFFIXES
+  ok - moody band 15-45
+  ok - moody is SPECIAL (slot-excluded)
+  ok - chargeBrake exists in AFFIXES
+  ok - chargeBrake band 100-200
+  ok - chargeBrake is SPECIAL (slot-excluded)
+  ok - startDash exists in AFFIXES
+  ok - startDash band 15-45
+  ok - startDash is SPECIAL (slot-excluded)
+  ok - decoy exists in AFFIXES
+  ok - decoy band 4-8
+  ok - decoy is SPECIAL (slot-excluded)
+  ok - muscleHead exists in AFFIXES
+  ok - muscleHead band 15-45
+  ok - muscleHead is SPECIAL (slot-excluded)
+  ok - durability exists in AFFIXES
+  ok - durability band 20-60
+  ok - durability is SPECIAL (slot-excluded)
+  ok - chargeBrake restricted to Weapon
+  ok - muscleHead carries FRAGILE pair
+Test 8: chargeBrake never rolls on non-Weapon gear
+  ok - no chargeBrake on Armor
+  ok - chargeBrake rolls on Weapon
+Test 9: decoy Heirloom does not inflate the interval (lower is stronger)
+  ok - decoy interval stays <= 8 on Heirloom (got 8)
+Test 10: 17 super affixes registered with unique keys
+  ok - 17 supers (got 17)
+  ok - super keys unique
+  ok - all super keys sa-prefixed
+  ok - super keys absent from SPECIAL_AFFIX_KEYS (no slot interplay)
+Test 11: same super dedupes across equipped items
+  ok - two SLAY items aggregate once (got 1)
+Test 12: SLAY +33% / MUSCLE +X% / CANNON ability +50%
+  ok - baseline 5000 (got 5000)
+  ok - SLAY -> 6650 (got 6650)
+  ok - MUSCLE 20 -> 6000 (got 6000)
+  ok - CANNON normal hit unchanged (got 5000)
+  ok - CANNON ability x2 -> +50% -> 15000 (got 15000)
+Test 13: charge brake — 6 attacks empower the 7th
+  ok - hit 1 unempowered (got 5000)
+  ok - hit 2 unempowered (got 5000)
+  ok - hit 3 unempowered (got 5000)
+  ok - hit 4 unempowered (got 5000)
+  ok - hit 5 unempowered (got 5000)
+  ok - hit 6 unempowered (got 5000)
+  ok - empowered flag set after 6th charge
+  ok - 7th hit +50% -> 7500 (got 7500)
+  ok - empowerment consumed
+  ok - the empowered hit starts the next cycle (stacks 1)
+Test 14: poison proc applies a 5-tick DoT of X% enemy max HP
+  ok - poison applied with 5 ticks
+  ok - dps 2% of 100000 = 2000 (got 2000)
+Test 15: DEADEYE crit 100 / OVERSTOCK +1 use
+  ok - baseline crit rate unchanged
+  ok - DEADEYE pins crit at 100
+  ok - OVERSTOCK adds exactly 1 use
+Test 16: MAGNET pins hate writes at 100
+  ok - hate passthrough without MAGNET
+  ok - MAGNET pins low AND high writes to 100
+Test 17: enemyAttack honors super/affix mitigation chain
+  ok - baseline 10000 hit (hp 990000)
+  ok - BULWARK -> 6700 dmg (hp 993300)
+  ok - FRAGILE 20 -> 12000 dmg (hp 988000)
+  ok - FORTITUDE clamps to 55% maxHP (hp 450000)
+  ok - decoy nullifies the hit
+  ok - decoy charge consumed
+  ok - next hit lands normally
+Test 18: tick-driven effects (moody buffs, decoy grant, poison ticks)
+  ok - positive moody pushes atkMult > 1 (got 1.3)
+  ok - negative moody pushes atkMult < 1 (got 0.925)
+  ok - downswing also drops damage taken
+  ok - downswing -7.5% for moody 30 (got 0.925)
+  ok - decoy granted at divisible second
+  ok - decoy persists until consumed
+  ok - no decoy affix -> no grant even at divisible second
+  ok - no decoy affix -> no grant at second 2 either
+  ok - poison tick shaves 2000 (hp 98000)
+  ok - ticks decrement
+  ok - poison slot clears after 5 ticks
+Test 19: durability — mitigation decays 2 per hit, floors at 0
+  ok - hit 1 at 40% -> 6000 dmg (hp 994000)
+  ok - wears to 38 after one hit (got 38)
+  ok - hit 2 at 38% -> 6200 dmg (hp 987800)
+  ok - protection fully worn (got 0)
+  ok - bare hit lands full 10000 once worn
+  ok - durabilityCur never negative
+  ok - decoy nullifies
+  ok - decoyed hit does not wear durability (got 20)
+Test 20: support abilities route to player panel, attacks stay on enemy
+  ok - shield_wall is support (shield+pbuff)
+  ok - warcry is support (pbuff)
+  ok - sanctuary is support (heal+shield+reflect)
+  ok - aegis_oath is support
+  ok - judgment_counter is support
+  ok - cleave is an attack
+  ok - execute is an attack
+  ok - undying_oath has dmg -> enemy (attack)
+  ok - holy_strike has dmg -> enemy (attack)
+  ok - unknown id safe-false
+Test 24: weak-affix buff bands (2025 rebalance)
+  ok - flourish band 10-25 (got 10-25)
+  ok - opener band 15-45 (got 15-45)
+  ok - fullHpDmg band 15-35 (got 15-35)
+  ok - warded75 band 10-20 (got 10-20)
+  ok - burst band 2-5 (got 2-5)
+  ok - hunterMark band 1-3 (got 1-3)
+Test 25: PRIDE threshold relaxed to 70% (player-hp conditional)
+  ok - PRIDE active at 80% player hp (6500 want 6500)
+  ok - PRIDE inactive at 60% player hp (5000 === 5000)
+  ok - PRIDE active at exactly 70% player hp (6500)
+Test 26: super affix rate is 1% percent-semantics
+  ok - super roll uses percent semantics
+  ok - old probability-compare bug is gone
+  ok - superAffixChance = 1 in balance.js
+  ok - roll formula ~1% (measured 0.99%)
+Test 28: treasure goblin generation shape
+  ok - isGoblin set
+  ok - passive — never attacks
+  ok - escapeIn countdown set (got 8)
+  ok - no volatile/burning mods (got 0)
+  ok - atk zeroed
+  ok - guaranteed equipment drop
+  ok - crystal drop flagged
+  ok - goblin sprite assigned, not stale
+  ok - hp pool positive and maximized
+Test 29: goblin super-boost consumption in rollAffixes
+  ok - boosted roll yields a super affix
+  ok - boost consumed after one item
+  ok - unboosted rate stays rare (got 3/200)
+Test 30: warhorn cumulative-percent model
+  ok - hp 3 picks -> 90% (got 90)
+  ok - atk 4 picks -> 80% (got 80)
+  ok - hp capped at 300% (got 300)
+  ok - hp next is 0 at cap (got 0)
+  ok - hp over-picks still capped (got 300)
+  ok - atk capped at 200% (got 200)
+  ok - hp next increment 30 (got 30)
+Test 31: crystal economy — flat grant + 9999 cap
+  ok - add 1 -> 1 (got 1)
+  ok - add 100 -> 101 (got 101)
+  ok - capped at 9999 (got 9999)
+  ok - cap holds at 9999 (got 9999)
+  ok - NaN input safe (got 9999)
+  ok - no difficulty scaling in crystal drop block
+  ok - gems flattened to 1
+Test 32: UI polish batch — super-affix detection + source regressions
+  ok - super via affixes flag
+  ok - super via stats key
+  ok - normal item not super
+  ok - garbage-safe
+  ok - boosted drop detectable as super (itemShow shape)
+  ok - warcry fx config 5x3x15
+  ok - menu icons removed
+  ok - rarity filter visibility toggle
+  ok - tag filter visibility toggle
+  ok - loot-static suppression in updateDungeonLog
+  ok - dust + loot-static css present
+  ok - victory wipe thinned to 0.12
+  ok - smith equipped styles present
+  ok - drop print sa-frame hook
+  ok - dust generator wired
+  ok - smith equipped class hook
+  ok - smith.equipped i18n key
+  ok - dust overlay wrapper
+  ok - 7 particles emitted (got 7)
+  ok - particles positioned + staggered
+Test 33: ability icons — every img: path exists on disk, no ra- font icons left
+  ok - 30+ img icons wired (got 30)
+  ok - icon exists: assets/icon/abilities/cleave.png
+  ok - icon exists: assets/icon/abilities/temporal-snare.png
+  ok - icon exists: assets/icon/abilities/shield-wall.png
+  ok - icon exists: assets/icon/abilities/war-cry.png
+  ok - icon exists: assets/icon/abilities/undying-oath.png
+  ok - icon exists: assets/icon/abilities/execute.png
+  ok - icon exists: assets/icon/abilities/fireball.png
+  ok - icon exists: assets/icon/abilities/petrify.png
+  ok - icon exists: assets/icon/abilities/flame-nova.png
+  ok - icon exists: assets/icon/abilities/frostbolt.png
+  ok - icon exists: assets/icon/abilities/stasis.png
+  ok - icon exists: assets/icon/abilities/mana-shield.png
+  ok - icon exists: assets/icon/abilities/backstab.png
+  ok - icon exists: assets/icon/abilities/fan-of-knives.png
+  ok - icon exists: assets/icon/abilities/venom-dagger.png
+  ok - icon exists: assets/icon/abilities/godspeed.png
+  ok - icon exists: assets/icon/abilities/deadly-precision.png
+  ok - icon exists: assets/icon/abilities/thousand-cuts.png
+  ok - icon exists: assets/icon/abilities/impale.png
+  ok - icon exists: assets/icon/abilities/dragons-thrust.png
+  ok - icon exists: assets/icon/abilities/after-image.png
+  ok - icon exists: assets/icon/abilities/sky-piercer.png
+  ok - icon exists: assets/icon/abilities/dragon-roar.png
+  ok - icon exists: assets/icon/abilities/dragon-fall.png
+  ok - icon exists: assets/icon/abilities/holy-strike.png
+  ok - icon exists: assets/icon/abilities/judgment-counter.png
+  ok - icon exists: assets/icon/abilities/thorns-nova.png
+  ok - icon exists: assets/icon/abilities/aegis-oath.png
+  ok - icon exists: assets/icon/abilities/divine-judgement.png
+  ok - icon exists: assets/icon/abilities/sanctuary.png
+  ok - no ra- font icons remain in ability defs
+Test 34: ability FX sheets — every sheet path exists, supporter FX wired
+  ok - 10+ fx sheets wired (got 16)
+  ok - fx sheet exists: assets/effects/holy-strike-gold.png
+  ok - fx sheet exists: assets/effects/thorns-nova.png
+  ok - fx sheet exists: assets/effects/aegis-oath.png
+  ok - fx sheet exists: assets/effects/impact-orange.png
+  ok - fx sheet exists: assets/effects/divine-judgement.png
+  ok - fx sheet exists: assets/effects/dragon-roar.png
+  ok - fx sheet exists: assets/effects/sanctuary.png
+  ok - fx sheet exists: assets/effects/cleave.png
+  ok - fx sheet exists: assets/effects/execute.png
+  ok - fx sheet exists: assets/effects/undying-oath.png
+  ok - fx sheet exists: assets/effects/temporal-snare.png
+  ok - fx sheet exists: assets/effects/warcry.png
+  ok - fx sheet exists: assets/effects/shield-wall.png
+  ok - fx sheet exists: assets/effects/shield-slam.png
+  ok - fx sheet exists: assets/effects/bulwark.png
+  ok - fx sheet exists: assets/effects/provoke.png
+  ok - s_provoke has an fx sheet entry
+  ok - s_provoke has NO ally flag — impact belongs on the enemy panel
+  ok - s_slam has shield-slam fx sheet
+  ok - s_slam has NO ally flag — damage fx on enemy panel
+  ok - s_bulwark has bulwark fx sheet
+  ok - s_bulwark keeps ally:true — self-buff on supporter panel
+  ok - s_bulwark keeps panel:supporter
+  ok - supporter casts fire playAbilityFx
+
+PASS: 258 assertions
+
+===== test_slots =====
+Test 1: snapshot/restore round-trip
+  ok - snapshot is a deep copy (lvl stays 42)
+  ok - snapshot skills unaffected by later push
+  ok - snapshot equipped unaffected by mutation
+  ok - restore brings lvl back
+  ok - restore brings bonusStats (run-scoped level/buff accumulation)
+  ok - restore brings blessing/ngPlus
+  ok - restore brings equipped objects
+  ok - restore brings equipment strings
+  ok - combat-scoped fields stripped on restore
+Test 2: swapToSlot shelves live run into freed slot
+  ok - swapped-in dungeon floor restored
+  ok - swapped-in player lvl restored
+  ok - slot count stays 1 after swap
+  ok - live run shelved into freed slot (floor 10)
+  ok - live player state shelved (lvl 60)
+  ok - restored run is out of combat
+Test 3: stashRunToSlot shelves run then resets to fresh state
+  ok - stashRunToSlot succeeds below cap
+  ok - slot pushed
+  ok - fresh run state after stash (lvl 1)
+  ok - stash emptied into the fresh run
+  ok - shelved run does not duplicate warded gear
+  ok - shelved run kept lvl/floor
+  ok - fresh run starts with the warded stash
+Test 4: deleteRunSlot recovers warded gear into shared stash
+  ok - slot removed
+  ok - warded gear from deleted slot joined stash
+  ok - only warded items recovered
+Test 5: slot gates refuse during combat / pending reward / at cap
+  ok - blocked while inCombat
+  ok - swap refused in combat
+  ok - stash refused in combat
+  ok - delete refused in combat
+  ok - blocked while reward claim pending
+  ok - unblocked outside combat
+  ok - stash refused at 5-slot cap
+  ok - slot count unchanged at cap
+Test 6: objectValidation drops malformed slots, truncates to cap
+  ok - malformed dropped + truncated to cap
+  ok - first valid entry kept (floor 9)
+  ok - all survivors carry a player payload
+
+PASS: 36 assertions

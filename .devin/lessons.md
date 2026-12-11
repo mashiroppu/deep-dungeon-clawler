@@ -1,10 +1,3 @@
-- 2026-12-02 [webfetch失敗] : HTTP request failed with status: 403
-- 2026-12-02 [browser_tab失敗] : The browser did not answer in time.
-- 2026-12-02 [browser_tab失敗] : TypeError: Cannot read properties of null (reading 'exists')
-- 2026-12-02 [browser_tab失敗] : Page preview:79077f9c-9554-427c-b365-dc44376f079e has no guest The page is closed. Use tabs to list the pages.
-- 2026-12-02 [browser_tab失敗] : TypeError: Cannot read properties of null (reading 'setSpeed')
-- 2026-12-02 [browser_tab失敗] : Page preview:2fbdbf44-7fcd-4ea2-be56-2e93d494f7a9 has no guest The page is closed. Use tabs to list the pages.
-- 2026-12-03 [browser_tab失敗] : capability_unavailable: accessibility provider request failed
 - 2026-12-03 [bug] 探索中に周回ボタンが開けない: イベント決定パネル中はshowReplayModalが無言拒否し、イベント高頻度で実質使用不可→combat中のみブロックに緩和、確定時に保留イベントを破棄
 - 2026-12-03 [browser_tab失敗] : Page preview:1d9ea49f-b12e-49a8-90a4-8b80ac133d84 has no guest The page is closed. Use tabs to list the pages.
 - 2026-12-04 [bug] ワード品が残らない: stashWardedItemsが死亡時のみ呼ばれ、Quit Run/セーブインポート時はprogressResetがinventoryごと消去→2箇所にstashWardedItems追加
@@ -64,3 +57,5 @@
 - 2025-12-13 [bug] superAffixChance単位バグ: balance.jsのパーセント値(0.5)をMath.random()<xの確率比較に通し実質50%排出になっていた — 確率系は常にMath.random()*100<pctのパーセント統一で
 - 2025-12-13 [検証] affixRangesはbalance.jsが正本でequipment.jsを実行時オーバーライド — equipment.js側だけ帯を変えても反映されない。テストが帯アサートで即検出した
 - 2025-12-13 [bug] パッチスクリプトのCRLF復元でi18n.js全体が行末 flip しdiffノイズ発生 — 実害なしだが、挿入文字列もファイル支配スタイルに合わせること
+- 2026-12-11 [検証失敗] npm test
+- 2026-12-11 [検証失敗] 扉quotaテストflake — ゴブリン抽選(0.5%)を無効化しておらず早期returnで扉が出ない。原因: blacksmith/challengeは0化されていたがgoblinだけ抜け。対策: テストでBAL.goblin.chance=0に。教訓: ランダムイベントをassertするテストは全早期return経路を無効化する

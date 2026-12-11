@@ -267,7 +267,12 @@ const BALANCE = {
     //           実働時間のみ消費・ポーズ中は止まる。残り0でオート停止
     //   castMs : オートアビリティの発射間隔ms（1秒に1個・ランダム選出）
     //   pressDelayMs : 選択パネルが出てからオートが押すまでの最低待機ms
-    auto: { plans: [ { min: 10, cost: 10 }, { min: 30, cost: 25 }, { min: 60, cost: 50 }, { min: 120, cost: 100 } ], castMs: 1000, pressDelayMs: 250 },
+    //   enemyBoostPct : オート探索ONの間、敵のHP/ATK/DEFを+%（全計算後の最終乗算）
+    // ===== ワード（クリスタルで装備を死亡保護） =====
+    //   affixBoostPct : ワード済み装備の通常アフィックス値を+%補正（superは対象外）
+    ward: { affixBoostPct: 25 },
+
+    auto: { plans: [ { min: 10, cost: 10 }, { min: 30, cost: 25 }, { min: 60, cost: 50 }, { min: 120, cost: 100 } ], castMs: 1000, pressDelayMs: 250, enemyBoostPct: 25 },
 
     // ===== ウォーホーン(敵強化⇄報酬) =====
     //   maxPicks : 各ステータスの最大回数 / rewardPerPick : 1回毎の報酬+5%

@@ -1010,13 +1010,13 @@ const progressReset = () => {
     player.inCombat = false;
     // Supporter runtime combat state is battle-scoped — the chosen id stays
     delete player.supporter;
-    // Crystal Ward stash: warded gear returns to the inventory at run start
+    // Crystal Ward stash: shared across slots — withdrawn manually, never auto-returned
     player.wardedItems = player.wardedItems || [];
     player.reviveUsedBands = {};
     player.inventory.equipment = [];
     player.equipped = [];
-    // Crystal Ward: warded gear returns to the inventory at the start of the next run
-    player.inventory.equipment = (player.wardedItems || []).splice(0);
+    // Crystal Ward: the stash is a shared pool across all dungeon slots —
+    // gear stays banked until manually withdrawn from the inventory modal.
     applyEquipmentStats();
     player.stats.hp = player.stats.hpMax;
     // NG+ cycle count is per-run: a new run starts back at NORMAL+ progression

@@ -97,3 +97,4 @@
 - affix帯の調整は assets/js/balance.js の affixRanges が正本（equipment.jsはフォールバック既定）。両方同期すること
 - fullHpDmg(PRIDE)/lowHpDmg(BERSERK)はプレイヤーHP条件のアフィックス（敵HPではない）
 - 2026-12-11 チート全許可: サーバー検証を構造のみに緩和(setup.sql末尾override)。ユーザーがdashboard実行必須。譲渡も自由
+- 2026-12-12 ward補正+オート敵強化: ワード済装備の通常アフィックス計算時+25%(BAL.ward.affixBoostPct)・オート時敵hp/atk/def+25%(BAL.auto.enemyBoostPct)・ward stashは共有プール制へ

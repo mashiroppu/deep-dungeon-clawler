@@ -63,6 +63,8 @@ const STRINGS = {
     "bonus.title":          { en: "Bonus Stats", ja: "ボーナスステータス" },
 
     // ---- Inventory ----
+    "inv.wardStash":       { en: "Ward Stash", ja: "ワード保管庫" },
+    "inv.wardStashHint":   { en: "Shared across all runs — click an item to withdraw it into this run", ja: "全スロット共有 — クリックでこのランのインベントリに引き出す" },
     "inv.title":            { en: "Inventory", ja: "インベントリ" },
     "inv.sell":             { en: "Sell", ja: "売却" },
     "inv.menu":             { en: "Menu", ja: "メニュー" },

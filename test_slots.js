@@ -101,7 +101,7 @@ const loadGame = () => {
 globalThis.__test = {
     snapshotRunState, restoreRunState, swapToSlot, stashRunToSlot, deleteRunSlot,
     runSlotBlocked, objectValidation, progressReset, saveData, RUN_SLOT_MAX,
-    initialDungeonLoad, applyEquipmentStats,
+    initialDungeonLoad, applyEquipmentStats, withdrawWardItem,
     get player() { return player; },
     get dungeon() { return dungeon; },
     set playerInCombat(v) { player.inCombat = v; },
@@ -195,16 +195,30 @@ console.log("Test 3: stashRunToSlot shelves run then resets to fresh state");
     ok(P.dungeonSlots.length === 1, "slot pushed", P.dungeonSlots.length);
     ok(P.lvl === 1, "fresh run state after stash (lvl 1)", P.lvl);
     // Warded gear lives in the shared stash, NOT in the shelved run —
-    // progressReset then merges the stash into the fresh run's equipment.
-    ok(P.wardedItems.length === 0, "stash emptied into the fresh run", P.wardedItems.length);
+    // and the pool stays banked: no auto-return since the shared-pool change.
+    ok(P.wardedItems.length === 1 && JSON.parse(P.wardedItems[0]).uid === "w1",
+        "warded gear stays banked in the shared pool", P.wardedItems.length);
     ok(P.dungeonSlots[0].player.equipped.length === 0,
         "shelved run does not duplicate warded gear", P.dungeonSlots[0].player.equipped.length);
     ok(P.dungeonSlots[0].player.lvl === 25 && P.dungeonSlots[0].dungeon.progress.floor === 7,
         "shelved run kept lvl/floor", `${P.dungeonSlots[0].player.lvl}/F${P.dungeonSlots[0].dungeon.progress.floor}`);
-    // Fresh run inherits the stash (progressReset moves warded -> equipment)
-    ok(P.inventory.equipment.length === 1 && JSON.parse(P.inventory.equipment[0]).uid === "w1",
-        "fresh run starts with the warded stash");
+    // Fresh run starts EMPTY — the pool is withdrawn manually per-run now
+    ok(P.inventory.equipment.length === 0,
+        "fresh run does not auto-withdraw the pool", P.inventory.equipment.length);
     T.stopTimers();
+}
+
+// ---------- Test 3b: withdrawWardItem moves pool gear into the run ----------
+console.log("Test 3b: manual withdrawal moves stash gear into current run");
+{
+    P.wardedItems = [JSON.stringify({ uid: "pool1", warded: true, rarity: "Epic" })];
+    P.inventory.equipment = [];
+    ok(T.withdrawWardItem(5) === false, "out-of-range index refused");
+    ok(T.withdrawWardItem(0) === true, "withdraw succeeds");
+    ok(P.wardedItems.length === 0, "pool drained");
+    ok(P.inventory.equipment.length === 1 && JSON.parse(P.inventory.equipment[0]).uid === "pool1",
+        "withdrawn item joined the run inventory");
+    ok(T.withdrawWardItem(0) === false, "empty pool refuses");
 }
 
 // ---------- Test 4: delete returns slot's warded gear to the stash ----------

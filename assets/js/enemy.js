@@ -572,6 +572,16 @@ const setEnemyStats = (type, condition) => {
     if (whAtk) enemy.stats.atk = Math.round(enemy.stats.atk * (1 + whAtk / 100));
     if (whDef) enemy.stats.def = Math.round(enemy.stats.def * (1 + whDef / 100));
 
+    // Auto-explore handicap: while auto is ON every enemy spawns with
+    // hp/atk/def raised — manual play must stay the stronger way to run.
+    const _autoBoost = ((typeof BAL !== "undefined" && BAL.auto) || {}).enemyBoostPct ?? 25;
+    if (_autoBoost && typeof autoExplore !== "undefined" && autoExplore.on) {
+        const _m = 1 + _autoBoost / 100;
+        enemy.stats.hpMax = Math.round(enemy.stats.hpMax * _m);
+        enemy.stats.atk = Math.round(enemy.stats.atk * _m);
+        enemy.stats.def = Math.round(enemy.stats.def * _m);
+    }
+
     enemy.stats.hp = enemy.stats.hpMax;
     enemy.stats.hpPercent = 100;
 

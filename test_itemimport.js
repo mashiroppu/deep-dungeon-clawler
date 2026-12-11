@@ -65,6 +65,9 @@ check(got !== null && player.inventory.equipment.length === inv0 + 1, "importIte
 check(typeof player.inventory.equipment[inv0] === "string", "inventory entry is JSON string");
 
 // ===== 3. applyEquipmentStats applies stats incl. affix tail =====
+// Base aggregation math only: unward after the survival check above — the
+// ward affix boost itself is covered directly by test_affixes Test 7b.
+item.warded = false;
 player.equipped = [item];
 T.applyEquipmentStats();
 const es = player.equippedStats;

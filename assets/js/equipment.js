@@ -203,7 +203,13 @@ const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInv
 const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
 const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", trialRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO", resonate: "RSON", guard: "GUARD", critGuard: "C.GRD", itemFind: "I.FIND", poison: "POISON", moody: "MOODY", chargeBrake: "CHARGE", startDash: "DASH", decoy: "DECOY", muscleHead: "MUSCLE", muscleHeadTaken: "FRAGILE", durability: "DURA", saHealShare: "LIFELINK", saAbUse: "OVERSTOCK", saDmgUp: "SLAY", saDmgDown: "BULWARK", saSupRevenge: "REVENGE", saSplitHit: "BARRAGE", saSlowPower: "CANNON", saHpGuard: "FORTITUDE", saCleave: "CLEAVER", saHateFix: "MAGNET", saQuickFlee: "ESCAPE", saCritFull: "DEADEYE", saGemDrop: "FORTUNE", saGemPower: "GREED", saGemKill: "EXECUTOR", saSpdOver: "OVERDRIVE", saSanctuary: "HALO" };
 const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "trialRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo", "resonate", "guard", "critGuard", "itemFind", "poison", "moody", "chargeBrake", "startDash", "muscleHead", "muscleHeadTaken", "durability"]);
-const formatStatLine = (stat, item) => {
+// Ward affix boost: a warded item's NORMAL affix lines count stronger.
+// Compute-time only — the item itself is never mutated, so unwarding or a
+// knob change reverts cleanly and nothing can double-apply.
+const wardAffixBoostPct = () => ((typeof BAL !== "undefined" && BAL.ward) || {}).affixBoostPct ?? 25;
+const isWardBoostedKey = (item, key, isAffix) =>
+    !!(item && item.warded && isAffix && !SUPER_AFFIX_KEYS.has(key) && wardAffixBoostPct() > 0);
+const formatStatLine = (stat, item, statIdx) => {
     const keys = Object.keys(stat).filter(k => !HIDDEN_STAT_KEYS.has(k));
     if (!keys.length) return "";
     const goldStats = item && Array.isArray(item.goldStats) ? new Set(item.goldStats) : null;
@@ -214,9 +220,19 @@ const formatStatLine = (stat, item) => {
         let val = stat[key];
         if (boosted) val = PCT_STATS.has(key) ? val * goldMult : Math.round(val * goldMult);
         if (SUPER_AFFIX_KEYS.has(key)) return `<span class="super-stat">${label}</span>`;
+        // Ward boost mirrors applyEquipmentStats: affix lines only, never supers
+        const _idx = typeof statIdx === "number" ? statIdx : -1;
+        const _affixLine = _idx >= 0 && item && Array.isArray(item.stats)
+            && _idx >= item.stats.length - (item.affixes || []).length;
+        const warded = isWardBoostedKey(item, key, _affixLine);
+        if (warded) {
+            const wm = 1 + wardAffixBoostPct() / 100;
+            val = PCT_STATS.has(key) ? val * wm : Math.round(val * wm);
+        }
         const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
         const txt = PCT_STATS.has(key) ? val.toFixed(2).replace(rx, "$1") + "%" : String(val);
-        return boosted ? `<span class="gold-stat">${label}+${txt}</span>` : `${label}+${txt}`;
+        if (boosted) return `<span class="gold-stat">${label}+${txt}</span>`;
+        return warded ? `<span class="ward-stat">${label}+${txt}</span>` : `${label}+${txt}`;
     });
     return `<li>${parts.join(" ")}</li>`;
 };
@@ -640,7 +656,7 @@ const showItemInfo = (item, icon, type, i) => {
                 <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <p class="slot-line">${t("eq.slot")}: ${slotLabel(item.type)}${item.type === "Weapon" ? ` — <span class="${isProficientWeapon(item) ? "proficient" : "improper"}">${isProficientWeapon(item) ? t("eq.proficient") : t("eq.improper")}</span>` : ""}</p>
-                <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
+                <ul>${item.stats.map((s, si) => formatStatLine(s, item, si)).join('')}</ul>
                 <div class="button-container">
                     <button id="un-equip">${type === "Equip" ? t("eq.equip") : t("eq.unequip")}</button>
                     <button id="sell-equip" ${item.locked ? "disabled" : ""}>${t("eq.sell")} <i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(item.value)}</button>
@@ -952,6 +968,47 @@ const spawnSellGoldGain = (amount) => {
     setTimeout(() => gain.remove(), 720);
 };
 
+// Ward stash pool: account-shared bank of warded gear. Withdrawal moves an
+// entry into the CURRENT run's inventory (one-way — re-warding at the smith
+// is how gear becomes death-proof again). Returns true when it moved.
+const withdrawWardItem = (idx) => {
+    const stash = player.wardedItems || [];
+    if (idx < 0 || idx >= stash.length) return false;
+    let item = null;
+    try { item = JSON.parse(stash[idx]); } catch (e) { return false; }
+    if (!item || typeof item !== "object") return false;
+    stash.splice(idx, 1);
+    player.inventory.equipment.push(JSON.stringify(item));
+    saveData();
+    return true;
+};
+
+const showWardStash = () => {
+    const wrap = document.getElementById("ward-stash-wrap");
+    if (!wrap) return;
+    const list = document.getElementById("wardStash");
+    const stash = (player.wardedItems || [])
+        .map((s, idx) => { try { return { s, idx, item: JSON.parse(s) }; } catch (e) { return null; } })
+        .filter(x => x && x.item && typeof x.item === "object");
+    wrap.style.display = stash.length ? "" : "none";
+    if (!stash.length) return;
+    const cnt = document.getElementById("ward-stash-count");
+    if (cnt) cnt.textContent = "(" + stash.length + ")";
+    list.innerHTML = "";
+    for (const { idx, item } of stash) {
+        const itemDiv = document.createElement("div");
+        const icon = itemIcon(item);
+        itemDiv.className = "items ward-stash-item";
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemHasSuperAffix(item) ? `<span class="sa-namehost">${itemName(item)}${saDustHtml(7, 0.6)}</span>` : itemName(item)}</p>`;
+        itemDiv.addEventListener("click", function () {
+            if (!withdrawWardItem(idx)) { sfxDeny.play(); return; }
+            sfxConfirm.play();
+            showInventory();
+        });
+        list.appendChild(itemDiv);
+    }
+};
+
 const showInventory = () => {
     // Skip the costly re-render while the modal is closed — playerLoadStats()
     // calls this on every combat tick. openInventory() refreshes on open.
@@ -997,6 +1054,7 @@ const showInventory = () => {
         // Add the itemDiv to the inventory container
         playerInventoryList.appendChild(itemDiv);
     }
+    showWardStash();
 }
 
 // Show equipment
@@ -1179,7 +1237,8 @@ const applyEquipmentStats = () => {
             for (const key in stat) {
                 const v = Number(stat[key]);
                 if (!Number.isFinite(v)) continue; // NaN stats would poison every derived stat
-                player.equippedStats[key] = (player.equippedStats[key] || 0) + v * wProf * (goldStats.has(key) ? goldMult : 1);
+                const wardM = isWardBoostedKey(item, key, isAffixStat) ? 1 + wardAffixBoostPct() / 100 : 1;
+                player.equippedStats[key] = (player.equippedStats[key] || 0) + v * wProf * (goldStats.has(key) ? goldMult : 1) * wardM;
             }
         });
     }
@@ -1504,7 +1563,7 @@ const createEquipmentPrint = (condition) => {
         <div class="primary-panel loot-drop-panel${itemHasSuperAffix(item) ? " sa-frame" : ""}" style="padding: 0.5rem; margin-top: 0.5rem;">${itemHasSuperAffix(item) ? saDustHtml(20) : ""}
                 <h4 class="${item.rarity}"><b>${item.icon}${itemName(item)}</b></h4>
                 <h5 class="${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
-                <ul>${item.stats.map(s => formatStatLine(s, item)).join('')}</ul>
+                <ul>${item.stats.map((s, si) => formatStatLine(s, item, si)).join('')}</ul>
         </div>`;
     if (condition == "combat") {
         addCombatLog(tParams("cb.itemDropped", { name: enemy.name, r: item.rarity, item: itemName(item), panel }));

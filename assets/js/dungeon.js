@@ -932,7 +932,7 @@ const warhornEvent = () => {
 const warhornGain = (stat) => {
     sfxBuff.play();
     const w = dungeon.warhorn || (dungeon.warhorn = { hp: 0, atk: 0, def: 0 });
-    w[stat] = Math.min(warhornPicks(stat) + 1, WARHORN_MAX_PICKS);
+    w[stat] = Math.min(warhornPicks(stat) + 1, warhornMaxPicks(stat));
     const labels = { hp: "HP", atk: "ATK", def: "DEF" };
     addDungeonLog(tParams("dgn.log.warhornGain", {
         s: labels[stat], n: warhornPct(stat), r: Math.round((warhornRewardMult() - 1) * 100)

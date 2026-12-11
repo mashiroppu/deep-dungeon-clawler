@@ -276,10 +276,17 @@ const BALANCE = {
     // ===== ウォーホーン(敵強化⇄報酬) =====
     //   maxPicks : 各ステータスの最大回数 / rewardPerPick : 1回毎の報酬+5%
     //   hpTable/sdTable : 段階毎の強化%表(hp / atk&def)
+    //   hpPerPick/sdPerPick : 1回毎の強化%(hp / atk&def共通)
+    //   capHp/capSd : 累積上限% — 報酬+5%/回は rewardPerPick
     warhorn: {
-        maxPicks: 5, rewardPerPick: 0.05,
-        hpTable: [45, 60, 75, 90, 105], sdTable: [30, 40, 50, 60, 70],
+        rewardPerPick: 0.05,
+        hpPerPick: 25, sdPerPick: 20,
+        capHp: 300, capSd: 200,
     },
+
+    // ===== クリスタル経済 =====
+    //   cap : 貯蔵上限。入手は全経路1個固定・アフィックス/難易度で変動しない
+    crystals: { cap: 9999 },
 
     // ===== 難易度ティア(全キー列挙) =====
     //   いずれかのキーを消すと既定値に戻る(部分上書きは可能)

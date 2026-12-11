@@ -162,8 +162,10 @@ const hpValidation = () => {
         // FORTUNE (super): any enemy has a 25% chance to drop an extra crystal
         const _saGemLuck = ((player.equippedStats && player.equippedStats.saGemDrop) > 0) && Math.random() * 100 < 25;
         if (enemy.crystalDrop || (enemy.named && Math.random() < 1 / 3) || _saGemLuck) {
-            const gems = (enemy.crystalDrop ? 2 : 1) + diffTierOfFloor(dungeon.progress.floor);
-            player.crystals = (player.crystals || 0) + gems;
+            // Crystal economy is FIXED: exactly 1 per drop — never scaled by
+            // affixes, difficulty tiers, or drop variance. Cap enforced centrally.
+            const gems = 1;
+            addCrystals(gems);
             addCombatLog(tParams("cb.crystalDrop", { name: enemy.name, n: gems }));
             saveData();
         }

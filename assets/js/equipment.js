@@ -1685,6 +1685,9 @@ const showBlacksmithModal = (onDone) => {
 
     const render = () => {
         const items = rankableItems();
+        // Preserve the item-list scroll position across re-renders — forging
+        // used to slam the user back to the top of a long inventory
+        const _smithScroll = (defaultModalElement.querySelector(".smith-item-list") || {}).scrollTop || 0;
         defaultModalElement.innerHTML = `
         <div class="content smith-forge" id="blacksmith-modal">
             <div class="content-head smith-head">
@@ -1760,6 +1763,7 @@ const showBlacksmithModal = (onDone) => {
                 if (buyItemWard(src, Number(idx))) { render(); smithSuccessFlash(); }
             };
         });
+        { const _sl = defaultModalElement.querySelector(".smith-item-list"); if (_sl) _sl.scrollTop = _smithScroll; }
         defaultModalElement.querySelector("#smith-close").onclick = () => {
             sfxDecline.play();
             defaultModalElement.style.display = "none";

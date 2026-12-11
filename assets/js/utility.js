@@ -1,4 +1,12 @@
 // Format large numbers
+// Central crystal grant — every acquisition path goes through here.
+// Flat amounts only (no affix/difficulty scaling by design) and a hard storage cap.
+const addCrystals = (n) => {
+    const cap = ((typeof BAL !== "undefined" && BAL.crystals) || {}).cap ?? 9999;
+    const add = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    player.crystals = Math.min(cap, Math.max(0, Number(player.crystals) || 0) + add);
+};
+
 const nFormatter = (num) => {
     let lookup = [
         { value: 1, symbol: "" },

@@ -67,19 +67,21 @@ const bandCurseScaling = (tier) => 1 + 0.1 * bandCurseStage(tier);
 // Each pick advances one stat one stage (max 5 picks per stat). Every pick also
 // adds +5% to all rewards (exp/gold/drop chance/gear quality).
 const _BAL_WH = (typeof BAL !== "undefined" && BAL.warhorn) || {};
-const WARHORN_MAX_PICKS = _BAL_WH.maxPicks ?? 5;
-const WARHORN_HP = _BAL_WH.hpTable || [45, 60, 75, 90, 105];
-const WARHORN_SD = _BAL_WH.sdTable || [30, 40, 50, 60, 70]; // ATK and DEF share this table
 const warhorn = () => (dungeon && dungeon.warhorn) || { hp: 0, atk: 0, def: 0 };
-const warhornPicks = (stat) => Math.min(Math.max(warhorn()[stat] || 0, 0), WARHORN_MAX_PICKS);
+// Cumulative-percent model: each pick adds a flat % until the cap (hp 25%/300%, atk+def 20%/200%)
+const _whCfg = (stat) => stat === "hp"
+    ? { per: _BAL_WH.hpPerPick ?? 25, cap: _BAL_WH.capHp ?? 300 }
+    : { per: _BAL_WH.sdPerPick ?? 20, cap: _BAL_WH.capSd ?? 200 };
+const warhornMaxPicks = (stat) => { const c = _whCfg(stat); return Math.max(1, Math.round(c.cap / c.per)); };
+const warhornPicks = (stat) => Math.min(Math.max(warhorn()[stat] || 0, 0), warhornMaxPicks(stat));
 const warhornPct = (stat) => {
-    const p = warhornPicks(stat);
-    return p > 0 ? (stat === "hp" ? WARHORN_HP : WARHORN_SD)[p - 1] : 0;
+    const c = _whCfg(stat);
+    return Math.min(c.cap, warhornPicks(stat) * c.per);
 };
-// Next stage's buff % for a stat (0 when already maxed)
+// The increment one more pick would add (0 when already capped)
 const warhornNext = (stat) => {
-    const p = warhornPicks(stat);
-    return p >= WARHORN_MAX_PICKS ? 0 : (stat === "hp" ? WARHORN_HP : WARHORN_SD)[p];
+    const c = _whCfg(stat);
+    return warhornPicks(stat) >= warhornMaxPicks(stat) ? 0 : c.per;
 };
 const warhornTotal = () => warhornPicks("hp") + warhornPicks("atk") + warhornPicks("def");
 const warhornRewardMult = () => 1 + warhornTotal() * (_BAL_WH.rewardPerPick ?? 0.05);

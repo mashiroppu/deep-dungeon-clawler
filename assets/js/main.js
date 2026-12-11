@@ -41,7 +41,7 @@ const claimDailyLoginBonus = (now = new Date()) => {
     const hitMilestone = nextStreak === streakDays;
     const bonus = hitMilestone ? streakBonus : 0;
     const amount = daily + bonus;
-    player.crystals = Math.max(0, Number(player.crystals) || 0) + amount;
+    addCrystals(amount);
     player.loginBonus.lastClaim = today;
     player.loginBonus.streak = nextStreak;
     saveData();
@@ -342,6 +342,75 @@ window.addEventListener("load", function () {
         dungeon.status.exploring = false;
         let dimDungeon = document.querySelector('#dungeon-main');
         dimDungeon.style.filter = "brightness(50%)";
+// Cheat panel: crystal injection + equipment JSON import/export.
+// Uses the transfer validator so imported items get the same strict rebuild
+// as network-received items — no malformed state enters the inventory.
+const showCheatModal = () => {
+    dungeon.status.exploring = false;
+    let dimDungeon = document.querySelector('#dungeon-main');
+    dimDungeon.style.filter = "brightness(50%)";
+    defaultModalElement.style.display = "flex";
+    defaultModalElement.innerHTML = `
+    <div class="content">
+        <div class="content-head">
+            <h3><i class="fas fa-terminal"></i> ${t("cheat.title")}</h3>
+            <p id="close-cheat"><i class="fa fa-xmark"></i></p>
+        </div>
+        <button id="cheat-crystals">${t("cheat.addCrystals")}</button>
+        <p id="cheat-cry-msg"></p>
+        <h4>${t("cheat.exportTitle")}</h4>
+        <button id="cheat-export">${t("cheat.exportBtn")}</button>
+        <textarea id="cheat-export-box" readonly rows="5" style="width:100%"></textarea>
+        <h4>${t("cheat.importTitle")}</h4>
+        <textarea id="cheat-import-box" rows="5" style="width:100%"></textarea>
+        <div class="button-container">
+            <button id="cheat-import">${t("cheat.importBtn")}</button>
+        </div>
+        <p id="cheat-import-msg"></p>
+    </div>`;
+    document.querySelector("#close-cheat").onclick = () => {
+        sfxDecline.play();
+        defaultModalElement.style.display = "none";
+        defaultModalElement.innerHTML = "";
+        dimDungeon.style.filter = "brightness(100%)";
+        continueExploring();
+    };
+    document.querySelector("#cheat-crystals").onclick = () => {
+        sfxConfirm.play();
+        addCrystals(100);
+        playerLoadStats();
+        saveData();
+        document.querySelector("#cheat-cry-msg").textContent = t("cheat.crystalDone");
+    };
+    document.querySelector("#cheat-export").onclick = () => {
+        sfxOpen.play();
+        const items = [];
+        (player.inventory.equipment || []).forEach(s => { try { items.push(JSON.parse(s)); } catch (e) {} });
+        (player.equipped || []).forEach(s => { try { items.push(typeof s === "string" ? JSON.parse(s) : s); } catch (e) {} });
+        document.querySelector("#cheat-export-box").value = JSON.stringify({ version: 1, items: items });
+    };
+    document.querySelector("#cheat-import").onclick = () => {
+        sfxConfirm.play();
+        const msg = document.querySelector("#cheat-import-msg");
+        let parsed;
+        try { parsed = JSON.parse(document.querySelector("#cheat-import-box").value || "null"); } catch (e) { parsed = null; }
+        const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : []);
+        let n = 0;
+        list.forEach(raw => {
+            const item = normalizeImportedItem(raw);
+            if (item) { player.inventory.equipment.push(JSON.stringify(item)); n++; }
+        });
+        if (n > 0) {
+            playerLoadStats();
+            saveData();
+            msg.textContent = tParams("cheat.importDone", { n: n });
+        } else {
+            sfxDeny.play();
+            msg.textContent = t("cheat.importErr");
+        }
+    };
+};
+
         menuModalElement.style.display = "flex";
 
         // Menu tab
@@ -356,6 +425,7 @@ window.addEventListener("load", function () {
             <button id="slots-btn"><i class="fas fa-layer-group"></i>${t("menu.slots")} (${(player.dungeonSlots || []).length}/${RUN_SLOT_MAX})</button>
             <button id="volume-btn">${t("menu.volume")}</button>
             <button id="transfer-btn">${t("menu.transfer")}<span id="tr-badge" class="tr-badge" style="visibility:hidden"></span></button>
+            <button id="cheat-btn"><i class="fas fa-terminal"></i>${t("menu.cheat")}</button>
             <button id="cloud-btn">${t("menu.cloud")}</button>
             <button id="lang-btn">${t("menu.lang")}: ${LANG === "ja" ? "日本語" : "English"}</button>
             <button id="quit-run">${t("menu.quit")}</button>
@@ -370,6 +440,13 @@ window.addEventListener("load", function () {
         let cloudBtn = document.querySelector('#cloud-btn');
         let volumeSettings = document.querySelector('#volume-btn');
         let langBtn = document.querySelector('#lang-btn');
+        let cheatBtn = document.querySelector('#cheat-btn');
+        cheatBtn.onclick = function () {
+            sfxOpen.play();
+            menuModalElement.style.display = "none";
+            menuModalElement.innerHTML = "";
+            showCheatModal();
+        };
 
         // Language toggle: switch EN/JA and re-render everything
         langBtn.onclick = function () {
@@ -1733,6 +1810,7 @@ const objectValidation = (persist = true) => {
     // Combat-scoped hate — saved mid-battle; reset at each startCombat anyway
     player.hate = Math.max(0, Number.isFinite(player.hate) ? player.hate : (hateCfg().base ?? 0));
     player.crystals = Math.max(0, Number(player.crystals) || 0);
+    { const _cryCap = ((typeof BAL !== "undefined" && BAL.crystals) || {}).cap ?? 9999; if (player.crystals > _cryCap) player.crystals = _cryCap; }
     player.lvl = Math.max(1, Math.floor(Number(player.lvl) || 1));
     // persist=false for per-tick combat callers: they run several times a
     // second and a full snapshot serialize each time thrashes mobile main threads.

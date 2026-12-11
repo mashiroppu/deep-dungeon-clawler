@@ -359,10 +359,22 @@ const renderTransferSend = (recipient) => {
             document.querySelector("#tr-send-no").onclick = () => { sfxDecline.play(); renderTransferSend(); };
             document.querySelector("#tr-send-yes").onclick = async function () {
                 this.disabled = true;
+                // Sending costs 1,000,000 gold — checked before the network call,
+                // deducted only on a successful transfer
+                const TR_COST = 1000000;
+                if ((player.gold || 0) < TR_COST) {
+                    sfxDeny.play();
+                    document.querySelector("#tr-send-msg2").textContent = t("tr.errGold");
+                    this.disabled = false;
+                    return;
+                }
                 sfxConfirm.play();
                 try {
                     const r = await transferSend(rec.id, it.obj);
                     if (r.ok) {
+                        player.gold -= TR_COST;
+                        playerLoadStats();
+                        saveData();
                         removeTransferredItem(it.src, it.idx);
                         panel.innerHTML = `<p>${t("tr.sent")}</p>`;
                         return;

@@ -711,7 +711,7 @@ const ABILITY_FX = {
     execute:           { sheet: "./assets/effects/execute.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
     undying_oath:      { sheet: "./assets/effects/undying-oath.png", cols: 5, rows: 3, frames: 15, delay: 50, dx: 0, dy: 0 },
     temporal_snare:    { sheet: "./assets/effects/temporal-snare.png", cols: 5, rows: 7, frames: 35, delay: 40, dx: 0, dy: 0 },
-    warcry:            { sheet: "./assets/effects/warcry.png?v=10", cols: 5, rows: 3, frames: 15, delay: 42, zoomAlly: 0.742,  dx: 0, dy: 0, dyRem: -0.15 },
+    warcry:            { sheet: "./assets/effects/warcry.png?v=10", cols: 5, rows: 3, frames: 15, delay: 46, zoomAlly: 0.742,  dx: 0, dy: 0, dyRem: -0.15 },
     shield_wall:       { sheet: "./assets/effects/shield-wall.png", cols: 5, rows: 5, frames: 25, delay: 40, dx: 0, dy: 0 },
 };
 // Per-ability sound overrides (fallback: generic sfxAbility)

@@ -1,0 +1,357 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "category": "Sword",
+   "attribute": "Damage",
+   "type": "Weapon",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "神殺しの剣",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "atk": 500000
+    },
+    {
+     "critRate": 100
+    },
+    {
+     "critDmg": 500
+    },
+    {
+     "vamp": 50
+    },
+    {
+     "atkSpd": 100
+    }
+   ],
+   "affixes": [
+    {
+     "key": "atkPct",
+     "value": 500,
+     "super": true
+    },
+    {
+     "key": "penPct",
+     "value": 50,
+     "super": true
+    },
+    {
+     "key": "cdr",
+     "value": 50
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "atk",
+    "critDmg"
+   ],
+   "goldTier": 3,
+   "warded": true
+  },
+  {
+   "category": "Plate",
+   "attribute": "Defense",
+   "type": "Armor",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "神域の鎧",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "hp": 3000000
+    },
+    {
+     "def": 100000
+    }
+   ],
+   "affixes": [
+    {
+     "key": "hpPct",
+     "value": 300,
+     "super": true
+    },
+    {
+     "key": "defPct",
+     "value": 300,
+     "super": true
+    },
+    {
+     "key": "thorns",
+     "value": 50
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "hp",
+    "def"
+   ],
+   "goldTier": 3,
+   "warded": true
+  },
+  {
+   "category": "Tower",
+   "attribute": "Defense",
+   "type": "Shield",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "断罪の盾",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "def": 150000
+    },
+    {
+     "hp": 900000
+    }
+   ],
+   "affixes": [
+    {
+     "key": "defPct",
+     "value": 300,
+     "super": true
+    },
+    {
+     "key": "attackInvuln",
+     "value": 10,
+     "super": true
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "def",
+    "hp"
+   ],
+   "goldTier": 3,
+   "warded": true
+  },
+  {
+   "category": "Great Helm",
+   "attribute": "Defense",
+   "type": "Helmet",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "王神の兜",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "hp": 1500000
+    },
+    {
+     "def": 50000
+    }
+   ],
+   "affixes": [
+    {
+     "key": "hpPct",
+     "value": 200,
+     "super": true
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "hp",
+    "def"
+   ],
+   "goldTier": 3,
+   "warded": true
+  },
+  {
+   "category": "Greaves",
+   "attribute": "Defense",
+   "type": "Legs",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "疾神の具足",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "hp": 900000
+    },
+    {
+     "def": 50000
+    },
+    {
+     "atkSpd": 50
+    }
+   ],
+   "affixes": [
+    {
+     "key": "dodge",
+     "value": 40,
+     "super": true
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "hp",
+    "def"
+   ],
+   "goldTier": 3,
+   "warded": true
+  },
+  {
+   "category": "Gauntlets",
+   "attribute": "Defense",
+   "type": "Hands",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "破神の篭手",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "atk": 200000
+    },
+    {
+     "critRate": 50
+    },
+    {
+     "def": 30000
+    }
+   ],
+   "affixes": [
+    {
+     "key": "atkPct",
+     "value": 200,
+     "super": true
+    },
+    {
+     "key": "critDmg",
+     "value": 200
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "atk",
+    "critRate"
+   ],
+   "goldTier": 3,
+   "warded": true
+  },
+  {
+   "category": "Amulet",
+   "attribute": "Defense",
+   "type": "Charm",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "吸神の護符",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "vamp": 30
+    },
+    {
+     "atkSpd": 80
+    },
+    {
+     "hp": 900000
+    },
+    {
+     "atk": 100000
+    }
+   ],
+   "affixes": [
+    {
+     "key": "expFind",
+     "value": 500,
+     "super": true
+    },
+    {
+     "key": "goldFind",
+     "value": 500,
+     "super": true
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "hp",
+    "atk"
+   ],
+   "goldTier": 3,
+   "warded": true
+  },
+  {
+   "category": "Void Stone",
+   "attribute": "Arcane",
+   "type": "MagicStone",
+   "rarity": "Heirloom",
+   "lvl": 999,
+   "tier": 10,
+   "value": 99999999,
+   "customName": "虚神の魔石",
+   "nameColor": 0,
+   "iconColor": 6,
+   "stats": [
+    {
+     "atk": 300000
+    },
+    {
+     "hp": 2000000
+    },
+    {
+     "atkSpd": 50
+    },
+    {
+     "critDmg": 300
+    }
+   ],
+   "affixes": [
+    {
+     "key": "abDmg",
+     "value": 100,
+     "super": true
+    },
+    {
+     "key": "abRegen",
+     "value": 50,
+     "super": true
+    }
+   ],
+   "tags": [
+    "cheat"
+   ],
+   "goldStats": [
+    "atk",
+    "hp"
+   ],
+   "goldTier": 3,
+   "warded": true
+  }
+ ]
+}

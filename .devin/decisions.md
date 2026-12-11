@@ -96,3 +96,4 @@
 - 2025-01 assets: 黒背景エフェクトPNGは輝度キー透過化で対処(shield-wall/sanctuary/dragon-roar) — 今後エフェクト素材は透過PNG必須
 - affix帯の調整は assets/js/balance.js の affixRanges が正本（equipment.jsはフォールバック既定）。両方同期すること
 - fullHpDmg(PRIDE)/lowHpDmg(BERSERK)はプレイヤーHP条件のアフィックス（敵HPではない）
+- 2026-12-11 チート全許可: サーバー検証を構造のみに緩和(setup.sql末尾override)。ユーザーがdashboard実行必須。譲渡も自由

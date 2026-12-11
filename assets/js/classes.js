@@ -208,7 +208,7 @@ const abilityResetAll = () => {
 };
 // Potency of the ability currently being cast (set in useAbility, read by abilityDamage)
 let _abPower = 1;
-// Auto-cast pacing: the last auto-fired cast time (0.5s cadence, BAL.auto.castMs)
+// Auto-cast pacing: the last auto-fired cast time (cadence = BAL.auto.castMs)
 let _autoCastAt = 0;
 // Auto-explore: at a fixed cadence pick ONE ready ability at random and cast
 // it — not "the instant anything readies", so the auto pilot paces itself

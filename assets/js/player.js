@@ -393,7 +393,9 @@ const lvlupPopup = () => {
     // Recover % extra hp on level up (balance.js: levelUp.healPct)
     const _lu = ((typeof BAL !== "undefined" && BAL.levelUp) || {});
     const _pk = _lu.picks || {};
-    player.stats.hp += Math.round((player.stats.hpMax * (_lu.healPct ?? 20)) / 100);
+    const _lvHeal = Math.round((player.stats.hpMax * (_lu.healPct ?? 20)) / 100);
+    player.stats.hp += _lvHeal;
+    if (typeof lifelinkShare === "function") lifelinkShare(_lvHeal);
     playerLoadStats();
 
     // Show popup choices

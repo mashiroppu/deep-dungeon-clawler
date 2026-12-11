@@ -1414,7 +1414,7 @@ grant execute on function public.save_game(text, jsonb, jsonb) to anon;
 -- 2026-12 cheat-friendly overrides (owner decision: full relaxation).
 -- The owner plays this as a single-player sandbox and wants ANY cheat
 -- items/stats to cloud-save. Magnitude caps and progression delta caps
--- are REMOVED below by redefining the three validation functions.
+-- plus count/size caps raised to effectively unlimited are applied below by redefining the three validation functions.
 -- Structure checks STAY: types, identifier keys, array counts, string
 -- lengths (XSS/corruption protection), top-level key allowlist, the 8MB
 -- payload cap and all storage/mint throttles (server-resource protection
@@ -1441,7 +1441,7 @@ begin
     if v_stats is null or jsonb_typeof(v_stats) <> 'array' then
         return false;
     end if;
-    if jsonb_array_length(v_stats) < 1 or jsonb_array_length(v_stats) > 12 then
+    if jsonb_array_length(v_stats) < 1 or jsonb_array_length(v_stats) > 64 then
         return false;
     end if;
     for v_entry in select * from jsonb_array_elements(v_stats) loop
@@ -1461,7 +1461,7 @@ begin
         if jsonb_typeof(p_item -> 'affixes') <> 'array' then
             return false;
         end if;
-        if jsonb_array_length(p_item -> 'affixes') > 16 then
+        if jsonb_array_length(p_item -> 'affixes') > 64 then
             return false;
         end if;
         for v_entry in select * from jsonb_array_elements(p_item -> 'affixes') loop
@@ -1489,18 +1489,18 @@ begin
         if jsonb_typeof(p_item -> 'tags') <> 'array' then
             return false;
         end if;
-        if jsonb_array_length(p_item -> 'tags') > 3 then
+        if jsonb_array_length(p_item -> 'tags') > 10 then
             return false;
         end if;
         for v_entry in select * from jsonb_array_elements(p_item -> 'tags') loop
-            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 64 then
+            if jsonb_typeof(v_entry) <> 'string' or length(v_entry #>> '{}') > 256 then
                 return false;
             end if;
         end loop;
     end if;
     foreach v_key in array array['type', 'rarity', 'category', 'attribute', 'customName'] loop
         if (p_item ->> v_key) is not null
-           and (jsonb_typeof(p_item -> v_key) <> 'string' or length(p_item ->> v_key) > 60) then
+           and (jsonb_typeof(p_item -> v_key) <> 'string' or length(p_item ->> v_key) > 500) then
             return false;
         end if;
     end loop;
@@ -1537,9 +1537,9 @@ begin
         if jsonb_typeof(v_val) not in ('string', 'null') then return false; end if;
         if jsonb_typeof(v_val) = 'string' then
             v_len := length(v_val #>> '{}');
-            if v_key = 'playerData'  and v_len > 450000 then return false; end if;
-            if v_key = 'dungeonData' and v_len > 150000 then return false; end if;
-            if v_key = 'enemyData'   and v_len > 30000  then return false; end if;
+            if v_key = 'playerData'  and v_len > 3000000 then return false; end if;
+            if v_key = 'dungeonData' and v_len > 3000000 then return false; end if;
+            if v_key = 'enemyData'   and v_len > 1000000  then return false; end if;
         end if;
     end loop;
 
@@ -1557,7 +1557,7 @@ begin
         end if;
         v_inv := v_p -> 'inventory' -> 'equipment';
         if v_inv is not null then
-            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 300 then return false; end if;
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 2000 then return false; end if;
             for v_item_txt in select * from jsonb_array_elements_text(v_inv) loop
                 begin
                     if not public.item_shape_ok(v_item_txt::jsonb) then return false; end if;
@@ -1568,7 +1568,7 @@ begin
         end if;
         v_inv := v_p -> 'equipped';
         if v_inv is not null then
-            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 24 then return false; end if;
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 64 then return false; end if;
             for v_item in select * from jsonb_array_elements(v_inv) loop
                 if jsonb_typeof(v_item) <> 'object' then return false; end if;
                 if not public.item_shape_ok(v_item) then return false; end if;
@@ -1576,7 +1576,7 @@ begin
         end if;
         v_inv := v_p -> 'wardedItems';
         if v_inv is not null then
-            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 200 then return false; end if;
+            if jsonb_typeof(v_inv) <> 'array' or jsonb_array_length(v_inv) > 1000 then return false; end if;
             for v_item in select * from jsonb_array_elements(v_inv) loop
                 if jsonb_typeof(v_item) = 'string' then
                     begin
@@ -1602,9 +1602,9 @@ begin
             end loop;
         end if;
         if (v_d -> 'backlog') is not null then
-            if jsonb_typeof(v_d -> 'backlog') <> 'array' or jsonb_array_length(v_d -> 'backlog') > 500 then return false; end if;
+            if jsonb_typeof(v_d -> 'backlog') <> 'array' or jsonb_array_length(v_d -> 'backlog') > 2000 then return false; end if;
             for v_item in select * from jsonb_array_elements(v_d -> 'backlog') loop
-                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 8000 then return false; end if;
+                if jsonb_typeof(v_item) <> 'string' or length(v_item #>> '{}') > 16000 then return false; end if;
             end loop;
         end if;
     end if;

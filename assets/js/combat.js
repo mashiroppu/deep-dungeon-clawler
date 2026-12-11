@@ -67,15 +67,23 @@ const applyPlayerHeal = (amount) => {
     if (amount > 0 && surgePct > 0) {
         player.surgeNext = { pct: surgePct, expire: combatNow() + (((typeof BAL !== "undefined" && BAL.surge) || {}).windowSec ?? 5) * 1000 };
     }
-    // LIFELINK (super): player healing also reaches the supporter — same share
-    // of the player's max HP applied to the supporter's max HP.
-    if (healed > 0 && ((player.equippedStats && player.equippedStats.saHealShare) > 0) && typeof supporterAlive === "function" && supporterAlive()) {
-        const _sup = supporterCurrent();
-        const share = Math.round(_sup.stats.hpMax * (healed / player.stats.hpMax));
-        if (share > 0 && _sup.stats.hp < _sup.stats.hpMax) {
-            _sup.stats.hp = Math.min(_sup.stats.hpMax, _sup.stats.hp + share);
-            if (typeof supporterLoadStats === "function") supporterLoadStats();
-        }
+    lifelinkShare(amount);
+};
+
+// LIFELINK (super): ANY player healing also reaches the supporter — the raw
+// incoming amount (before the player's own hpMax cap) decides the share, so
+// overhealing at full HP still flows. Same share of max HP applied both sides.
+const lifelinkShare = (rawAmount) => {
+    if (!(rawAmount > 0)) return;
+    if (!((player.equippedStats && player.equippedStats.saHealShare) > 0)) return;
+    if (typeof supporterAlive !== "function" || !supporterAlive()) return;
+    if (!player.stats.hpMax) return;
+    const _sup = supporterCurrent();
+    if (!_sup || !_sup.stats) return;
+    const share = Math.round(_sup.stats.hpMax * (rawAmount / player.stats.hpMax));
+    if (share > 0 && _sup.stats.hp < _sup.stats.hpMax) {
+        _sup.stats.hp = Math.min(_sup.stats.hpMax, _sup.stats.hp + share);
+        if (typeof supporterLoadStats === "function") supporterLoadStats();
     }
 };
 

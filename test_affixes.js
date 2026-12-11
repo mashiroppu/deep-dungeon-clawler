@@ -941,7 +941,7 @@ console.log("Test 32: UI polish batch — super-affix detection + source regress
 
     const rd = (f) => require("fs").readFileSync(require("path").join(__dirname, f), "utf8");
     // warcry: new sheet geometry
-    ok(/warcry:\s*\{ sheet: "\.\/assets\/effects\/warcry\.png\?v=\d+", cols: 5, rows: 5, frames: 19/.test(rd("assets/js/classes.js")), "warcry fx config 5x5x19");
+    ok(/warcry:\s*\{ sheet: "\.\/assets\/effects\/warcry\.png\?v=\d+", cols: 5, rows: 3, frames: 15/.test(rd("assets/js/classes.js")), "warcry fx config 5x3x15");
     // menu: slots/cheat buttons carry no font icons
     const mj = rd("assets/js/main.js");
     ok(!/<button id="slots-btn"><i /.test(mj) && !/<button id="cheat-btn"><i /.test(mj), "menu icons removed");

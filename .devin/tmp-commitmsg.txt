@@ -1,15 +1,8 @@
-auto-gear freezes in combat, warhorn re-entry cooldown
+enemyStatBuff override: hpMax 1.95->2.2, atk 1.55->2.0
 
-- dungeon.js: the auto-pilot equipBest countdown no longer decrements
-  or executes while player.inCombat — gear swaps are exploring-phase only
-- warhorn cooldown: after a horn fires, it leaves the event pool for
-  cooldownActions (BAL.warhorn.cooldownActions=5) event rolls. Implemented
-  as a per-roll countdown (dungeon.warhornCd) rather than an action
-  timestamp diff — dungeon.action resets on every room transition, which
-  would have frozen a diff-based cooldown indefinitely; progressReset and
-  the curse-band reset clear the cooldown alongside the warhorn object
-- tests: Test 14 pins the combat freeze, Test 15 pins exactly-5-rolls
-  blocked then re-entry — test_auto 63 assertions green
+User-directed balance tweak on the global enemy stat multiplier.
+def stays at 1.95. Verified live: eval of balance.js + override yields
+hpMax 2.2 / atk 2.0 / def 1.95, test_bosses reflects the new values.
 
 Generated with [Devin](https://devin.ai)
 

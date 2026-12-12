@@ -36,9 +36,9 @@ if (typeof BALANCE !== "undefined") {
     __p(BALANCE, ["diffTiers","terror"])["atk"] = 1.16;
     __p(BALANCE, ["diffTiers","terror"])["def"] = 1.16;
     __p(BALANCE, ["diffTiers","terror"])["hp"] = 1.32;
-    __p(BALANCE, ["enemyStatBuff"])["atk"] = 1.55;
+    __p(BALANCE, ["enemyStatBuff"])["atk"] = 2.0;
     __p(BALANCE, ["enemyStatBuff"])["def"] = 1.95;
-    __p(BALANCE, ["enemyStatBuff"])["hpMax"] = 1.95;
+    __p(BALANCE, ["enemyStatBuff"])["hpMax"] = 2.2;
     __p(BALANCE, ["loot","rarity"])["Common"] = 0.6;
     __p(BALANCE, ["loot","rarity"])["Epic"] = 0.02;
     __p(BALANCE, ["loot","rarity"])["Heirloom"] = 0.005;

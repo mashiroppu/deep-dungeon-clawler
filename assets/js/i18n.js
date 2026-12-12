@@ -75,6 +75,8 @@ const STRINGS = {
     "inv.sellAllQ":         { en: "Sell all of your equipment?", ja: "装備をすべて売却しますか？" },
     "inv.sellRarityQ":      { en: "Sell all {r} equipment?", ja: "{r}装備をすべて売却しますか？" },
     "inv.sellRarityTip":    { en: "Rarity target of the Sell button (bulk sale)", ja: "売却ボタンで一括売却する対象レアリティ" },
+    "inv.sellFilteredQ":    { en: "Sell the {n} item(s) shown by the current filters?", ja: "絞り込み表示の{n}個の装備を売却しますか？" },
+    "inv.rarityFilterTip":  { en: "Filter the view — the Sell button sells only the filtered items", ja: "表示を絞り込みます — 売却ボタンは絞り込んだ装備だけが対象です" },
     "inv.sellAll":          { en: "Sell All", ja: "すべて売却" },
     "inv.select":           { en: "Select", ja: "選択" },
     "inv.sellSel":          { en: "Sell Sel.", ja: "選択売却" },

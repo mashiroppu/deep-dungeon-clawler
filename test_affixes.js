@@ -1008,7 +1008,7 @@ console.log("Test 32: UI polish batch — super-affix detection + source regress
     ok(!/<button id="slots-btn"><i /.test(mj) && !/<button id="cheat-btn"><i /.test(mj), "menu icons removed");
     // sell-select: filters hidden via visibility (not display)
     const pj = rd("assets/js/player.js");
-    ok(/sellRarityElement\.style\.visibility = sellSelectMode/.test(pj), "rarity filter visibility toggle");
+    ok(/rarityFilterElement\) rarityFilterElement\.style\.visibility/.test(pj), "rarity filter visibility toggle");
     ok(/tagFilterElement\) tagFilterElement\.style\.visibility/.test(pj), "tag filter visibility toggle");
     // dungeon log: static loot panels on older lines
     ok(/loot-static/.test(rd("assets/js/dungeon.js")), "loot-static suppression in updateDungeonLog");

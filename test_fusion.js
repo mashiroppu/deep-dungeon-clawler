@@ -185,6 +185,26 @@ player.inventory.equipment = [JSON.stringify(eb), JSON.stringify(ef1), JSON.stri
 player.gold = 1e9;
 chk("distinct cross-fodder affixes accepted", T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }, { src: "inv", idx: 2 }], [{ statIdx: 0, affixKey: "echo" }, { statIdx: 0, affixKey: "poison" }]) === true);
 
+// --- Test 5c: normal affix transfer (stat-family — duplicates allowed) ---
+reset();
+const nb = mk({ uid: "nb0", affixes: [{ key: "vamp", value: 2.2, pairKey: null, pairValue: null }], stats: [{ atk: 1000 }, { hp: 5000 }, { vamp: 2.2 }] });
+const nf1 = mk({ uid: "nf1", affixes: [{ key: "vamp", value: 2.7, pairKey: null, pairValue: null }], stats: [{ atk: 500 }, { hp: 2000 }, { vamp: 2.7 }] });
+const nf2 = mk({ uid: "nf2", affixes: [{ key: "cdr", value: 9.7, pairKey: null, pairValue: null }], stats: [{ def: 300 }, { hp: 1500 }, { cdr: 9.7 }] });
+player.inventory.equipment = [JSON.stringify(nb), JSON.stringify(nf1), JSON.stringify(nf2)];
+r = T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }, { src: "inv", idx: 2 }], [{ statIdx: 0, affixKey: "vamp" }, { statIdx: 0, affixKey: "cdr" }]);
+chk("normal affixes transfer accepted", r === true);
+const nfout = JSON.parse(player.inventory.equipment[0]);
+chk("duplicate vamp stacked on base (normal affixes can repeat)", (nfout.affixes || []).filter(a => a.key === "vamp").length === 2);
+chk("cdr affix transferred", (nfout.affixes || []).some(a => a.key === "cdr" && a.value === 9.7));
+chk("vamp stat lines both present", nfout.stats.filter(x => typeof x.vamp === "number").length === 2);
+// special affix duplicating the base is still rejected
+reset();
+const sb = mk({ uid: "sb0", affixes: [{ key: "echo", value: 10 }] });
+const sf1 = mk({ uid: "sf1", affixes: [{ key: "echo", value: 10 }], stats: [{ atk: 500 }, { echo: 10 }] });
+const sf2 = mk({ uid: "sf2" });
+player.inventory.equipment = [JSON.stringify(sb), JSON.stringify(sf1), JSON.stringify(sf2)];
+chk("special affix duplicating base still rejected", T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }, { src: "inv", idx: 2 }], [{ statIdx: 0, affixKey: "echo" }, { statIdx: 0 }]) === false);
+
 // --- Test 6: reforge slot guard for equipped items ---
 reset();
 const wp = mk({ uid: "w1" });

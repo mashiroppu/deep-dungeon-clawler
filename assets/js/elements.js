@@ -10,7 +10,6 @@ const playerThornsElement = document.querySelector('#player-thorns');
 const playerDodgeElement = document.querySelector('#player-dodge');
 const defaultModalElement = document.querySelector('#defaultModal');
 const sellAllElement = document.querySelector("#sell-all");
-const sellRarityElement = document.querySelector('#sell-rarity');
 const salvageCfgElement = document.querySelector("#salvage-cfg");
 const sellSelectModeElement = document.querySelector("#sell-select-mode");
 const equipBestElement = document.querySelector("#equip-best");

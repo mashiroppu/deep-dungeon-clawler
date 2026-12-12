@@ -3431,7 +3431,26 @@ body {
     vertical-align: middle;
 }
 
-.ward-stash-head { margin: 0.6rem 0 0.1rem; font-size: 0.85rem; color: #6ec6ff; }
+/* Ward stash is a bounded sub-region inside the inventory modal: without a
+   cap it grew with every warded item and squeezed the main inventory list
+   to zero height (the list became unscrollable and the menu button was
+   pushed out of view). Its own list scrolls internally instead. */
+#inventory .content #ward-stash-wrap {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 30%;
+    padding: 0 0.7em;
+}
+#inventory .content #wardStash {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0;
+}
+.ward-stash-head { margin: 0.6rem 0 0.1rem; font-size: 0.85rem; color: #6ec6ff; flex-shrink: 0; }
+.ward-stash-hint { flex-shrink: 0; }
 .ward-stash-hint { margin: 0 0 0.25rem; font-size: 0.7rem; color: #8a8a8a; }
 .ward-stash-item { cursor: pointer; opacity: 0.9; }
 .ward-stash-item:hover { opacity: 1; filter: brightness(1.2); }

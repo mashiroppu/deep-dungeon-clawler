@@ -284,35 +284,29 @@ const openInventory = () => {
             };
             return;
         }
+        // What you see is what you sell: the view filters (rarity + tag)
+        // decide the sale set, and the confirm shows how many items match.
+        const rarity = (rarityFilterElement && rarityFilterElement.value) || "All";
+        const tag = tagFilterElement ? tagFilterElement.value : "";
+        const n = countSellTargets(rarity, tag);
+        if (!n) { sfxDeny.play(); return; }
         sfxOpen.play();
         openInv.style.filter = "brightness(50%)";
-        let rarity = sellRarityElement.value;
 
         defaultModalElement.style.display = "flex";
-        if (rarity == "All") {
-            defaultModalElement.innerHTML = `
-            <div class="content">
-                <p>${t("inv.sellAllQ")}</p>
-                <div class="button-container">
-                    <button id="sell-confirm">${t("inv.sellAll")}</button>
-                    <button id="sell-cancel">${t("common.cancel")}</button>
-                </div>
-            </div>`;
-        } else {
-            defaultModalElement.innerHTML = `
-            <div class="content">
-                <p>${tParams("inv.sellRarityQ", { r: `<span class="${rarity}">${rarity}</span>` })}</p>
-                <div class="button-container">
-                    <button id="sell-confirm">${t("inv.sellAll")}</button>
-                    <button id="sell-cancel">${t("common.cancel")}</button>
-                </div>
-            </div>`;
-        }
+        defaultModalElement.innerHTML = `
+        <div class="content">
+            <p>${tParams("inv.sellFilteredQ", { n })}</p>
+            <div class="button-container">
+                <button id="sell-confirm">${t("inv.sellAll")}</button>
+                <button id="sell-cancel">${t("common.cancel")}</button>
+            </div>
+        </div>`;
 
         let confirm = document.querySelector('#sell-confirm');
         let cancel = document.querySelector('#sell-cancel');
         confirm.onclick = function () {
-            sellAll(rarity);
+            sellAll(rarity, tag);
             defaultModalElement.style.display = "none";
             defaultModalElement.innerHTML = "";
             openInv.style.filter = "brightness(100%)";
@@ -323,13 +317,6 @@ const openInventory = () => {
             defaultModalElement.innerHTML = "";
             openInv.style.filter = "brightness(100%)";
         };
-    };
-    sellRarityElement.onclick = function () {
-        sfxOpen.play();
-    };
-    sellRarityElement.onchange = function () {
-        let rarity = sellRarityElement.value;
-        sellRarityElement.className = rarity;
     };
     if (tagFilterElement) tagFilterElement.onchange = function () {
         showInventory();
@@ -346,8 +333,6 @@ const openInventory = () => {
         // Static label + gold "on" state: no reflow, and the rarity filter is
         // disabled (it's ignored while in select mode) so it doesn't look live
         sellSelectModeElement.classList.toggle("on", sellSelectMode);
-        sellRarityElement.disabled = sellSelectMode;
-        sellRarityElement.style.visibility = sellSelectMode ? "hidden" : "";
         if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
         if (rarityFilterElement) rarityFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
         updateSellSelectedLabel();
@@ -358,8 +343,6 @@ const openInventory = () => {
         updateSellSelectedLabel();
     };
     // Select mode persists across close/reopen — restore dependent states
-    sellRarityElement.disabled = sellSelectMode;
-    sellRarityElement.style.visibility = sellSelectMode ? "hidden" : "";
     if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
     if (rarityFilterElement) rarityFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
     if (sellSelectModeElement) sellSelectModeElement.classList.toggle("on", sellSelectMode);

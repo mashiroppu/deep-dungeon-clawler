@@ -992,9 +992,13 @@ const showWardStash = () => {
     const wrap = document.getElementById("ward-stash-wrap");
     if (!wrap) return;
     const list = document.getElementById("wardStash");
+    const tagFilter = tagFilterElement ? tagFilterElement.value : "";
+    const rarityFilter = rarityFilterElement ? rarityFilterElement.value : "";
     const stash = (player.wardedItems || [])
         .map((s, idx) => { try { return { s, idx, item: JSON.parse(s) }; } catch (e) { return null; } })
-        .filter(x => x && x.item && typeof x.item === "object");
+        .filter(x => x && x.item && typeof x.item === "object")
+        .filter(x => (!tagFilter || (x.item.tags || []).includes(tagFilter))
+            && (!rarityFilter || x.item.rarity === rarityFilter));
     wrap.style.display = stash.length ? "" : "none";
     if (!stash.length) return;
     const cnt = document.getElementById("ward-stash-count");
@@ -1278,53 +1282,45 @@ const unequipAll = () => {
     saveData();
 }
 
-const sellAll = (rarity) => {
-    const goldBefore = player.gold;
-    if (rarity == "All") {
-        if (player.inventory.equipment.length !== 0) {
-            sfxSell.play();
-            for (let i = 0; i < player.inventory.equipment.length; i++) {
-                const equipment = parseItemSafe(player.inventory.equipment[i]);
-                if (equipment && equipment.locked) continue;
-                // Corrupt entries are unsellable junk — purge them without gold
-                player.gold += equipment ? itemGold(equipment) : 0;
-                player.inventory.equipment.splice(i, 1);
-                i--;
-            }
-            playerLoadStats();
-            spawnSellGoldGain(player.gold - goldBefore);
-            saveData();
-        } else {
-            sfxDeny.play();
-        }
-    } else {
-        let rarityCheck = false;
-        for (let i = 0; i < player.inventory.equipment.length; i++) {
-            const equipment = parseItemSafe(player.inventory.equipment[i]);
-            if (equipment && equipment.rarity === rarity) {
-                rarityCheck = true;
-                break;
-            }
-        }
-        if (rarityCheck) {
-            sfxSell.play();
-            for (let i = 0; i < player.inventory.equipment.length; i++) {
-                const equipment = parseItemSafe(player.inventory.equipment[i]);
-                if (equipment && !equipment.locked && equipment.rarity === rarity) {
-                    player.gold += itemGold(equipment);
-                    player.inventory.equipment.splice(i, 1);
-                    i--;
-                }
-            }
-            playerLoadStats();
-            spawnSellGoldGain(player.gold - goldBefore);
-            saveData();
-        } else {
-            sfxDeny.play();
-        }
+// Filter match shared by sellAll and the confirm-dialog target count.
+// "What you see is what you sell": both the rarity and tag view filters
+// narrow the sale set; corrupt entries only purge in the unfiltered view.
+const sellTargetMatch = (equipment, rarity, tag) => {
+    const rarityOk = !rarity || rarity === "All" || (equipment && equipment.rarity === rarity);
+    const tagOk = !tag || (equipment && (equipment.tags || []).includes(tag));
+    return rarityOk && tagOk;
+};
+const countSellTargets = (rarity, tag) => {
+    let n = 0;
+    for (const s of player.inventory.equipment) {
+        const it = parseItemSafe(s);
+        if (it && it.locked) continue;
+        if (sellTargetMatch(it, rarity, tag)) n++;
     }
-}
-
+    return n;
+};
+const sellAll = (rarity, tag) => {
+    const goldBefore = player.gold;
+    let any = false;
+    for (let i = 0; i < player.inventory.equipment.length; i++) {
+        const equipment = parseItemSafe(player.inventory.equipment[i]);
+        if (equipment && equipment.locked) continue;
+        if (!sellTargetMatch(equipment, rarity, tag)) continue;
+        any = true;
+        // Corrupt entries are unsellable junk — purge them without gold
+        player.gold += equipment ? itemGold(equipment) : 0;
+        player.inventory.equipment.splice(i, 1);
+        i--;
+    }
+    if (any) {
+        sfxSell.play();
+        playerLoadStats();
+        spawnSellGoldGain(player.gold - goldBefore);
+        saveData();
+    } else {
+        sfxDeny.play();
+    }
+};
 // Sell the items whose uids are in the given set. Locked items are skipped.
 // Iterates backwards so splices can't shift unmatched indices.
 const sellSelected = (uids) => {
@@ -1983,7 +1979,16 @@ const renderFusionPanel = (host, renderAll) => {
         pickedFodder.forEach((c) => {
             const p = st.picks[c.item.uid] || (st.picks[c.item.uid] = { statIdx: null, affixKey: null });
             const tb = trueBaseCount(c.item);
-            const affixes = (c.item.affixes || []).filter(a => a.super || SPECIAL_AFFIX_KEYS.has(a.key));
+            // Normal affixes are always offerable (duplicates stack like stat
+            // lines); special dupes of the base and supers beyond the cap-1
+            // would be rejected at execute time, so don't offer them at all
+            const baseSpecialKeys = new Set((base.item.affixes || []).filter(a => SPECIAL_AFFIX_KEYS.has(a.key)).map(a => a.key));
+            const baseHasSuper = (base.item.affixes || []).some(a => a.super) || itemHasSuperAffix(base.item);
+            const affixes = (c.item.affixes || []).filter(a => {
+                if (a.super || SUPER_AFFIX_KEYS.has(a.key)) return !baseHasSuper;
+                if (SPECIAL_AFFIX_KEYS.has(a.key)) return !baseSpecialKeys.has(a.key);
+                return true;
+            });
             html += `<div class="fusion-fodder-picks">
                 <p class="${c.item.rarity}">${itemName(c.item)}</p>
                 <p class="legacy-hint">${t("smith.fusionPickStat")}</p>
@@ -2200,8 +2205,9 @@ const fuseEquipment = (baseRef, fodderRefs, picks) => {
         fodders.push(f);
     }
     // Validate picks: statIdx within the fodder's true base lines; affixKey
-    // must be a special or super affix actually on the fodder, not already
-    // present on the base, and not picked from another fodder in the same
+    // must be an affix actually on the fodder. Normal affixes are stat-family
+    // lines and may duplicate freely (they aggregate additively); special and
+    // super affixes must not duplicate the base or another pick in the same
     // fusion (duplicate proc keys would stack undefined behavior)
     let superPicked = 0;
     const pickedAffixKeys = new Set();
@@ -2212,9 +2218,9 @@ const fuseEquipment = (baseRef, fodderRefs, picks) => {
         if (!Number.isInteger(p.statIdx) || p.statIdx < 0 || p.statIdx >= tb) { sfxDeny.play(); return false; }
         if (p.affixKey != null) {
             const af = (f.affixes || []).find(a => a.key === p.affixKey);
-            const isSuper = af && af.super;
-            if (!af || (!isSuper && !SPECIAL_AFFIX_KEYS.has(af.key))) { sfxDeny.play(); return false; }
-            if ((base.affixes || []).some(a => a.key === af.key) || pickedAffixKeys.has(af.key)) { sfxDeny.play(); return false; }
+            const isSuper = af && (af.super || SUPER_AFFIX_KEYS.has(af.key));
+            if (!af) { sfxDeny.play(); return false; }
+            if ((isSuper || SPECIAL_AFFIX_KEYS.has(af.key)) && ((base.affixes || []).some(a => a.key === af.key) || pickedAffixKeys.has(af.key))) { sfxDeny.play(); return false; }
             pickedAffixKeys.add(af.key);
             if (isSuper) superPicked++;
         }

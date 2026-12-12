@@ -842,6 +842,7 @@ const enterDungeon = () => {
             dungeon.curseBand = undefined;
             dungeon.settings.enemyScaling = bandCurseScaling(diffTierOfFloor(dungeon.progress.floor));
             dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
+            dungeon.warhornCd = 0;
             saveData();
         }
         loadDungeonProgress();
@@ -1049,6 +1050,7 @@ const progressReset = () => {
     delete dungeon.enemyMultipliers;
     dungeon.curseBand = diffTierOfFloor(dungeon.progress.floor);
     dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
+    dungeon.warhornCd = 0;
     delete player.allocated;
     dungeon.backlog.length = 0;
     dungeon.action = 0;

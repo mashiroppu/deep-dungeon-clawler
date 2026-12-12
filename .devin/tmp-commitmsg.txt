@@ -1,19 +1,15 @@
-auto-pilot rescue system + round-robin auto-cast
+auto-gear freezes in combat, warhorn re-entry cooldown
 
-- classes.js: auto-cast picks abilities left-to-right in bar order
-  (cursor after the previously cast one) instead of random — the same
-  ability can never fire twice in a row while any other is ready
-- dungeon.js: auto-pilot arm purchase (50 gems, max 1/day) in the
-  dungeon settings modal; while armed, autoPilotRescueCheck (250ms)
-  force-flees combat below 30% hp ignoring the 60s gate, retreats one
-  floor and keeps auto-exploring — consuming the arm. Every 60 active
-  seconds the pilot runs equipBest silently
-- equipment.js: equipBest(silent) skips sfx and UI churn unless the
-  inventory is open; grace window after auto-equip so a hpMax-shrinking
-  swap cannot consume the rescue arm
-- main.js: objectValidation defaults for player.autoPilot
-- tests: Test 12 pins exact bar-order rotation, Test 13 covers purchase
-  gates + rescue fire/consume/retreat — test_auto 54 assertions green
+- dungeon.js: the auto-pilot equipBest countdown no longer decrements
+  or executes while player.inCombat — gear swaps are exploring-phase only
+- warhorn cooldown: after a horn fires, it leaves the event pool for
+  cooldownActions (BAL.warhorn.cooldownActions=5) event rolls. Implemented
+  as a per-roll countdown (dungeon.warhornCd) rather than an action
+  timestamp diff — dungeon.action resets on every room transition, which
+  would have frozen a diff-based cooldown indefinitely; progressReset and
+  the curse-band reset clear the cooldown alongside the warhorn object
+- tests: Test 14 pins the combat freeze, Test 15 pins exactly-5-rolls
+  blocked then re-entry — test_auto 63 assertions green
 
 Generated with [Devin](https://devin.ai)
 

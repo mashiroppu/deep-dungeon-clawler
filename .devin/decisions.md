@@ -99,3 +99,4 @@
 - 2026-12-11 チート全許可: サーバー検証を構造のみに緩和(setup.sql末尾override)。ユーザーがdashboard実行必須。譲渡も自由
 - 2026-12-12 ward補正+オート敵強化: ワード済装備の通常アフィックス計算時+25%(BAL.ward.affixBoostPct)・オート時敵hp/atk/def+25%(BAL.auto.enemyBoostPct)・ward stashは共有プール制へ
 - 2026-02-05 auto-pilot: 50石でarm購入（1日1回まで・発動で消費）— 瀕死HP30%で強制撤退+1F後退+オート継続、arm中は60秒ごとにequipBest自動。アビリティオートは左からローテーション（ランダム廃止 — 同一連発防止はユーザー指定）
+- 2026-02-05 warhorn: 連続出現防止にcooldownActions=5のカウントダウン式クールダウン（dungeon.actionは部屋ごとリセットで使えない — タイムスタンプ差分は禁止）。装備自動最強は戦闘中カウント停止（探索フェーズのみ）

@@ -86,7 +86,7 @@ src += `
 ;globalThis.__test = {
     setAutoExplore, buyAutoPlan, autoTick, loadAuto, autoPlans, setVolume,
     autoCast, equippedAbilities, abilityReady, autoResolvePending, setAutoChoice,
-    buyAutoPilot, autoPilotRescueCheck,
+    buyAutoPilot, autoPilotRescueCheck, warhornCooling, warhornTickCooldown,
     get autoExplore() { return autoExplore; },
     get dungeon() { return dungeon; },
     set enemyDead(v) { enemyDead = v; }, set playerDead(v) { playerDead = v; },
@@ -362,6 +362,55 @@ console.log("Test 13: auto-pilot purchase gates and rescue");
     T.autoPilotRescueCheck();
     ok(P.inCombat === true, "auto off never fires");
     P.inCombat = false; T.autoExplore.on = true;
+}
+
+
+// ---------- Test 14: auto-gear countdown freezes during combat ----------
+console.log("Test 14: auto-pilot gear timer never runs in combat");
+{
+    const P = global.player;
+    const dd = T.dungeon;
+    T.autoExplore.on = true; T.autoExplore.credit = 9999;
+    dd.status.exploring = true; dd.status.paused = false;
+    P.autoPilot = { armed: true, lastBuy: "2000-01-01", equipIn: 5 };
+    P.inCombat = true;
+    T.autoTick(); T.autoTick();
+    ok(P.autoPilot.equipIn === 5, "in combat: countdown frozen", P.autoPilot.equipIn);
+    P.inCombat = false;
+    T.autoTick();
+    ok(P.autoPilot.equipIn === 4, "out of combat: countdown resumes", P.autoPilot.equipIn);
+    // Execution also cannot happen in combat even at zero
+    P.autoPilot.equipIn = 1;
+    P.inCombat = true;
+    T.autoTick();
+    ok(P.autoPilot.equipIn === 1, "at zero in combat: still frozen, no execution");
+    P.inCombat = false;
+    dd.status.exploring = false;
+}
+
+// ---------- Test 15: warhorn cooldown countdown gates re-entry ----------
+console.log("Test 15: warhorn cooling blocks exactly cooldownActions rolls");
+{
+    const dd = T.dungeon;
+    const cd = ((globalThis.BAL || {}).warhorn || {}).cooldownActions ?? 5;
+    ok(cd === 5, "balance.js carries cooldownActions 5", cd);
+    dd.warhornCd = 0;
+    ok(T.warhornCooling() === false, "cd 0 -> in the pool");
+    dd.warhornCd = cd; // as warhornEvent sets it on fire
+    let blocked = 0;
+    for (let roll = 0; roll < cd + 2; roll++) {
+        const excluded = T.warhornCooling();
+        T.warhornTickCooldown(); // mirrors the pool construction order: check then burn
+        if (excluded) blocked++;
+    }
+    ok(blocked === cd, "exactly cooldownActions rolls blocked then re-enters", blocked);
+    ok(T.warhornCooling() === false, "countdown exhausted -> back in the pool");
+    // garbage/legacy states never block
+    dd.warhornCd = undefined;
+    ok(T.warhornCooling() === false, "undefined -> not cooling");
+    dd.warhornCd = -3;
+    ok(T.warhornCooling() === false, "negative -> not cooling");
+    dd.warhornCd = 0;
 }
 
 T.stopTimers();

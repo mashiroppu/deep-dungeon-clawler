@@ -404,7 +404,9 @@ const autoTick = () => {
         // Auto-pilot gear refresh — counts active exploring seconds only, so
         // pause/death freeze the timer with everything else (quality gate a)
         const _ap = player.autoPilot;
-        if (_ap && _ap.armed) {
+        // Countdown freezes in combat — gear swaps are an exploring-phase
+        // activity, so they can neither execute nor charge up mid-fight
+        if (_ap && _ap.armed && !player.inCombat) {
             _ap.equipIn = (_ap.equipIn || 60) - 1;
             if (_ap.equipIn <= 0) {
                 _ap.equipIn = pilotCfg().equipSec ?? 60;
@@ -473,6 +475,7 @@ const initialDungeonLoad = () => {
         // roomLimit follows the live balance value (it never changes mid-run)
         dungeon.progress.roomLimit = Math.max(1, Math.floor(numOr(limitsCfg().roomLimit, 10)));
         dungeon.progress.room = Math.min(dungeon.progress.roomLimit, Math.max(1, Math.floor(numOr(dungeon.progress.room, 1))));
+        dungeon.warhornCd = Math.max(0, Math.floor(numOr(dungeon.warhornCd, 0)));
         // Kill quota per room (added later — absent in older saves). 0 is only
         // legitimate on the exempt boss room; anything else gets a fresh roll.
         let _killReq = Math.floor(numOr(dungeon.progress.roomKillReq, 0));
@@ -620,9 +623,11 @@ const dungeonEvent = () => {
         const _evDefaults = { blessing: 1, warhorn: 1, treasure: 1, enemy: 2, nothing: 4, monarch: 1 };
         let eventTypes = [];
         for (const k in _evDefaults) {
+            if (k === "warhorn" && warhornCooling()) continue; // fired recently — cooling off
             const n = Math.max(0, Math.round(_evW[k] ?? _evDefaults[k]));
             for (let i = 0; i < n; i++) eventTypes.push(k);
         }
+        warhornTickCooldown(); // one roll passes — burn a cooldown charge AFTER the exclusion check
         if (!eventTypes.length) eventTypes.push("nothing");
         // The door only comes after the room's kill quota is met — the boss
         // room (req 0) is exempt. If the pool can't produce a kill at all
@@ -990,11 +995,27 @@ const statBlessing = () => {
     saveData();
 }
 
+// Warhorn cooldown: once a horn fires it leaves the event pool for
+// cooldownActions event rolls, so back-to-back horns can't spike the floor.
+// Implemented as a COUNTDOWN, not an action-timestamp diff — dungeon.action
+// resets to 0 on every room transition, so a diff would freeze the cooldown
+// forever whenever the player keeps moving rooms. warhornCd lives OUTSIDE
+// dungeon.warhorn — that object resets on a curse-band change and would
+// silently clear the cooldown with it.
+const warhornCooling = () => ((dungeon && dungeon.warhornCd) || 0) > 0;
+// Called once per event roll where the pool is built: burns one cooldown
+// charge per roll AFTER the exclusion check, so exactly cooldownActions
+// rolls are blocked before the horn re-enters the lottery.
+const warhornTickCooldown = () => {
+    if ((dungeon.warhornCd || 0) > 0) dungeon.warhornCd--;
+};
+
 // Warhorn event: empower one enemy stat — harder foes, better loot.
 // Picks are permanent until the difficulty band changes.
 const warhornEvent = () => {
     dungeon.status.event = true;
     setAutoChoice("#wh-ignore"); // auto: never buff enemies silently
+    dungeon.warhornCd = Math.max(0, Math.floor(((typeof BAL !== "undefined" && BAL.warhorn) || {}).cooldownActions ?? 5));
     dungeon.warhorn = dungeon.warhorn || { hp: 0, atk: 0, def: 0 };
     const labels = { hp: "HP", atk: "ATK", def: "DEF" };
     const rewardPct = Math.round((warhornRewardMult() - 1) * 100);

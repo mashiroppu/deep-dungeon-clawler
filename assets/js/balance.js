@@ -286,6 +286,7 @@ const BALANCE = {
         rewardPerPick: 0.05,
         hpPerPick: 30, sdPerPick: 20,
         capHp: 300, capSd: 200,
+        cooldownActions: 5, // 発生後この回数だけイベント抽選から外れる(連続出現防止)
     },
 
     // ===== クリスタル経済 =====

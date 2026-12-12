@@ -31,6 +31,7 @@ const CANONICAL_ORDER = [
     "main.js",
     "tips.js",
     "ambience.js",
+    "versioncheck.js",
 ];
 
 let input = "";

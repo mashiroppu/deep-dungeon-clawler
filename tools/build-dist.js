@@ -28,7 +28,7 @@ const JS_DIR = path.join(ROOT, "assets", "js");
 const BUNDLE_FILES = [
     "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js",
     "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js",
-    "combat.js", "dungeon.js", "enemy.js", "transfer.js", "main.js", "tips.js", "ambience.js",
+    "combat.js", "dungeon.js", "enemy.js", "transfer.js", "anticheat.js", "main.js", "tips.js", "ambience.js", "versioncheck.js",
 ];
 
 // Paths never copied into dist (dev-only dirs / unreferenced material packs).
@@ -117,23 +117,31 @@ function build() {
     fs.writeFileSync(path.join(DIST, "assets", "js", "bundle.js"), bundleCode);
 
     // 5. Rewrite index.html: drop bundle-file tags, insert bundle.js tag
-    //    right after balance-override.js (preserves load order).
+    //    right after balance-override.js (preserves load order). Every deploy
+    //    is stamped: version.json + window.GAME_VERSION let the client detect
+    //    staleness, and ?v= query stamps force re-fetch of every script/css
+    //    once the HTML itself is fresh (auto-update system).
+    const VERSION = (process.env.GITHUB_SHA || "").slice(0, 10) || String(Date.now());
+    fs.writeFileSync(path.join(DIST, "version.json"), JSON.stringify({ v: VERSION, at: Date.now() }));
     const indexPath = path.join(ROOT, "index.html");
     const bundleSet = new Set(BUNDLE_FILES);
     const lines = fs.readFileSync(indexPath, "utf8").split("\n");
     const out = [];
     let inserted = false;
+    const stamp = (line) => line.replace(/(src|href)="\.\/(assets\/[^"]+\.(?:js|css))"/, (mm, attr, p) => attr + '="./' + p + "?v=" + VERSION + '"');
     for (const line of lines) {
         const m = line.match(/<script src="\.\/assets\/js\/([^"]+)"><\/script>/);
         if (m && bundleSet.has(m[1])) continue; // bundled -> drop
-        out.push(line);
+        out.push(stamp(line));
         if (!inserted && m && m[1] === "balance-override.js") {
-            out.push('    <script src="./assets/js/bundle.js"></script>');
+            out.push("    <script>window.GAME_VERSION = \"" + VERSION + "\";</script>");
+            out.push('    <script src="./assets/js/bundle.js?v=' + VERSION + '"></script>');
             inserted = true;
         }
     }
     if (!inserted) throw new Error("balance-override.js script tag not found in index.html");
     fs.writeFileSync(path.join(DIST, "index.html"), out.join("\n"));
+    console.log("version stamp: " + VERSION);
 
     console.log(`dist/ built at ${DIST}`);
 }

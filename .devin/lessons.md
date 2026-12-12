@@ -59,3 +59,5 @@
 - 2025-12-13 [bug] パッチスクリプトのCRLF復元でi18n.js全体が行末 flip しdiffノイズ発生 — 実害なしだが、挿入文字列もファイル支配スタイルに合わせること
 - 2026-12-11 [検証失敗] npm test
 - 2026-12-11 [検証失敗] 扉quotaテストflake — ゴブリン抽選(0.5%)を無効化しておらず早期returnで扉が出ない。原因: blacksmith/challengeは0化されていたがgoblinだけ抜け。対策: テストでBAL.goblin.chance=0に。教訓: ランダムイベントをassertするテストは全早期return経路を無効化する
+- 2026-12-12 [bug] プレイヤーがCtrl+Shift+Rしないと最新版にならない → 原因:バージョン識別機構の欠如+固定URLキャッシュ → 対策:ビルド時バージョンスタンプ+ポーリング自動更新(versioncheck.js)
+- 2026-12-12 [bug] anticheat.jsがdistビルドから漏れ本番で404+renameGlobals分断で完全に無効だった → BUNDLE_FILESに追加して修正

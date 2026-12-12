@@ -229,7 +229,9 @@ const formatStatLine = (stat, item, statIdx) => {
             val = PCT_STATS.has(key) ? val * wm : Math.round(val * wm);
         }
         const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
-        const txt = PCT_STATS.has(key) ? val.toFixed(2).replace(rx, "$1") + "%" : String(val);
+        // Flat values trim to 1 decimal — rescale ratios produce long binary
+        // fractions and raw String() leaked them into every tooltip
+        const txt = PCT_STATS.has(key) ? val.toFixed(2).replace(rx, "$1") + "%" : (Number.isFinite(Number(val)) ? Number(val).toFixed(1).replace(rx, "$1") : String(val));
         if (boosted) return `<span class="gold-stat">${label}+${txt}</span>`;
         return warded ? `<span class="ward-stat">${label}+${txt}</span>` : `${label}+${txt}`;
     });
@@ -1807,7 +1809,7 @@ const showBlacksmithModal = (onDone) => {
                 <button class="smith-tab ${smithTab === "fusion" ? "on" : ""}" data-smithtab="fusion">${t("smith.tabFusion")}</button>
                 <button class="smith-tab ${smithTab === "reforge" ? "on" : ""}" data-smithtab="reforge">${t("smith.tabReforge")}</button>
             </div>
-            ${smithTab !== "enhance" ? `<div id="smith-${smithTab}-host"></div><div class="button-container"><button id="smith-close">${t("smith.close")}</button></div>` : `
+            ${smithTab !== "enhance" ? `<div id="smith-${smithTab}-host"></div><div class="button-container" id="smith-actions"><button id="smith-close">${t("smith.close")}</button></div>` : `
             <h4 class="smith-section"><i class="fas fa-hammer"></i> ${t("smith.items")}</h4>
             <p class="legacy-hint">${t("smith.hint")}</p>
             <div class="smith-item-list">
@@ -1893,6 +1895,25 @@ const showBlacksmithModal = (onDone) => {
 };
 
 
+// Shared blacksmith action row: fusion/reforge panels register their buttons
+// into the modal's single footer so [戻る][実行][立ち去る] always share one
+// row instead of scattering across stacked containers.
+const smithSetActions = (btns) => {
+    const row = document.querySelector("#smith-actions");
+    if (!row) return;
+    row.querySelectorAll(".smith-act").forEach(b => b.remove());
+    const close = row.querySelector("#smith-close");
+    for (const b of btns) {
+        const el = document.createElement("button");
+        el.className = "smith-act";
+        el.innerHTML = b.label;
+        if (b.disabled) el.disabled = true;
+        if (b.title) el.title = b.title;
+        el.onclick = b.onclick;
+        row.insertBefore(el, close);
+    }
+};
+
 // ----- Fusion panel (鍛冶屋 > 合成) -----
 // Step flow: pick base -> pick exactly N fodder -> per fodder pick 1 stat line
 // (+optional affix) -> execute. Selection is keyed by uid so re-renders and
@@ -1921,6 +1942,7 @@ const renderFusionPanel = (host, renderAll) => {
     </div>`;
 
     if (!base) {
+        smithSetActions([]);
         const eligible = items.filter(c => fusionFodderNeed(c.item.rarity) > 0 && !c.item.fused);
         host.innerHTML = `
             <h4 class="smith-section">${t("smith.fusionPickBase")}</h4>
@@ -1935,17 +1957,19 @@ const renderFusionPanel = (host, renderAll) => {
     }
 
     const need = fusionFodderNeed(base.item.rarity);
-    const cost = fusionCostFor(base.item.rarity);
+    const cost = fusionCostFor();
     // Locked fodder is protected everywhere else in the game from accidental
-    // loss — fusion destroys fodder, so locked items are ineligible here too
-    const fodderCands = items.filter(c => c.item.uid !== base.item.uid && !c.item.fused && !c.item.locked && c.item.rarity === base.item.rarity && c.item.type === base.item.type);
+    // loss — fusion destroys fodder, so locked items are ineligible here too.
+    // "Same kind" means same type AND same category: a Flail fuses Flails only.
+    const fodderCands = items.filter(c => c.item.uid !== base.item.uid && !c.item.fused && !c.item.locked && c.item.rarity === base.item.rarity && c.item.type === base.item.type && c.item.category === base.item.category);
     // Prune dead uids (sold/discarded mid-flow) so the flow can't wedge
     st.fodderUids = st.fodderUids.filter(u => byUid(u));
     const pickedFodder = st.fodderUids.map(byUid).filter(Boolean);
 
     let html = `
-        <h4 class="smith-section">${t("smith.tabFusion")}: ${itemName(base.item)} <span class="gold-badge">T${base.item.tier || 1}</span></h4>
-        <p class="legacy-hint">${tParams("smith.fusionNeed", { n: need })} — ${t("smith.fusionCost")}: ${nFormatter(cost)}G</p>
+        <h4 class="smith-section">${t("smith.fusionBaseLabel")}: ${itemName(base.item)} <span class="gold-badge">T${base.item.tier || 1}</span></h4>
+        <p class="legacy-hint">${tParams("smith.fusionNeed", { n: need })} — ${t("smith.fusionCost")}: <i class="fas fa-gem" style="color:#7ec8e3"></i>${cost}</p>
+        <p class="smith-label">${t("smith.fusionFodderLabel")}</p>
         <div class="smith-item-list smith-fusion-list">
             ${fodderCands.length ? fodderCands.map(c => itemRow(c, "fusion-fodder" + (st.fodderUids.includes(c.item.uid) ? " on" : ""))).join("") : `<p class="legacy-hint">${t("smith.noItems")}</p>`}
         </div>`;
@@ -1964,7 +1988,7 @@ const renderFusionPanel = (host, renderAll) => {
                 <div class="enhance-stats">
                     ${Array.from({ length: tb }, (_, si) => {
                         const k = Object.keys(c.item.stats[si])[0];
-                        return `<button class="enhance-stat ${p.statIdx === si ? "on" : ""}" data-fstat="${c.item.uid}:${si}">${STAT_LINE_LABEL[k] || k} ${c.item.stats[si][k]}</button>`;
+                        return `<button class="enhance-stat ${p.statIdx === si ? "on" : ""}" data-fstat="${c.item.uid}:${si}">${STAT_LINE_LABEL[k] || k} ${fmtStatValShort(k, c.item.stats[si][k])}</button>`;
                     }).join("")}
                 </div>
                 ${affixes.length ? `<p class="legacy-hint">${t("smith.fusionPickAffix")}</p>
@@ -1975,12 +1999,11 @@ const renderFusionPanel = (host, renderAll) => {
             if (p.statIdx == null) allPicked = false;
         });
         html += `</div>`;
+        // Result preview: tier delta is the irreversible headline — say exactly
+        // what changes and what stays put before the player commits
+        if (allPicked) html += `<p class="fusion-result">${tParams("smith.fusionResultT", { a: base.item.tier || 1, b: (base.item.tier || 1) + need })}</p>`;
     }
 
-    html += `<div class="button-container">
-        <button id="fusion-exec" ${!allPicked || (player.gold || 0) < cost ? "disabled" : ""}>${t("smith.fusionExec")} — ${nFormatter(cost)}G</button>
-        <button id="fusion-back">${t("common.back")}</button>
-    </div>`;
     host.innerHTML = html;
 
     host.querySelectorAll(".fusion-fodder").forEach(el => {
@@ -2011,35 +2034,49 @@ const renderFusionPanel = (host, renderAll) => {
             renderAll();
         };
     });
-    const execBtn = host.querySelector("#fusion-exec");
-    if (execBtn) execBtn.onclick = () => {
-        const bRef = byUid(st.baseUid);
-        const refs = st.fodderUids.map(u => { const c = byUid(u); return c ? { src: c.src, idx: c.idx } : null; }).filter(Boolean);
-        const picks = st.fodderUids.map(u => st.picks[u] || { statIdx: null });
-        if (!bRef || refs.length !== need) { sfxDeny.play(); return; }
-        if (fuseEquipment({ src: bRef.src, idx: bRef.idx }, refs, picks)) {
-            st.baseUid = null; st.fodderUids = []; st.picks = {};
-            smithSuccessFlash();
-            renderAll();
-        }
-    };
-    const backBtn = host.querySelector("#fusion-back");
-    if (backBtn) backBtn.onclick = () => { sfxDecline.play(); st.baseUid = null; st.fodderUids = []; st.picks = {}; renderAll(); };
+    // Footer actions live in the modal's shared single row: [戻る][合成][立ち去る]
+    const crysShort = (player.crystals || 0) < cost;
+    smithSetActions([
+        {
+            label: t("common.back"),
+            onclick: () => { sfxDecline.play(); st.baseUid = null; st.fodderUids = []; st.picks = {}; renderAll(); },
+        },
+        {
+            label: `${t("smith.fusionExec")} — <i class="fas fa-gem" style="color:#7ec8e3"></i>${cost}`,
+            disabled: !allPicked || crysShort,
+            title: crysShort ? `${t("smith.fusionCost")}: ${cost}` : "",
+            onclick: () => {
+                const bRef = byUid(st.baseUid);
+                const refs = st.fodderUids.map(u => { const c = byUid(u); return c ? { src: c.src, idx: c.idx } : null; }).filter(Boolean);
+                const picks = st.fodderUids.map(u => st.picks[u] || { statIdx: null });
+                if (!bRef || refs.length !== need) { sfxDeny.play(); return; }
+                if (fuseEquipment({ src: bRef.src, idx: bRef.idx }, refs, picks)) {
+                    st.baseUid = null; st.fodderUids = []; st.picks = {};
+                    smithSuccessFlash();
+                    renderAll();
+                }
+            },
+        },
+    ]);
 };
 
 // ----- Reforge panel (鍛冶屋 > 打ち直し) -----
+// Two-step flow: pick an item, then SELECT the target category (highlighted,
+// nothing happens yet) and confirm with the footer exec button — a 100M gold
+// purchase must never fire from a single exploratory click.
 const renderReforgePanel = (host, renderAll) => {
     if (!host) return;
-    if (!renderReforgePanel.st) renderReforgePanel.st = { uid: null };
+    if (!renderReforgePanel.st) renderReforgePanel.st = { uid: null, sel: null };
     const st = renderReforgePanel.st;
     const items = [];
     (player.equipped || []).forEach((item, idx) => { if (item && item.uid) items.push({ src: "eq", idx, item }); });
     (player.inventory.equipment || []).forEach((s, idx) => { const it = parseItemSafe(s); if (it && it.uid) items.push({ src: "inv", idx, item: it }); });
     const cur = st.uid ? items.find(c => c.item.uid === st.uid) : null;
-    if (st.uid && !cur) st.uid = null;
+    if (st.uid && !cur) { st.uid = null; st.sel = null; }
     const cost = reforgeCost();
 
     if (!cur) {
+        smithSetActions([]);
         host.innerHTML = `
             <h4 class="smith-section">${t("smith.tabReforge")}</h4>
             <p class="legacy-hint">${t("smith.reforgeHint")} — ${nFormatter(cost)}G</p>
@@ -2051,36 +2088,64 @@ const renderReforgePanel = (host, renderAll) => {
                 </div>`).join("") : `<p class="legacy-hint">${t("smith.noItems")}</p>`}
             </div>`;
         host.querySelectorAll(".reforge-pick").forEach(el => {
-            el.onclick = () => { sfxOpen.play(); st.uid = el.dataset.fuid; renderAll(); };
+            el.onclick = () => { sfxOpen.play(); st.uid = el.dataset.fuid; st.sel = null; renderAll(); };
         });
         return;
     }
 
+    // A target is unavailable when it is the item's current type+category, or
+    // when reforging an equipped item into a slot already occupied by another
+    const catBlocked = (type, cat) => {
+        if (cur.item.type === type && cur.item.category === cat) return "current";
+        if (cur.src === "eq" && type !== cur.item.type && equipSlotTaken(type === "MagicStone" ? "Stone" : type)) return "slot";
+        return null;
+    };
+    const selParts = st.sel ? st.sel.split("|") : null;
     host.innerHTML = `
         <h4 class="smith-section">${t("smith.tabReforge")}: ${itemName(cur.item)}</h4>
         <p class="legacy-hint">${t("smith.reforgePickType")}</p>
         <div class="reforge-grid">
             ${Object.keys(REFORGE_TYPE_CATEGORIES).map(type => `
                 <div class="reforge-type">
-                    <p class="reforge-type-name">${type}</p>
-                    ${REFORGE_TYPE_CATEGORIES[type].map(cat => `<button class="enhance-stat reforge-cat" data-rf="${type}|${cat}" ${(player.gold || 0) < cost ? "disabled" : ""}>${catLabel(cat)}</button>`).join("")}
+                    <p class="reforge-type-name">${type.replace(/([A-Z])/g, " $1").trim()}</p>
+                    ${REFORGE_TYPE_CATEGORIES[type].map(cat => {
+                        const blocked = catBlocked(type, cat);
+                        const key = `${type}|${cat}`;
+                        return `<button class="enhance-stat reforge-cat ${st.sel === key ? "on" : ""}" data-rf="${key}" ${blocked ? "disabled" : ""} ${blocked === "slot" ? `title="${t("smith.reforgeSlotTaken")}"` : ""}>${catLabel(cat)}</button>`;
+                    }).join("")}
                 </div>`).join("")}
         </div>
-        <div class="button-container"><button id="reforge-back">${t("common.back")}</button></div>`;
+        ${selParts ? `<p class="reforge-preview">${itemName(cur.item)} → ${rarityLabel(cur.item.rarity)} ${catLabel(selParts[1])}</p>` : ""}`;
     host.querySelectorAll("[data-rf]").forEach(btn => {
         btn.onclick = () => {
-            const [type, cat] = btn.dataset.rf.split("|");
-            const c = items.find(x => x.item.uid === st.uid);
-            if (!c) { sfxDeny.play(); return; }
-            if (reforgeEquipment({ src: c.src, idx: c.idx }, type, cat)) {
-                st.uid = null;
-                smithSuccessFlash();
-                renderAll();
-            }
+            st.sel = st.sel === btn.dataset.rf ? null : btn.dataset.rf;
+            sfxConfirm.play();
+            renderAll();
         };
     });
-    const rb = host.querySelector("#reforge-back");
-    if (rb) rb.onclick = () => { sfxDecline.play(); st.uid = null; renderAll(); };
+    const goldShort = (player.gold || 0) < cost;
+    smithSetActions([
+        {
+            label: t("common.back"),
+            onclick: () => { sfxDecline.play(); st.uid = null; st.sel = null; renderAll(); },
+        },
+        {
+            label: `${t("smith.reforgeExec")} — <i class="fas fa-coins" style="color:#FFD700"></i>${nFormatter(cost)}`,
+            disabled: !st.sel || goldShort,
+            title: goldShort ? `${t("smith.fusionCost")}: ${nFormatter(cost)}G` : "",
+            onclick: () => {
+                if (!st.sel) { sfxDeny.play(); return; }
+                const [type, cat] = st.sel.split("|");
+                const c = items.find(x => x.item.uid === st.uid);
+                if (!c) { sfxDeny.play(); return; }
+                if (reforgeEquipment({ src: c.src, idx: c.idx }, type, cat)) {
+                    st.uid = null; st.sel = null;
+                    smithSuccessFlash();
+                    renderAll();
+                }
+            },
+        },
+    ]);
 };
 
 // ===== Equipment Fusion (合成) & Reforge (打ち直し) =====
@@ -2092,9 +2157,16 @@ const renderReforgePanel = (host, renderAll) => {
 // neither as base nor as fodder.
 const FUSION_FODDER_COUNT = { Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 };
 const fusionFodderNeed = (rarity) => FUSION_FODDER_COUNT[rarity] || 0;
-const fusionCostFor = (rarity) => {
-    const t = (smithCfg().fusionCost || {})[rarity];
-    return Number.isFinite(t) ? t : ({ Rare: 10000000, Epic: 25000000, Legendary: 50000000, Heirloom: 100000000 })[rarity] || 0;
+const fusionCostFor = () => smithCfg().fusionCrystalCost ?? 100;
+// Display formatting for stat values in picker labels: pct stats get the
+// same toFixed(2)-trim+"%" as formatStatLine; flat values trim to 1 decimal
+// so rescale ratios never leak 1.6666666666667-style noise into the UI.
+const fmtStatValShort = (key, val) => {
+    const rx = /\.0+$|(\.[0-9]*[1-9])0+$/;
+    const v = Number(val);
+    if (!Number.isFinite(v)) return String(val);
+    if (PCT_STATS.has(key)) return v.toFixed(2).replace(rx, "$1") + "%";
+    return v.toFixed(1).replace(rx, "$1");
 };
 const reforgeCost = () => smithCfg().reforgeCost ?? 100000000;
 const crystalCapFor = (item) => LEVEL_UP_MAX + ((item && item.fused) ? (smithCfg().fusedBonusLevels ?? 5) : 0);
@@ -2110,16 +2182,17 @@ const fuseEquipment = (baseRef, fodderRefs, picks) => {
     const need = fusionFodderNeed(base.rarity);
     if (!need || base.fused) { sfxDeny.play(); return false; }
     if (fodderRefs.length !== need || picks.length !== need) { sfxDeny.play(); return false; }
-    const cost = fusionCostFor(base.rarity);
-    if ((player.gold || 0) < cost) { sfxDeny.play(); return false; }
+    const cost = fusionCostFor();
+    if ((player.crystals || 0) < cost) { sfxDeny.play(); return false; }
 
-    // Resolve and validate every fodder before touching anything
+    // Resolve and validate every fodder before touching anything. "Same kind"
+    // means same type AND same category — a Flail only fuses Flails.
     const fodders = [];
     const seenUids = new Set([base.uid]);
     for (const ref of fodderRefs) {
         if (!ref || (ref.src !== "eq" && ref.src !== "inv")) { sfxDeny.play(); return false; }
         const f = itemAt(ref.src, ref.idx);
-        if (!f || !Array.isArray(f.stats) || f.fused || f.locked || f.rarity !== base.rarity || f.type !== base.type) { sfxDeny.play(); return false; }
+        if (!f || !Array.isArray(f.stats) || f.fused || f.locked || f.rarity !== base.rarity || f.type !== base.type || f.category !== base.category) { sfxDeny.play(); return false; }
         if (!f.uid || seenUids.has(f.uid)) { sfxDeny.play(); return false; }
         seenUids.add(f.uid);
         fodders.push(f);
@@ -2147,9 +2220,11 @@ const fuseEquipment = (baseRef, fodderRefs, picks) => {
     if (baseSuper + superPicked > 1) { sfxDeny.play(); return false; }
 
     // ---- execute ----
-    player.gold -= cost;
+    // Resolve every external read before paying: the deduction must be the
+    // point of no return, with only throw-free arithmetic beyond it.
     const s = gearScaling();
     const lvl = Math.max(1, Number(base.lvl) || 1);
+    player.crystals -= cost;
     for (let i = 0; i < need; i++) {
         const f = fodders[i], p = picks[i];
         // Transplant the chosen base stat line as a separate fused line so it

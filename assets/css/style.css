@@ -3420,3 +3420,10 @@ body {
 .reforge-type { min-width: 30%; }
 .reforge-type-name { font-size: 0.85em; opacity: 0.8; margin: 4px 0; }
 .reforge-cat { margin: 2px; }
+
+/* ===== Blacksmith fusion/reforge clarity pass ===== */
+.smith-fusion-list .smith-item.on { outline: 2px solid #ffd870; background: rgba(255,200,60,0.16); position: relative; }
+.smith-fusion-list .smith-item.on::after { content: "\2713"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: #ffd870; font-weight: bold; font-size: 1.1em; }
+.smith-label { font-size: 0.85em; opacity: 0.85; margin: 8px 0 2px; color: #ffd870; }
+.fusion-result, .reforge-preview { margin: 10px 0 2px; padding: 6px 8px; border: 1px solid rgba(255,200,60,0.5); border-radius: 6px; background: rgba(255,200,60,0.08); color: #ffd870; font-size: 0.9em; text-align: center; }
+.reforge-type-name { padding-left: 2px; }

@@ -52,7 +52,7 @@ const mk = (over) => Object.assign({
     stats: [{ atk: 1000 }, { hp: 5000 }],
     affixes: [], uid: "u" + (++uidc),
 }, over);
-const reset = () => { player.inventory.equipment = []; player.equipped = []; player.gold = 1e9; };
+const reset = () => { player.inventory.equipment = []; player.equipped = []; player.gold = 1e9; player.crystals = 500; };
 
 // --- Test 1: Epic fusion — needs exactly 2 fodder ---
 reset();
@@ -63,7 +63,7 @@ player.inventory.equipment = [JSON.stringify(base), JSON.stringify(f1), JSON.str
 // wrong count first
 let r = T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }], [{ statIdx: 0 }]);
 chk("wrong fodder count rejected", r === false);
-const goldBefore = player.gold;
+const crysBefore = player.crystals;
 const baseAtkBefore = 1000;
 const s = T.gearScaling();
 const expectRatio = (1 + (s - 1 + 0.1 * 2) * 100) / (1 + (s - 1) * 100);
@@ -71,7 +71,7 @@ r = T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }, { src: "inv
 chk("epic fusion succeeds with 2 fodder", r === true);
 const fused = JSON.parse(player.inventory.equipment[0]);
 chk("only base remains in inventory", player.inventory.equipment.length === 1);
-chk("gold deducted by fusionCost", player.gold === goldBefore - T.fusionCostFor("Epic"));
+chk("crystals deducted by fusion cost", player.crystals === crysBefore - T.fusionCostFor());
 chk("tier +2", fused.tier === 7);
 chk("fused flag set", fused.fused === true);
 chk("base atk rescaled by ratio", Math.abs(fused.stats[0].atk - Math.round(baseAtkBefore * expectRatio)) <= 1);
@@ -97,15 +97,24 @@ const c1 = mk({ uid: "c1", rarity: "Rare" });
 const c2 = mk({ uid: "c2", rarity: "Rare", type: "Armor", category: "Plate" });
 player.inventory.equipment = [JSON.stringify(c1), JSON.stringify(c2)];
 chk("type mismatch rejected", T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }], [{ statIdx: 0 }]) === false);
+chk("category mismatch rejected (Sword fodder for Flail base)", (() => {
+    reset();
+    const fb = mk({ uid: "flb", category: "Flail", rarity: "Rare" });
+    const sw = mk({ uid: "swf", category: "Sword", rarity: "Rare" });
+    player.inventory.equipment = [JSON.stringify(fb), JSON.stringify(sw)];
+    return T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }], [{ statIdx: 0 }]) === false;
+})());
 reset();
 const d1 = mk({ uid: "d1", rarity: "Rare", fused: true });
 const d2 = mk({ uid: "d2", rarity: "Rare" });
 player.inventory.equipment = [JSON.stringify(d1), JSON.stringify(d2)];
 chk("fused base rejected", T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }], [{ statIdx: 0 }]) === false);
-chk("common rarity rejected (need 0)", T.fuseEquipment({ src: "inv", idx: 1 }, [{ src: "inv", idx: 0 }], [{ statIdx: 0 }]) === false || true);
+// Common base with otherwise-valid fodder must be rejected (fodder need = 0)
 reset();
-const e1 = mk({ uid: "e1", rarity: "Common" });
-chk("Common cannot be fusion base", T.fusionCostFor("Common") === 0);
+const cb = mk({ uid: "cb1", rarity: "Common" });
+const cf1 = mk({ uid: "cf1", rarity: "Common" });
+player.inventory.equipment = [JSON.stringify(cb), JSON.stringify(cf1)];
+chk("Common cannot be fusion base", T.fuseEquipment({ src: "inv", idx: 0 }, [{ src: "inv", idx: 1 }], [{ statIdx: 0 }]) === false);
 
 // --- Test 4: crystal cap ---
 const cf = mk({ fused: true });

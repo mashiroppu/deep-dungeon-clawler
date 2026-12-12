@@ -128,13 +128,6 @@ const showDungeonSettingsModal = () => {
             <p>${t("dgn.autoAbility")}</p>
             <input type="checkbox" id="dset-ability" ${autoExplore.ability !== false ? "checked" : ""}>
         </div>
-        ${(() => {
-            const ap = player.autoPilot || { armed: false, lastBuy: "" };
-            const cost = pilotCfg().cost ?? 50;
-            if (ap.armed) return '<div class="row auto-opt-row"><p>' + t("dgn.pilotLabel") + '</p><p class="dset-armed">' + t("dgn.pilotArmed") + '</p></div>';
-            const why = ap.lastBuy === todayStr() || (player.crystals || 0) < cost ? "disabled" : "";
-            return '<div class="row auto-opt-row"><p>' + t("dgn.pilotLabel") + '</p><button id="dset-pilot" ' + why + '>' + gemIcon + ' ' + cost + '</button></div>';
-        })()}
         ${pendingLv > 0 ? `<div class="row auto-opt-row"><p>${tParams("dgn.autoPendingLv", { n: pendingLv })}</p><button id="dset-allocate">${t("dgn.autoAllocate")}</button></div>` : ""}
         <div class="button-container">
             ${autoExplore.on ? `<button id="dset-toggle">${t("dgn.autoStop")}</button>`
@@ -150,8 +143,6 @@ const showDungeonSettingsModal = () => {
             autoExplore.ability = this.checked;
             saveAuto();
         };
-        const pilotBtn = document.querySelector("#dset-pilot");
-        if (pilotBtn) pilotBtn.onclick = () => { if (buyAutoPilot()) { sfxConfirm.play(); render(); } };
         const alloc = document.querySelector("#dset-allocate");
         if (alloc) alloc.onclick = () => { sfxConfirm.play(); close(); lvlupPopup(); };
         document.querySelectorAll(".dset-buy").forEach(b => {
@@ -274,58 +265,7 @@ const buyAutoPlan = (i) => {
     return true;
 };
 
-// ========== Auto-pilot: paid rescue + auto-gear (one arm per day) ==========
-// Arm with crystals; while armed the auto pilot re-equips the best gear on a
-// timer and, if HP drops below the flee threshold mid-combat, force-flees
-// (ignoring the 60s gate), retreats one floor and KEEPS auto-exploring.
-// The rescue consumes the arm — re-arming is gated to one purchase per day.
-const pilotCfg = () => ((typeof BAL !== "undefined" && BAL.autoPilot) || {});
-const todayStr = () => {
-    const dt = new Date();
-    return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
-};
-const buyAutoPilot = () => {
-    const cost = pilotCfg().cost ?? 50;
-    const ap = player.autoPilot;
-    if (!ap || ap.armed || ap.lastBuy === todayStr() || (player.crystals || 0) < cost) { sfxDeny.play(); return false; }
-    player.crystals -= cost;
-    ap.armed = true;
-    ap.lastBuy = todayStr();
-    ap.equipIn = pilotCfg().equipSec ?? 60;
-    addDungeonLog(tParams("dgn.pilotBought", { c: cost }));
-    saveData();
-    return true;
-};
-const autoPilotRescueCheck = () => {
-    const ap = player && player.autoPilot;
-    if (!ap || !ap.armed) return;
-    if (typeof autoExplore === "undefined" || !autoExplore.on) return;
-    if (!player.inCombat || enemyDead || playerDead) return;
-    if (combatSpeed() <= 0) return;
-    if (ap.noRescueUntil && Date.now() < ap.noRescueUntil) return;
-    const hpMax = Math.max(1, player.stats.hpMax || 1);
-    if ((player.stats.hp || 0) / hpMax * 100 >= (pilotCfg().fleeHpPct ?? 30)) return;
-    // FIRE — consume first so nothing can double-trigger the rescue
-    ap.armed = false;
-    const fledName = (enemy && enemy.name) || "?";
-    fleeCombat();
-    if (dungeon.progress.floor > 1) {
-        dungeon.progress.floor--;
-        if (dungeon.replayFloor > 0) dungeon.replayFloor = dungeon.progress.floor;
-        dungeon.progress.room = 1;
-        resetRoomKillQuota();
-        dungeon.status.event = false;
-        dungeon.action = 0;
-        autoChoice = null;
-        autoChoiceAt = 0;
-        loadDungeonProgress();
-    }
-    addDungeonLog(tParams("dgn.pilotRescue", { name: fledName, floor: dungeon.progress.floor }));
-    saveData();
-};
-// Fast dedicated timer (mirrors autoCast) — a 1s tick can be slower than a
-// lethal hit, so the threshold watch must react in combat time
-setInterval(autoPilotRescueCheck, pilotCfg().checkMs ?? 250);
+
 // Action line: while auto runs it owns the label (plus pending Lv picks);
 // otherwise restore the normal exploring/resting label.
 const updateAutoLabel = () => {
@@ -401,24 +341,6 @@ const autoTick = () => {
         }
         // persist — same 5s cadence as the throttled saveData above, so a reload loses at most a few seconds of meter
         if (autoExplore.credit % 5 === 0) saveAuto();
-        // Auto-pilot gear refresh — counts active exploring seconds only, so
-        // pause/death freeze the timer with everything else (quality gate a)
-        const _ap = player.autoPilot;
-        // Countdown freezes in combat — gear swaps are an exploring-phase
-        // activity, so they can neither execute nor charge up mid-fight
-        if (_ap && _ap.armed && !player.inCombat) {
-            _ap.equipIn = (_ap.equipIn || 60) - 1;
-            if (_ap.equipIn <= 0) {
-                _ap.equipIn = pilotCfg().equipSec ?? 60;
-                if (typeof equipBest === "function") {
-                    equipBest(true);
-                    // Grace: playerLoadStats clamps hp into a possibly smaller
-                    // hpMax — that drop is a gear swap, not a deadly hit, so
-                    // the rescue must ignore the threshold briefly
-                    _ap.noRescueUntil = Date.now() + 2000;
-                }
-            }
-        }
         // Auto-claim combat victory FIRST — its status.event=true must not
         // trip the panel resolver (the death button stays manual so the
         // player sees the kill log before the run ends)

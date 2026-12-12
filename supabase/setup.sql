@@ -1713,3 +1713,116 @@ begin
 end;
 $$;
 revoke execute on function public.validate_game_save(jsonb) from public, anon, authenticated;
+
+-- =====================================================================
+-- 2026-12: save recovery via player ID ("login").
+-- players.save_id links the transfer ID to the cloud-save UUID, so a
+-- player who loses their device / browser data can recover the save with
+-- the ID alone. Owner's explicit decision: NO password — anyone who knows
+-- the ID can pull the save (IDs are shared for item gifting, so treat
+-- them as public). Accepted because recoverability matters more than
+-- secrecy for these single-player saves.
+--
+-- register_player gains a 4th optional parameter p_save_id. Both
+-- overloads are dropped first: PostgREST errors on ambiguous overloads,
+-- and since the trailing params are all defaulted the single remaining
+-- function stays callable with 2/3/4 args — old clients keep working.
+-- =====================================================================
+
+alter table public.players add column if not exists save_id text;
+
+drop function if exists public.register_player(text, text, jsonb);
+drop function if exists public.register_player(text, text, jsonb, text);
+create function public.register_player(p_id text, p_secret text, p_profile jsonb default '{}', p_save_id text default null)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_id text := lower(trim(p_id));
+    v_secret text;
+begin
+    if v_id !~ '^[a-z0-9_-]{3,16}$' then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if length(coalesce(p_secret, '')) < 16 then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if p_save_id is not null and (length(p_save_id) < 16 or length(p_save_id) > 64) then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+
+    select secret into v_secret from public.players where id = v_id;
+    if found then
+        if v_secret = p_secret then
+            -- Re-registration refreshes the profile and the save link. The
+            -- coalesce keeps an older client (no p_save_id) from wiping a
+            -- link a newer client already wrote.
+            update public.players
+            set profile = public.clean_profile(p_profile),
+                save_id = coalesce(p_save_id, save_id),
+                updated_at = now()
+            where id = v_id;
+            return json_build_object('ok', true, 'id', v_id, 'existing', true);
+        end if;
+        return json_build_object('ok', false, 'error', 'taken');
+    end if;
+
+    -- Per-caller first (cheap, most selective): 4 brand-new IDs per hour per
+    -- source IP. A legit user registers once per lifetime; NAT-shared callers
+    -- still get through because the window is short.
+    if not public._throttle_ok('register_new_ip:' || public._client_ip(), 4, interval '1 hour') then
+        return json_build_object('ok', false, 'error', 'rate_limited');
+    end if;
+    -- 10 brand-new IDs per minute globally. A legit user registers once.
+    if not public._throttle_ok('register_new', 10, interval '1 minute') then
+        return json_build_object('ok', false, 'error', 'rate_limited');
+    end if;
+
+    insert into public.players (id, secret, profile, save_id)
+    values (v_id, p_secret, public.clean_profile(p_profile), p_save_id);
+    return json_build_object('ok', true, 'id', v_id, 'existing', false);
+exception
+    when unique_violation then
+        return json_build_object('ok', false, 'error', 'taken');
+end;
+$$;
+grant execute on function public.register_player(text, text, jsonb, text) to anon;
+
+-- Passwordless login: resolve a player ID to its save UUID + transfer
+-- secret. The client writes both into its local credentials and reboots,
+-- after which the normal cloud load path restores everything. Throttled
+-- per source IP — unlimited lookup would be an enumeration oracle for
+-- which IDs exist.
+create or replace function public.login_player(p_id text)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_id text := lower(trim(p_id));
+    v_secret text;
+    v_save_id text;
+begin
+    if v_id !~ '^[a-z0-9_-]{3,16}$' then
+        return json_build_object('ok', false, 'error', 'invalid');
+    end if;
+    if not public._throttle_ok('login_ip:' || public._client_ip(), 30, interval '1 hour') then
+        return json_build_object('ok', false, 'error', 'rate_limited');
+    end if;
+
+    select secret, save_id into v_secret, v_save_id from public.players where id = v_id;
+    if not found then
+        return json_build_object('ok', false, 'error', 'not_found');
+    end if;
+    if v_save_id is null then
+        -- ID registered before the save-link feature existed and never
+        -- re-registered since — nothing can be recovered yet
+        return json_build_object('ok', false, 'error', 'no_save');
+    end if;
+    return json_build_object('ok', true, 'save_id', v_save_id, 'secret', v_secret);
+end;
+$$;
+grant execute on function public.login_player(text) to anon;

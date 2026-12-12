@@ -2716,6 +2716,11 @@ button:not(.ability-btn):hover::after {
 }
 #tr-reg-msg, #tr-send-msg, #tr-send-msg2 { font-size: 0.8rem; color: #d8b36c; min-height: 1em; }
 .cc-tr-label { margin: 0.6rem 0 0.2rem; font-size: 0.85rem; }
+/* Login block on the creation screen: visually separated from the new-game
+   form so the two flows never read as one */
+.cc-login { margin-top: 1.2rem; padding-top: 0.8rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.cc-login input { margin-right: 0.4rem; }
+#login-alert { font-size: 0.8rem; color: #d8b36c; min-height: 1em; margin: 0.3rem 0 0; }
 
 /* ============================================================
    Accessibility: visible keyboard focus (mouse users unaffected)

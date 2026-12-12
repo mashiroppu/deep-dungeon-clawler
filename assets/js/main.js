@@ -164,6 +164,49 @@ window.addEventListener("load", function () {
         e.preventDefault();
     }
 
+    // ID login (save recovery): resolves the typed ID to its cloud-save
+    // credentials, writes them locally and reboots — the normal boot path
+    // then loads the recovered save. No password by design (owner's call):
+    // the ID alone is the key.
+    let loginBusy = false;
+    const loginBtn = document.querySelector("#login-submit");
+    if (loginBtn) loginBtn.addEventListener("click", async function () {
+        if (loginBusy) return;
+        const idInput = document.querySelector("#login-id-input");
+        const alertEl = document.querySelector("#login-alert") || document.querySelector("#alert");
+        const id = idInput ? idInput.value.trim().toLowerCase() : "";
+        if (typeof transferIdValid === "function" && !transferIdValid(id)) {
+            if (alertEl) alertEl.innerHTML = t("tr.errInvalid");
+            return;
+        }
+        loginBusy = true;
+        loginBtn.disabled = true;
+        if (alertEl) alertEl.innerHTML = t("cc.loginChecking");
+        try {
+            const r = await cloudLoginWithId(id);
+            if (r && r.ok) {
+                if (alertEl) alertEl.innerHTML = t("cc.loginOk");
+                // Reload instead of manual hydration: boot then runs the full
+                // normal path (cloud load, hydrate, decorations) with zero
+                // duplicated boot logic to drift out of sync
+                setTimeout(() => location.reload(), 600);
+                return;
+            }
+            const key = { invalid: "tr.errInvalid", not_found: "cc.loginNotFound", no_save: "cc.loginNoSave", rate_limited: "cc.loginRate", storage: "cc.loginStorage" }[(r && r.error)] || "cc.loginFail";
+            if (alertEl) alertEl.innerHTML = t(key);
+        } catch (e) {
+            if (alertEl) alertEl.innerHTML = t("cc.loginFail");
+        }
+        loginBusy = false;
+        loginBtn.disabled = false;
+    });
+    // Enter in the ID field triggers the login button (the input lives in a
+    // div, not a form, so it gets no implicit submission)
+    const loginInput = document.querySelector("#login-id-input");
+    if (loginInput && loginBtn) loginInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); loginBtn.click(); }
+    });
+
     // Submit Name
     let nameSubmitting = false;
     document.querySelector("#name-submit").addEventListener("submit", async function (e) {
@@ -1727,12 +1770,8 @@ const objectValidation = (persist = true) => {
     if (!player.salvage || typeof player.salvage !== "object") {
         player.salvage = { rarityMax: 0, keepAffixes: [], keepLvl: 0, sellAffixes: [] };
     }
-    if (!player.autoPilot || typeof player.autoPilot !== "object") {
-        player.autoPilot = { armed: false, lastBuy: "", equipIn: 60 };
-    }
-    player.autoPilot.armed = !!player.autoPilot.armed;
-    if (typeof player.autoPilot.lastBuy !== "string") player.autoPilot.lastBuy = "";
-    player.autoPilot.equipIn = Math.max(1, Math.floor(Number(player.autoPilot.equipIn) || 60));
+    // player.autoPilot is vestigial (the paid rescue/auto-gear system was
+    // removed): old saves may still carry the field — it is simply ignored
     if (player.tempStats == undefined || typeof player.tempStats !== "object") {
         player.tempStats = {};
     }

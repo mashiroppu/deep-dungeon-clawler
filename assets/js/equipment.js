@@ -1388,7 +1388,7 @@ const equipBest = (silent) => {
     if (!silent) sfxEquip.play();
     playerLoadStats();
     saveData();
-    // Silent (auto-pilot) runs skip the UI churn unless the panel is open
+    // Silent runs skip the UI churn unless the panel is open
     if (!silent || (typeof inventoryOpen !== "undefined" && inventoryOpen)) {
         showInventory();
         showEquipment();

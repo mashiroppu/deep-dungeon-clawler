@@ -18,7 +18,7 @@ if (!process.env.BOOT_SCENARIO) {
         if (cond) { passed++; console.log(`  PASS: ${name}`); }
         else { failed++; console.log(`  FAIL: ${name}${detail ? " — " + detail : ""}`); }
     };
-    for (const scenario of ["save", "newsave"]) {
+    for (const scenario of ["save", "newsave", "login", "loginfail"]) {
         console.log(`\n===== boot scenario: ${scenario} =====`);
         const r = spawnSync(process.execPath, [__filename], {
             env: { ...process.env, BOOT_SCENARIO: scenario },
@@ -32,6 +32,22 @@ if (!process.env.BOOT_SCENARIO) {
         }
         const res = JSON.parse(jsonLine.slice(7));
         check(`${scenario}: boot produced no errors`, res.bootErrors === 0, res.bootErrorsDetail);
+        if (scenario === "login") {
+            check(`${scenario}: recovery reload triggered`, res.loginReloaded === true);
+            check(`${scenario}: save credential written (recovered uuid)`, res.loginCredSaved === "recovered-uuid-1234567890abcdef", `got ${res.loginCredSaved}`);
+            check(`${scenario}: no errors during login`, res.loginErrors === 0, res.loginErrorsDetail);
+            continue;
+        }
+        if (scenario === "loginfail") {
+            check(`${scenario}: unknown id does NOT reload`, res.loginReloaded === false);
+            // boot itself mints a fresh-uuid credential, so the slot is never
+            // null — the failure proof is that it was NOT overwritten with
+            // the recovered uuid
+            check(`${scenario}: credential NOT overwritten with recovered uuid`, res.loginCredSaved !== "recovered-uuid-1234567890abcdef" && res.loginCredSaved !== null, `got ${res.loginCredSaved}`);
+            check(`${scenario}: not-found message shown`, res.loginAlertShown === true, `got "${res.loginAlertText}"`);
+            check(`${scenario}: no errors during login`, res.loginErrors === 0, res.loginErrorsDetail);
+            continue;
+        }
         check(`${scenario}: title has 2 click listeners (music + main)`, res.listeners === 2, `got ${res.listeners}`);
         check(`${scenario}: click produced no errors`, res.clickErrors === 0, res.clickErrorsDetail);
         check(`${scenario}: click opens stat allocation`, res.allocShown === true);
@@ -147,6 +163,12 @@ global.fetch = async (url, opts) => {
         }
         return { ok: true, json: async () => ({ ok: true, data: null }) };
     }
+    if (url.includes("login_player")) {
+        if (scenario === "login") {
+            return { ok: true, json: async () => ({ ok: true, save_id: "recovered-uuid-1234567890abcdef", secret: "recovered-secret-1234567890" }) };
+        }
+        return { ok: true, json: async () => ({ ok: false, error: "not_found" }) };
+    }
     if (url.includes("save_game")) return { ok: true, json: async () => ({ ok: true }) };
     return { ok: true, json: async () => ({ ok: true, count: 0 }) };
 };
@@ -181,6 +203,27 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         await sleep(1500);
         result.createErrors = bootErrors.length - result.bootErrors;
         result.createErrorsDetail = bootErrors.slice(result.bootErrors).join(" | ").slice(0, 300);
+    }
+
+    if (scenario === "login" || scenario === "loginfail") {
+        // ID-login recovery flow: type the ID, click Log in, then check the
+        // credential write + reload. Positive and negative paths each run
+        // their own child process (module-level consts can't eval twice).
+        let reloaded = false;
+        global.location.reload = () => { reloaded = true; };
+        const loginErrBase = bootErrors.length;
+        getEl("#login-id-input").value = scenario === "login" ? "friend01" : "unknown999";
+        getEl("#login-submit").dispatch("click");
+        await sleep(1300); // fetch microtasks + the 600ms reload timer
+        result.loginReloaded = reloaded;
+        const obf = global.localStorage._d["_kc1"];
+        let decoded = null;
+        try { decoded = [...atob(obf)].map(c => String.fromCharCode(c.charCodeAt(0) ^ 0x5a)).join(""); } catch (e) {}
+        result.loginCredSaved = decoded;
+        result.loginAlertText = getEl("#login-alert").innerHTML || "";
+        result.loginAlertShown = result.loginAlertText.length > 0;
+        result.loginErrors = bootErrors.length - loginErrBase;
+        result.loginErrorsDetail = bootErrors.slice(loginErrBase).join(" | ").slice(0, 300);
     }
 
     const preClickErrors = bootErrors.length;

@@ -79,6 +79,7 @@ const transferRegister = async () => {
             p_id: st.id,
             p_secret: transferSecret(),
             p_profile: transferProfile(),
+            p_save_id: cloudSaveId(),
         });
         if (r.ok) {
             st.registered = true;
@@ -118,9 +119,12 @@ const transferClaimId = async (rawId) => {
     st.taken = false;
     saveData();
     try {
-        const r = await transferRpc("register_player", { p_id: id, p_secret: transferSecret(), p_profile: transferProfile() });
+        const r = await transferRpc("register_player", { p_id: id, p_secret: transferSecret(), p_profile: transferProfile(), p_save_id: cloudSaveId() });
         if (r.ok) {
             st.registered = true;
+            // Any successful register carries p_save_id, so the cloud-save
+            // link for ID-login recovery is established in the same call
+            st.saveLinked = true;
             saveData();
             return "ok";
         }
@@ -140,7 +144,12 @@ const transferClaimId = async (rawId) => {
 // still null, since hydration happens inside the async boot sequence).
 const transferBootRetry = () => {
     try {
-        if (player && transferState().id && !transferState().registered) transferRegister();
+        // !registered  — pending initial registration
+        // !saveLinked  — registered before save_id linking existed: exactly one
+        //                re-registration per boot until it lands, so existing
+        //                players become recoverable without any user action
+        const st = transferState();
+        if (player && st.id && (!st.registered || !st.saveLinked)) transferRegister();
     } catch (e) {}
 };
 

@@ -86,7 +86,7 @@ src += `
 ;globalThis.__test = {
     setAutoExplore, buyAutoPlan, autoTick, loadAuto, autoPlans, setVolume,
     autoCast, equippedAbilities, abilityReady, autoResolvePending, setAutoChoice,
-    buyAutoPilot, autoPilotRescueCheck, warhornCooling, warhornTickCooldown,
+    warhornCooling, warhornTickCooldown,
     get autoExplore() { return autoExplore; },
     get dungeon() { return dungeon; },
     set enemyDead(v) { enemyDead = v; }, set playerDead(v) { playerDead = v; },
@@ -316,76 +316,6 @@ console.log("Test 12: autoCast rotates left-to-right in exact bar order");
     for (let k = 1; k < seq.length; k++) if (seq[k] === seq[k - 1]) noRepeat = false;
     ok(noRepeat, "no consecutive repeat while others ready");
     P.inCombat = false;
-}
-
-// ---------- Test 12: auto-pilot purchase gates + rescue fire/consume/retreat ----------
-console.log("Test 13: auto-pilot purchase gates and rescue");
-{
-    const P = global.player;
-    const D = T.dungeon;
-    P.autoPilot = { armed: false, lastBuy: "", equipIn: 60 };
-    P.crystals = 100;
-    const today = new Date();
-    const todayStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
-    ok(T.buyAutoPilot() === true, "purchase succeeds with gems + no prior buy");
-    ok(P.autoPilot.armed === true && P.crystals === 50, "armed + charged 50", P.crystals);
-    P.crystals = 100;
-    ok(T.buyAutoPilot() === false, "second purchase same day refused");
-    P.autoPilot.lastBuy = "2000-01-01";
-    ok(T.buyAutoPilot() === false, "already armed refuses even on a new day");
-    P.autoPilot.armed = false; P.crystals = 10;
-    ok(T.buyAutoPilot() === false, "insufficient gems refused");
-
-    // Rescue: armed, auto on, in combat, hp below 30%
-    P.autoPilot = { armed: true, lastBuy: "2000-01-01", equipIn: 60 };
-    T.autoExplore.on = true; T.autoExplore.credit = 9999;
-    P.inCombat = true; T.enemyDead = false; T.playerDead = false;
-    P.stats.hpMax = 1000; P.stats.hp = 500;
-    const floorBefore = D.progress.floor;
-    if (floorBefore < 3) { D.progress.floor = 5; }
-    const f0 = D.progress.floor;
-    T.autoPilotRescueCheck();
-    ok(P.autoPilot.armed === true, "healthy hp does not fire", P.stats.hp / P.stats.hpMax);
-    P.stats.hp = 200; // 20% < 30% threshold
-    T.autoPilotRescueCheck();
-    ok(P.autoPilot.armed === false, "low hp fires and consumes the arm");
-    ok(P.inCombat === false, "combat fled");
-    ok(D.progress.floor === f0 - 1, "retreated one floor", f0 + "->" + D.progress.floor);
-    // Unarmed: no fire even when dying
-    P.inCombat = true; P.stats.hp = 100;
-    const f1 = D.progress.floor;
-    T.autoPilotRescueCheck();
-    ok(P.inCombat === true && D.progress.floor === f1, "unarmed never fires");
-    // Auto off: no fire
-    P.autoPilot.armed = true;
-    T.autoExplore.on = false;
-    T.autoPilotRescueCheck();
-    ok(P.inCombat === true, "auto off never fires");
-    P.inCombat = false; T.autoExplore.on = true;
-}
-
-
-// ---------- Test 14: auto-gear countdown freezes during combat ----------
-console.log("Test 14: auto-pilot gear timer never runs in combat");
-{
-    const P = global.player;
-    const dd = T.dungeon;
-    T.autoExplore.on = true; T.autoExplore.credit = 9999;
-    dd.status.exploring = true; dd.status.paused = false;
-    P.autoPilot = { armed: true, lastBuy: "2000-01-01", equipIn: 5 };
-    P.inCombat = true;
-    T.autoTick(); T.autoTick();
-    ok(P.autoPilot.equipIn === 5, "in combat: countdown frozen", P.autoPilot.equipIn);
-    P.inCombat = false;
-    T.autoTick();
-    ok(P.autoPilot.equipIn === 4, "out of combat: countdown resumes", P.autoPilot.equipIn);
-    // Execution also cannot happen in combat even at zero
-    P.autoPilot.equipIn = 1;
-    P.inCombat = true;
-    T.autoTick();
-    ok(P.autoPilot.equipIn === 1, "at zero in combat: still frozen, no execution");
-    P.inCombat = false;
-    dd.status.exploring = false;
 }
 
 // ---------- Test 15: warhorn cooldown countdown gates re-entry ----------

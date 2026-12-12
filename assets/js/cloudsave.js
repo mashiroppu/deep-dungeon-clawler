@@ -175,6 +175,41 @@ const hydrateGameState = () => {
     if (typeof hydrateDungeon === "function") hydrateDungeon();
 };
 
+// ----- ID login (save recovery) -----
+// Resolves a player ID to its save credentials via the passwordless
+// login_player RPC and writes them into the local credential slots. The
+// caller reloads the page afterwards — boot then loads the recovered save
+// through the normal path, so no boot logic is duplicated here.
+// Returns {ok:true} or {ok:false,error}; network failures throw.
+const cloudLoginWithId = async (rawId) => {
+    const id = String(rawId || "").trim().toLowerCase();
+    // Same shape rule as transferIdValid — duplicated so this file stays
+    // load-order independent
+    if (!/^[a-z0-9_-]{3,16}$/.test(id)) return { ok: false, error: "invalid" };
+    const res = await fetch(`${CLOUD_URL}/rest/v1/rpc/login_player`, {
+        method: "POST",
+        headers: cloudHeaders(),
+        body: JSON.stringify({ p_id: id }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const r = await res.json();
+    if (!r || r.ok !== true || !r.save_id) return { ok: false, error: (r && r.error) || "not_found" };
+    _credSet(_obfKeyId, r.save_id);
+    if (r.secret) _credSet(_obfKeySecret, r.secret);
+    // Verify the write actually stuck — in storage-restricted browsers the
+    // reload would otherwise boot into a brand-new empty save, looking like
+    // a failed recovery (or worse, a lost one)
+    if (_credGet(_obfKeyId) !== r.save_id) return { ok: false, error: "storage" };
+    if (r.secret && _credGet(_obfKeySecret) !== r.secret) return { ok: false, error: "storage" };
+    // Block every save path for the rest of this page's life: the caller
+    // reloads into the recovered identity, and any push in the window before
+    // that (pagehide keepalive, a pending debounce) would write this fresh
+    // device's empty snapshot INTO the recovered save row — destroying the
+    // very data the player is trying to recover
+    window.__wiping = true;
+    return { ok: true };
+};
+
 // ----- Automatic cloud save -----
 
 // Safety net: flush whenever dirty, at most every 60 s. Debounced pushes in

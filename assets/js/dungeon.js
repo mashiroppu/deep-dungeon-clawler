@@ -497,6 +497,30 @@ const initialDungeonLoad = () => {
         if (!dungeon.clearedFloors || typeof dungeon.clearedFloors !== "object" || Array.isArray(dungeon.clearedFloors)) dungeon.clearedFloors = {};
         if (!dungeon.clearedTiers || typeof dungeon.clearedTiers !== "object" || Array.isArray(dungeon.clearedTiers)) dungeon.clearedTiers = {};
         if (dungeon.replayFloor == undefined) dungeon.replayFloor = 0;
+        dungeon.replayFloor = Math.max(0, Math.floor(numOr(dungeon.replayFloor, 0)));
+        // enemyMultipliers multiplies every enemy stat — corrupt values could
+        // produce unkillable (NaN) or free-kill (0) enemies, so clamp to a
+        // sane positive band. Absent/legacy saves keep the lazy default in
+        // enemy.js (it re-creates the object when undefined).
+        if (dungeon.enemyMultipliers != undefined) {
+            if (typeof dungeon.enemyMultipliers !== "object" || Array.isArray(dungeon.enemyMultipliers) || dungeon.enemyMultipliers === null) {
+                dungeon.enemyMultipliers = undefined;
+            } else {
+                const _emKeys = ["hp", "atk", "def", "atkSpd", "vamp", "critRate", "critDmg"];
+                for (const _k of _emKeys) {
+                    const _v = dungeon.enemyMultipliers[_k];
+                    dungeon.enemyMultipliers[_k] = (typeof _v === "number" && isFinite(_v)) ? Math.min(100, Math.max(0.1, _v)) : 1;
+                }
+            }
+        }
+        // warhorn stat bonuses: additive fractions — finite non-negative, capped
+        if (!dungeon.warhorn || typeof dungeon.warhorn !== "object" || Array.isArray(dungeon.warhorn)) {
+            dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
+        } else {
+            for (const _k of ["hp", "atk", "def"]) {
+                dungeon.warhorn[_k] = Math.min(10, Math.max(0, numOr(dungeon.warhorn[_k], 0)));
+            }
+        }
         // Trim legacy saves whose backlog grew unbounded (see addDungeonLog)
         if (Array.isArray(dungeon.backlog) && dungeon.backlog.length > 300) {
             dungeon.backlog = dungeon.backlog.slice(-300);
@@ -855,8 +879,12 @@ const guardianBattle = () => {
     // check runs one floor late (floor 9's exit guardian would count as the
     // floor-10 band boss).
     const guardFloor = dungeon.progress.floor;
+    // Capture pre-increment position so fleeing the guardian can rewind it —
+    // otherwise flight counts as a clear and the boss can be skipped entirely.
+    const guardRewind = { floor: dungeon.progress.floor, room: dungeon.progress.room };
     incrementRoom();
     generateRandomEnemy("guardian");
+    enemy.guardRewind = guardRewind;
     // Guardian on a band-end floor is the stage boss; NG+ bands past the cap also run 10 floors each
     enemy.stageBoss = guardFloor % Math.max(1, limitsCfg().bossEvery ?? 10) === 0;
     enemy.guardFloor = guardFloor;
@@ -961,6 +989,7 @@ const goldDrop = () => {
     let goldValue = randomizeNum((_ch.goldMin ?? 50), (_ch.goldMax ?? 500)) * dungeon.progress.floor;
     addDungeonLog(tParams("dgn.log.gold", { g: `<i class="fas fa-coins" style="color: #FFD700;"></i>${nFormatter(goldValue)}` }));
     player.gold += goldValue;
+    dungeon.statistics.goldEarned = (dungeon.statistics.goldEarned || 0) + goldValue;
     playerLoadStats();
 }
 
@@ -1146,6 +1175,17 @@ const blessingValidation = () => {
 const updateDungeonLog = (choices) => {
     let dungeonLog = document.querySelector("#dungeonLog");
     if (!dungeonLog) return;
+    // A log line arriving while a decision is pending (transfer inbox notice,
+    // auto-plan purchase, ...) must not destroy the choice buttons: the event
+    // stays unresolved (status.event=true) but its panel would be wiped,
+    // permanently soft-locking exploration. Detach the live panel before the
+    // wipe and re-append it after the rebuild — node identity preserves the
+    // click handlers attached when the event fired.
+    let pendingPanel = null;
+    if (typeof choices === 'undefined' && dungeon.status && dungeon.status.event) {
+        pendingPanel = dungeonLog.querySelector(".decision-panel");
+        if (pendingPanel) pendingPanel.remove();
+    }
     dungeonLog.innerHTML = "";
 
     // Display the recent 50 dungeon logs
@@ -1160,6 +1200,8 @@ const updateDungeonLog = (choices) => {
         let eventChoices = document.createElement("div");
         eventChoices.innerHTML = choices;
         dungeonLog.appendChild(eventChoices);
+    } else if (pendingPanel) {
+        dungeonLog.appendChild(pendingPanel);
     }
 
     // Highlight the newest entry (choices div, if any, is not a <p>)

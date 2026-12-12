@@ -45,4 +45,5 @@ if (typeof BALANCE !== "undefined") {
     __p(BALANCE, ["loot","rarity"])["Legendary"] = 0.015;
     __p(BALANCE, ["loot","rarity"])["Rare"] = 0.06;
     __p(BALANCE, ["loot","rarity"])["Uncommon"] = 0.3;
+    __p(BALANCE, ["lvlGain"])["critDmg"] = 4;
 }

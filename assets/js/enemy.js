@@ -212,7 +212,12 @@ const generateRandomEnemy = (condition) => {
     // Calculate enemy level (balance.js: enemyGrowth overrides the settings formula)
     const _eg = ((typeof BAL !== "undefined" && BAL.enemyGrowth) || {});
     const _lvlPerFloor = _eg.lvlPerFloor ?? (dungeon.settings.enemyLvlGap || 5);
-    const maxLvl = dungeon.progress.floor * _lvlPerFloor + ((_eg.lvlBase != null ? _eg.lvlBase + 1 : dungeon.settings.enemyBaseLvl) - 1);
+    // NG+ freeze: past the base cap floor, enemy level, floor multiplier and
+    // gear level are pinned to the OMEGA-band value — only the ngPlusFloor
+    // stat multiplier (applied near the end of generation) keeps growing.
+    const _ng0 = ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 100;
+    const statFloor = Math.min(dungeon.progress.floor, _ng0);
+    const maxLvl = statFloor * _lvlPerFloor + ((_eg.lvlBase != null ? _eg.lvlBase + 1 : dungeon.settings.enemyBaseLvl) - 1);
     const minLvl = maxLvl - ((_eg.lvlSpread != null ? _eg.lvlSpread + 1 : dungeon.settings.enemyLvlGap) - 1);
     if (condition == "guardian") {
         enemy.lvl = minLvl;
@@ -498,7 +503,9 @@ const setEnemyStats = (type, condition) => {
 
     // Apply stat multipliers for every stat
     const _rk = ((typeof BAL !== "undefined" && BAL.enemyRank) || {});
-    let floorMultiplier = (dungeon.progress.floor / (_rk.floorDiv ?? 3));
+    const _ng0s = ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 100;
+    const statFloorS = Math.min(dungeon.progress.floor, _ng0s);
+    let floorMultiplier = (statFloorS / (_rk.floorDiv ?? 3));
     if (floorMultiplier < 1) {
         floorMultiplier = 1;
     }
@@ -523,16 +530,11 @@ const setEnemyStats = (type, condition) => {
     enemy.stats.critRate = Math.min(80, enemy.stats.critRate + diff.critRate);
     enemy.stats.critDmg = Math.round(enemy.stats.critDmg * diff.critDmg);
 
-    // NG+ cycle scaling: each cleared OMEGA run strengthens enemies (+30% stats, +15% rewards per cycle)
-    const ngPlus = (player && player.ngPlus) || 0;
-    const _ng = _rk.ngPlus || {};
-    if (ngPlus > 0) {
-        const ngStat = 1 + (_ng.stat ?? 0.3) * ngPlus;
-        enemy.stats.hpMax = Math.round(enemy.stats.hpMax * ngStat);
-        enemy.stats.atk = Math.round(enemy.stats.atk * ngStat);
-        enemy.stats.def = Math.round(enemy.stats.def * ngStat);
-    }
-    const ngReward = 1 + (_ng.reward ?? 0.15) * ngPlus;
+    // NG+ strengthening is per-floor now (see ngPlusFloor below) — the old
+    // per-cycle stat/reward inflation is retired. ngPlus the counter still
+    // drives band labels; rewards stay at OMEGA-band values by design ("only
+    // the enemies get stronger").
+    const ngReward = 1;
 
     // Calculate exp and gold that the monster gives
     const expYield = [];
@@ -571,6 +573,20 @@ const setEnemyStats = (type, condition) => {
     if (whHp) enemy.stats.hpMax = Math.round(enemy.stats.hpMax * (1 + whHp / 100));
     if (whAtk) enemy.stats.atk = Math.round(enemy.stats.atk * (1 + whAtk / 100));
     if (whDef) enemy.stats.def = Math.round(enemy.stats.def * (1 + whDef / 100));
+
+    // NG+ per-floor strengthening: stat inputs are frozen at the base cap
+    // floor, so depth pressure comes solely from this multiplier — quadratic
+    // in floors-past-cap (balance.js: ngPlusFloor; floor+1 -> hp x1.05,
+    // floor+n -> (1+rate)^n compounding). Placed after reward calc so
+    // payouts are not inflated, before the automode boost which must remain
+    // the final multiplier.
+    const _ngf = ((typeof BAL !== "undefined" && BAL.ngPlusFloor) || {});
+    const _ngN = Math.max(0, dungeon.progress.floor - ((((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit) ?? 100));
+    if (_ngN > 0) {
+        enemy.stats.hpMax = Math.round(enemy.stats.hpMax * Math.pow(1 + (_ngf.hp ?? 0.05), _ngN));
+        enemy.stats.atk = Math.round(enemy.stats.atk * Math.pow(1 + (_ngf.atk ?? 0.025), _ngN));
+        enemy.stats.def = Math.round(enemy.stats.def * Math.pow(1 + (_ngf.def ?? 0.025), _ngN));
+    }
 
     // Auto-explore handicap: while auto is ON every enemy spawns with
     // hp/atk/def raised — manual play must stay the stronger way to run.

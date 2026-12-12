@@ -117,6 +117,13 @@ const hpValidation = () => {
             combatPanel.style.display = "none";
 
             const finishDeath = () => {
+                // Close a level-up popup left open at death — otherwise it
+                // survives into the next run as a zombie modal granting free
+                // stat picks.
+                const _lp = document.querySelector("#lvlupPanel");
+                if (_lp) _lp.style.display = "none";
+                const _cp = document.querySelector("#combatPanel");
+                if (_cp) _cp.style.filter = "";
                 clearInterval(dungeonTimer);
                 clearInterval(playTimer);
                 captureRunResult();
@@ -922,7 +929,24 @@ const goblinEscape = () => {
 const fleeCombat = () => {
     sfxConfirm.play();
     endCombat();
+    // Fleeing with the level-up popup open would strand it (and its 50%
+    // brightness filter) over the exploration screen — close both.
+    const _lpF = document.querySelector("#lvlupPanel");
+    if (_lpF) _lpF.style.display = "none";
+    combatPanel.style.filter = "";
     addDungeonLog(tParams("dgn.log.fleeFrom", { name: enemy.name }));
+
+    // Guardian flee rewinds the pre-emptive room/floor advance — the boss is
+    // unbeaten, so progression must not stand. guardRewind lives on the enemy
+    // object, scoping it strictly to this guardian fight (it regenerates per
+    // battle), and it survives save/reload mid-fight via enemyData.
+    if (enemy && enemy.guardRewind) {
+        dungeon.progress.floor = enemy.guardRewind.floor;
+        dungeon.progress.room = enemy.guardRewind.room;
+        dungeon.action = 0;
+        resetRoomKillQuota();
+        loadDungeonProgress();
+    }
 
     let dimDungeon = document.querySelector('#dungeon-main');
     dimDungeon.style.filter = "brightness(100%)";

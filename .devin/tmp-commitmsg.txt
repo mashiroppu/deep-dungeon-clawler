@@ -1,11 +1,31 @@
-dead code removal: debug debris files, unused css/symbols/markup
+audit bugfixes + NG+ redesign + cdmg rebalance
 
-Verified-unreferenced removals (grep-verified across html/js/tests/CI/build):
-- repro_curse.js, tmp-auto-debug.js, verify_knobs2/3.js, verify_nobal.js
-  (debug debris at repo root — the first two were even leaking into dist/)
-- assets/css/dungeon.css (never linked)
-- elements.js: playerNameElement/playerLvlElement/playerCombatHpElement/
-  confirmationModalElement (unused globals; combatHp is shadowed locally)
-- index.html: unused #confirmationModal markup
-- i18n.js getLang, equipment.js SUPER_AFFIX_LABEL, music.js sfxEnemyDeath
-  (all zero-reference declarations)
+Bugfixes from the health audit (9 of 10 verified items):
+- softlock: pending decision panels now survive dungeon-log re-renders
+  (transfer inbox notices / auto-plan purchases no longer destroy choice
+  buttons while status.event stays true)
+- guardian flee no longer counts as a clear: pre-fight room/floor advance
+  is rewound on flight (boss skip exploit closed)
+- save validation: enemyMultipliers / replayFloor / warhorn now validated
+  and clamped in initialDungeonLoad
+- zombie lvlup popup closed on death/flee (free stat picks next run)
+- cloud save dirty flag cleared before the flight, restored on failure
+  (mid-flight changes no longer dropped)
+- chest gold counted in goldEarned statistics
+- item transfer re-resolves the index by object identity after the
+  network round-trip (stale-index mis-splice)
+- combat restore on reload waits for the loader so enemy attack timers
+  no longer hit the player blind
+
+NG+ redesign:
+- enemy level, floor multiplier and gear drop level freeze at the OMEGA
+  band past the base cap floor
+- enemy hp/atk/def instead grow quadratically per floor past cap:
+  1 + rate*n^2 (ngPlusFloor knob; n=1 hp x1.05, n=2 x1.2)
+- per-cycle stat/reward inflation retired; rewards stay at OMEGA values
+
+Balance: lvlGain critDmg per level 0.25 -> 4 via override.
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>

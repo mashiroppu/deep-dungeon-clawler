@@ -431,9 +431,13 @@ const createEquipment = () => {
         // Stat scaling for equipment (balance.js: loot.lvlPerFloor/lvlBase/lvlSpread)
         const _lt = lootCfg();
         const _eqLvlPerFloor = _lt.lvlPerFloor ?? (dungeon.settings.enemyLvlGap || 5);
-        const maxLvl = dungeon.progress.floor * _eqLvlPerFloor + ((_lt.lvlBase != null ? _lt.lvlBase + 1 : dungeon.settings.enemyBaseLvl) - 1);
+        // NG+ freeze: gear level is pinned to the OMEGA band — deeper floors
+        // strengthen enemies only, never the drops (matches enemy.js statFloor).
+        const _eqNg0 = ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 100;
+        const _eqStatFloor = Math.min(dungeon.progress.floor, _eqNg0);
+        const maxLvl = _eqStatFloor * _eqLvlPerFloor + ((_lt.lvlBase != null ? _lt.lvlBase + 1 : dungeon.settings.enemyBaseLvl) - 1);
         const minLvl = maxLvl - ((_lt.lvlSpread != null ? _lt.lvlSpread + 1 : dungeon.settings.enemyLvlGap) - 1);
-        // Item level scales with dungeon floor with no cap (NG+ keeps growing)
+        // Item level scales with dungeon floor up to the NG+ freeze floor
         equipment.lvl = randomizeNum(minLvl, maxLvl);
         // Stat scaling and equipment tier Tier 10 cap.
         // Gear uses an effective scaling floored at 1.1 so item stats always

@@ -870,8 +870,14 @@ const enterDungeon = () => {
             }
         } catch (e) {}
         if (restored) {
-            showCombatInfo();
-            startCombat(bgmBattleMain);
+            // runLoad keeps the loader up for 1s — starting combat immediately
+            // would let enemy/ally attack timers fire while the player is
+            // still blind. Delay the restore to match the loader reveal.
+            setTimeout(() => {
+                if (!player.inCombat) return;
+                showCombatInfo();
+                startCombat(bgmBattleMain);
+            }, 1000);
         } else {
             // Corrupt/missing enemy save: don't leave the run stuck inCombat
             player.inCombat = false;

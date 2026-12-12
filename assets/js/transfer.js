@@ -375,7 +375,13 @@ const renderTransferSend = (recipient) => {
                         player.gold -= TR_COST;
                         playerLoadStats();
                         saveData();
-                        removeTransferredItem(it.src, it.idx);
+                        // The captured index can go stale during the network
+                        // round-trip (inventory mutations splice positions) —
+                        // re-resolve by object identity so the exact item sent
+                        // is the one removed.
+                        const _arr = it.src === "inv" ? player.inventory.equipment : player.equipped;
+                        const _liveIdx = _arr.indexOf(it.obj);
+                        if (_liveIdx >= 0) removeTransferredItem(it.src, _liveIdx);
                         panel.innerHTML = `<p>${t("tr.sent")}</p>`;
                         return;
                     }

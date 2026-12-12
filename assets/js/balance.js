@@ -71,7 +71,7 @@ const BALANCE = {
         guardian: { hp: 1.5, atk: 1.3, def: 1.3, critRate: 1.1, critDmg: 1.2 },
         sboss:    { hp: 6, atk: 2, def: 2, critRate: 1.1, critDmg: 1.3 },
         floorDiv: 3,
-        ngPlus: { stat: 0.3, reward: 0.15 },
+        ngPlus: { stat: 0.3, reward: 0.15 }, // 廃止: 週毎強化はngPlusFloor方式に置換わり未使用
     },
 
     // ===== 敵モッド =====
@@ -346,6 +346,12 @@ const BALANCE = {
 
     // ===== レベル毎の自動成長 =====
     lvlGain: { hp: 4, atk: 2, def: 2, atkSpd: 0.15, critRate: 0.1, critDmg: 0.25 },
+
+    // ===== NG+ フロア強化 =====
+    //   cap超過nフロアで (1+rate)^n を敵hpMax/atk/defに乗算(複利)
+    //   (n=1: hp x1.05 / n=2: x1.1025 / n=10: x1.63)
+    //   敵レベル・装備ドロップはcap時点で凍結、報酬も増えない純粋耐久構造
+    ngPlusFloor: { hp: 0.05, atk: 0.025, def: 0.025 },
 
     // ===== 初期ステータス配分(新規作成時) =====
     //   points : 割り振りポイント / *Per : 1ptあたり上昇量 / atkSpdBase+Per : 攻速式

@@ -128,6 +128,10 @@ const __cloudNoteFailure = (e) => {
 const __cloudNoteSuccess = () => { __cloudFailStreak = 0; cloudSaveWarning(false); };
 const cloudSave = async () => {
     if (window.__wiping || window.__cloudDisabled) return;
+    // Clear dirty BEFORE the flight, not after: a saveData() landing while the
+    // push is in flight re-marks the flag, and clearing on completion would
+    // silently drop that newer change from ever being pushed.
+    __saveDirty = false;
     try {
         await _cloudSaveCall(true);
     } catch (e) {
@@ -136,11 +140,10 @@ const cloudSave = async () => {
         // working until the updated setup.sql runs — never retry flagless on
         // a validation rejection (it would fail the same).
         if (e && e.message === "HTTP 404") await _cloudSaveCall(false);
-        else { __cloudNoteFailure(e); throw e; }
+        else { __cloudNoteFailure(e); __saveDirty = true; throw e; }
     }
     __cloudNoteSuccess();
 
-    __saveDirty = false;
     __lastCloudSync = Date.now();
 };
 

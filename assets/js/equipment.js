@@ -131,6 +131,28 @@ const AFFIXES = [
     // Durability: damage taken -X%, but the protection wears 2 points per hit
     // received until it reaches 0. Combat-scoped — re-rolls fresh each fight.
     { key: "durability",  label: "DURA",      min: 20, max: 60, w: 0.35 },
+    // Overcrit: crit rate above 100% converts X% of the excess into bonus crit damage
+    { key: "overcrit",    label: "OCRIT",     min: 50, max: 100, w: 0.35 },
+    // All In: normal attacks deal +X% but only land 75% of the time
+    { key: "allIn",       label: "ALLIN",     min: 30, max: 60, w: 0.35 },
+    // Guardian: a living supporter takes X% of the damage meant for the player
+    { key: "guardian",    label: "GRDN",      min: 10, max: 25, w: 0.35 },
+    // Trench: damage taken -X% per second of combat (stacks, capped at use site)
+    { key: "trench",      label: "TRNCH",     min: 0.3, max: 0.8, w: 0.35 },
+    // Steady Hand: non-critical hits deal +X%
+    { key: "steadyhand",  label: "STDY",      min: 8,  max: 20, w: 0.35 },
+    // Crit Bleed: critical hits apply a bleed — X% ATK per second for 10s (refreshes)
+    { key: "critbleed",   label: "CBLED",     min: 1,  max: 3,  w: 0.35 },
+    // Shield Over: X% of overhealing converts into shield
+    { key: "shieldover",  label: "OVSH",      min: 30, max: 60, w: 0.35 },
+    // Entropy: enemy max HP is shredded X% at combat start (boss-capped at use site)
+    { key: "entropy",     label: "ENTRP",     min: 5,  max: 15, w: 0.35 },
+    // Delver: damage +X% per dungeon floor (capped at use site)
+    { key: "delver",      label: "DELVE",     min: 0.5,max: 1.5,w: 0.35 },
+    // Recast: X% chance an ability's charge is not consumed on use
+    { key: "recast",      label: "RCAST",     min: 10, max: 25, w: 0.35 },
+    // Safeguard: the supporter takes X% less damage
+    { key: "safeguard",   label: "SFGD",      min: 15, max: 35, w: 0.35 },
     // Hidden: +2% normal attack, never displayed anywhere
     { key: "secretAtk",   label: "",          min: 2,  max: 2,  w: 1, hidden: true },
 ];
@@ -160,6 +182,7 @@ const SUPER_AFFIXES = [
     { key: "saSanctuary",  label: "HALO" },       // sanctuary triggers every 5s in combat
     { key: "saWarcryRally", label: "RALLY" },     // war cry duration halves but recasts stack and extend (remaining +6s +1s)
     { key: "saHolyStrike", label: "DIVINITY" },   // holy strike healing x1.5
+    { key: "saThornCrit",  label: "THORNLORD" },  // thorns reflect damage can critically strike
 ];
 const SUPER_AFFIX_KEYS = new Set(SUPER_AFFIXES.map(a => a.key));
 // balance.js overrides: BAL.affixRanges.<key> = { min?, max?, w? } — unlisted
@@ -200,10 +223,10 @@ const critDmgRollRange = () => {
 // Proc-style affixes: mutually exclusive per item, and unique across all equipped gear
 // (hpRegen stays out: TRIAL's pair exclusivity is enforced via the hpTradeDmg key,
 // so standalone REGEN lines stack like any normal affix)
-const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "echo", "resonate", "poison", "moody", "chargeBrake", "startDash", "decoy", "muscleHead", "durability"]);
+const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "echo", "resonate", "poison", "moody", "chargeBrake", "startDash", "decoy", "muscleHead", "durability", "overcrit", "allIn", "guardian", "trench", "steadyhand", "critbleed", "shieldover", "entropy", "delver", "recast", "safeguard"]);
 const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
-const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", trialRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO", resonate: "RSON", guard: "GUARD", critGuard: "C.GRD", itemFind: "I.FIND", poison: "POISON", moody: "MOODY", chargeBrake: "CHARGE", startDash: "DASH", decoy: "DECOY", muscleHead: "MUSCLE", muscleHeadTaken: "FRAGILE", durability: "DURA", saHealShare: "LIFELINK", saAbUse: "OVERSTOCK", saDmgUp: "SLAY", saDmgDown: "BULWARK", saSupRevenge: "REVENGE", saSplitHit: "BARRAGE", saSlowPower: "CANNON", saHpGuard: "FORTITUDE", saCleave: "CLEAVER", saHateFix: "MAGNET", saQuickFlee: "ESCAPE", saCritFull: "DEADEYE", saGemDrop: "FORTUNE", saGemPower: "GREED", saGemKill: "EXECUTOR", saSpdOver: "OVERDRIVE", saSanctuary: "HALO", saWarcryRally: "RALLY", saHolyStrike: "DIVINITY" };
-const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "trialRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo", "resonate", "guard", "critGuard", "itemFind", "poison", "moody", "chargeBrake", "startDash", "muscleHead", "muscleHeadTaken", "durability"]);
+const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", trialRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO", resonate: "RSON", guard: "GUARD", critGuard: "C.GRD", itemFind: "I.FIND", poison: "POISON", moody: "MOODY", chargeBrake: "CHARGE", startDash: "DASH", decoy: "DECOY", muscleHead: "MUSCLE", muscleHeadTaken: "FRAGILE", durability: "DURA", saHealShare: "LIFELINK", saAbUse: "OVERSTOCK", saDmgUp: "SLAY", saDmgDown: "BULWARK", saSupRevenge: "REVENGE", saSplitHit: "BARRAGE", saSlowPower: "CANNON", saHpGuard: "FORTITUDE", saCleave: "CLEAVER", saHateFix: "MAGNET", saQuickFlee: "ESCAPE", saCritFull: "DEADEYE", saGemDrop: "FORTUNE", saGemPower: "GREED", saGemKill: "EXECUTOR", saSpdOver: "OVERDRIVE", saSanctuary: "HALO", saWarcryRally: "RALLY", saHolyStrike: "DIVINITY", saThornCrit: "THORNLORD", overcrit: "OCRIT", allIn: "ALLIN", guardian: "GRDN", trench: "TRNCH", steadyhand: "STDY", critbleed: "CBLED", shieldover: "OVSH", entropy: "ENTRP", delver: "DELVE", recast: "RCAST", safeguard: "SFGD" };
+const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "trialRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo", "resonate", "guard", "critGuard", "itemFind", "poison", "moody", "chargeBrake", "startDash", "muscleHead", "muscleHeadTaken", "durability", "overcrit", "allIn", "guardian", "trench", "steadyhand", "critbleed", "shieldover", "entropy", "delver", "recast", "safeguard"]);
 // Ward affix boost: a warded item's NORMAL affix lines count stronger.
 // Compute-time only — the item itself is never mutated, so unwarding or a
 // knob change reverts cleanly and nothing can double-apply.
@@ -531,11 +554,8 @@ const createEquipment = () => {
     // Super affix: ultra-rare independent roll that does NOT consume a normal
     // affix slot. Any rarity can roll one; one per item at most.
     // superAffixChance is a PERCENT (1 = 1% of all generated gear) — house style
-    // globalThis.__saBoostNext: one-shot percent boost (treasure goblin kills) — consumed here
     const _saBase = Number((gearStatsCfg() || {}).superAffixChance);
-    const _saBoost = Number(globalThis.__saBoostNext) || 0;
-    delete globalThis.__saBoostNext;
-    const _saChance = (Number.isFinite(_saBase) ? _saBase : 1) + _saBoost;
+    const _saChance = Number.isFinite(_saBase) ? _saBase : 1;
     if (Math.random() * 100 < _saChance) {
         const _sa = SUPER_AFFIXES[Math.floor(Math.random() * SUPER_AFFIXES.length)];
         equipment.affixes.push({ key: _sa.key, value: 1, super: true });

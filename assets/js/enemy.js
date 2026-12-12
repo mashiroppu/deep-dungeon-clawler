@@ -174,15 +174,14 @@ const generateRandomEnemy = (condition) => {
     enemy.guardFloor = 0;
     enemy.crystalDrop = false;
     enemy.challengeSkip = 0;
-    enemy.isGoblin = false;
-    enemy.passive = false;
-    enemy.escapeIn = null;
     enemy.mods = [];
     enemy.combatDebuffs = [];
     enemy.isBoss = (condition === "guardian" || condition === "sboss");
     enemy.bossKind = enemy.isBoss ? condition : null;
     delete enemy.dot;
     delete enemy.affixPoison;
+    delete enemy.critBleedDot;
+    delete enemy.entropyShredded;
     delete enemy.regenPerSec;
     // List of possible enemy names
     const enemyNames = [

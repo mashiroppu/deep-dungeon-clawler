@@ -1135,7 +1135,7 @@ const RUN_SLOT_FIELDS = [
     "reviveUsedBands", "shield", "tempStats", "allocated", "abilityRanks", "hate",
 ];
 // Combat-scoped fields are stripped on restore — slots only exist outside fights.
-const RUN_SLOT_COMBAT_FIELDS = ["supporter", "inCombat", "invulnUntil", "invulnTrueUntil", "openerReady", "hunterStacks", "momentumStacks", "surgeNext", "hot", "adrenalineUsed", "secondWindUsed", "burstStacks", "bladeDanceStacks", "abilityRecs", "chargeBrakeStacks", "chargeBrakeEmpowered", "decoyReady", "durabilityCur"];
+const RUN_SLOT_COMBAT_FIELDS = ["supporter", "inCombat", "invulnUntil", "invulnTrueUntil", "openerReady", "hunterStacks", "momentumStacks", "surgeNext", "hot", "adrenalineUsed", "secondWindUsed", "burstStacks", "bladeDanceStacks", "abilityRecs", "chargeBrakeStacks", "chargeBrakeEmpowered", "decoyReady", "durabilityCur", "trenchCur"];
 
 const snapshotRunState = () => {
     const p = {};

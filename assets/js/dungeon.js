@@ -558,8 +558,6 @@ const dungeonEvent = () => {
     if (dungeon.status.exploring && !dungeon.status.event) {
         // Blacksmith: 3% per action on any floor
         if (blacksmithReady()) { blacksmithEvent(); return; }
-        // Treasure Goblin: rare independent roll — a fleeing prize, not a fight you pick
-        if (goblinReady()) { goblinEvent(); return; }
         // Challenge Room: 1% per action, never while floor-replaying
         if (challengeReady()) { challengeEvent(); return; }
         dungeon.action++;
@@ -753,7 +751,6 @@ const dungeonEvent = () => {
 // ========== Blacksmith (3% per action, any floor) ==========
 // balance.js section accessors — {} when balance.js is missing so `??` fallbacks fire
 const dungeonEventsCfg = () => ((typeof BAL !== "undefined" && BAL.dungeonEvents) || {});
-const goblinCfg = () => ((typeof BAL !== "undefined" && BAL.goblin) || {});
 const limitsCfg = () => ((typeof BAL !== "undefined" && BAL.limits) || {});
 const blessingCfg = () => ((typeof BAL !== "undefined" && BAL.blessing) || {});
 const chestCfg = () => ((typeof BAL !== "undefined" && BAL.chest) || {});
@@ -998,37 +995,6 @@ const warhornGain = (stat) => {
     saveData();
 };
 
-// Treasure Goblin: a rare passive prize enemy — kill it before it flees.
-const goblinReady = () => {
-    if (dungeon.progress.room == dungeon.progress.roomLimit) return false; // not in the boss room
-    return Math.random() < (goblinCfg().chance ?? 0.005);
-};
-
-const goblinEvent = () => {
-    const g = goblinCfg();
-    generateRandomEnemy("goblin");
-    enemy.isGoblin = true;
-    enemy.passive = true;
-    enemy.escapeIn = Math.max(2, Math.round(g.escapeSec ?? 8));
-    enemy.mods = [];
-    enemy.combatDebuffs = [];
-    delete enemy.regenPerSec; // rolled mods apply effects before mods[] is cleared — regenerating would silently self-heal
-    enemy.name = "Treasure Goblin";
-    enemy.image = { name: "goblin", type: ".png", size: null };
-    enemy.stats.hp = Math.round(enemy.stats.hp * (g.hpMult ?? 6));
-    enemy.stats.hpMax = enemy.stats.hp;
-    enemy.stats.def = Math.round(enemy.stats.def * (g.defMult ?? 2));
-    enemy.stats.atk = 0;
-    enemy.stats.atkSpd = 0.01;
-    enemy.stats.vamp = 0;
-    enemy.stats.critRate = 0;
-    enemy.rewards.exp = Math.round(enemy.rewards.exp * (g.expMult ?? 5));
-    enemy.rewards.gold = Math.round(enemy.rewards.gold * (g.goldMult ?? 10));
-    enemy.rewards.drop = true;
-    enemy.crystalDrop = true;
-    engageBattle();
-    addCombatLog(tParams("dgn.log.goblinSpot", { n: enemy.escapeIn }));
-};
 
 // Ignore event and proceed exploring
 const ignoreEvent = () => {

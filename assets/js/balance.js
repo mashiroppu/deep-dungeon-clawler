@@ -256,12 +256,6 @@ const BALANCE = {
         killReq: { 3: 30, 4: 50, 5: 20 },
     },
 
-    // ===== トレジャーゴブリン (treasure goblin event) =====
-    //   chance    : 探索tick毎の出現確率(確率0-1表記・0.005=0.5%)
-    //   escapeSec : 逃走までの秒数  hpMult/defMult : DPSレース用の耐久倍率
-    //   goldMult/expMult : 報酬倍率  superBoost : ドロップのsuper排出%への加算値
-    goblin: { chance: 0.005, escapeSec: 8, hpMult: 6, defMult: 2, goldMult: 10, expMult: 5, superBoost: 9 },
-
     // ===== オート探索 =====
     //   plans : 前払い時間パック(min=付与分数 cost=消費クリスタル)
     //           実働時間のみ消費・ポーズ中は止まる。残り0でオート停止
@@ -463,7 +457,7 @@ const BALANCE = {
     //   nAtk/abDmg/vengeance : 該当affixの合計%上限 / pen : DEF貫通%上限
     //   burstStacks : BURST蓄積上限 / hunterStacks : MARK連続命中上限
     //   afterimageMax : Afterimageの最大連鎖数
-    procCaps: { nAtk: 200, abDmg: 40, vengeance: 40, pen: 90, burstStacks: 5, hunterStacks: 20, afterimageMax: 10, guard: 25, critGuard: 75, hpRegen: 3, trialRegen: 3, resonate: 60 },
+    procCaps: { nAtk: 200, abDmg: 40, vengeance: 40, pen: 90, burstStacks: 5, hunterStacks: 20, afterimageMax: 10, guard: 25, critGuard: 75, hpRegen: 3, trialRegen: 3, resonate: 60, trench: 15, delver: 100 },
 
     // ===== ヘイト(敵の攻撃対象) =====
     //   両者のhate値が戦闘中に増え続け、被弾率 = hate/(合計) で100%に正規化される。
@@ -486,7 +480,7 @@ const BALANCE = {
 
     // ===== 派生エフェクト係数 =====
     //   burstFrag : BURST蓄積1段あたりの破片dmg% / thornAtkDiv : THORN反射のATK除数
-    procFx: { burstFrag: 10, fullHpThreshold: 70, thornAtkDiv: 10, poisonChance: 33, durabilityDecay: 2, moodyDownDiv: 4, moodyTakenDiv: 5 },
+    procFx: { burstFrag: 10, fullHpThreshold: 70, thornAtkDiv: 10, poisonChance: 33, durabilityDecay: 2, moodyDownDiv: 4, moodyTakenDiv: 5, entropyBossCap: 5, shieldoverCapPct: 50 },
 };
 
 // ゲームコードは globalThis.BAL 経由で読む。

@@ -59,6 +59,16 @@ const applyPlayerHeal = (amount) => {
     if (((player.equippedStats && player.equippedStats.bloodOath) || 0) > 0 && player.stats.hp < player.stats.hpMax * 0.5) {
         hp = Math.min(hp, player.stats.hpMax * 0.51);
     }
+    // SHIELD OVER (affix): X% of the healing that would overflow past max HP
+    // hardens into shield instead of evaporating (shield cap in balance.js)
+    const shieldoverPct = (player.equippedStats && player.equippedStats.shieldover) || 0;
+    if (shieldoverPct > 0 && hp > player.stats.hpMax) {
+        const overflow = hp - player.stats.hpMax;
+        const shieldCap = Math.round(player.stats.hpMax * (((typeof BAL !== "undefined" && BAL.procFx) || {}).shieldoverCapPct ?? 50) / 100);
+        // never shrink an existing shield that other sources pushed past the cap —
+        // clamp the increment's result, not the total
+        player.shield = Math.max(player.shield || 0, Math.min(shieldCap, (player.shield || 0) + Math.round(overflow * shieldoverPct / 100)));
+    }
     player.stats.hp = Math.min(player.stats.hpMax, hp);
     const healed = Math.max(0, Math.round(player.stats.hp - hpBefore));
     if (healed > 0 && player.inCombat) spawnHealNumber(healed);
@@ -170,7 +180,6 @@ const hpValidation = () => {
         player.gold += goldGain;
         dungeon.statistics.goldEarned = (dungeon.statistics.goldEarned || 0) + goldGain;
         playerLoadStats();
-        if (enemy.isGoblin) globalThis.__saBoostNext = Number((((typeof BAL !== "undefined" && BAL.goblin) || {}).superBoost) ?? 9) || 0;
         if (enemy.rewards.drop) {
             createEquipmentPrint("combat");
         }
@@ -316,18 +325,6 @@ const enemyAttack = () => {
         setTimeout(enemyAttack, 250);
         return;
     }
-    // Passive enemies (treasure goblin) never attack — but the loop keeps pace
-    if (enemy.passive) {
-        if (player.inCombat) {
-            setTimeout(() => {
-                if (player.inCombat) {
-                    enemyAttack();
-                }
-            }, nextAtkDelay(1000 / enemyAtkSpdEff()));
-        }
-        return;
-    }
-
     if (player.inCombat) {
         sfxAttack.play();
     }
@@ -465,6 +462,28 @@ const enemyAttack = () => {
         }
     }
 
+    // GUARDIAN (affix): a living supporter covers X% of the damage meant for
+    // the player — redirected pre-shield through the supporter's own mitigation
+    if (!sup && damage > 0) {
+        const guardianPct = (player.equippedStats && player.equippedStats.guardian) || 0;
+        if (guardianPct > 0 && typeof supporterAlive === "function" && supporterAlive()) {
+            const cover = Math.round(damage * guardianPct / 100);
+            if (cover > 0) {
+                const covRes = supporterTakeHit(cover, 0) || {};
+                damage = Math.max(0, damage - cover);
+                statistics.damageTaken = (statistics.damageTaken || 0) + (covRes.applied || 0);
+                if ((covRes.applied || 0) > 0) addCombatLog(tParams("cb.proc.guardian", { name: t("sup." + ((supporterCurrent() || {}).id || "")), target: player.name }));
+            }
+        }
+    }
+
+    // TRENCH (affix): damage taken shrinks as the battle drags on — the
+    // per-second accumulation lives in combatSecondTick, combat-scoped
+    const _trenchCur = player.trenchCur || 0;
+    if (!sup && damage > 0 && _trenchCur > 0) {
+        damage = Math.round(damage * (1 - Math.min(90, _trenchCur) / 100));
+    }
+
     // Shield absorb
     let absorbed = 0;
     if (!sup && player.shield > 0) {
@@ -475,6 +494,9 @@ const enemyAttack = () => {
 
     // Supporter tanks the hit for the party (own mitigate + dodge inside supporterTakeHit)
     if (sup) {
+        // SAFEGUARD (affix): the supporter takes X% less damage
+        const safeguardPct = (player.equippedStats && player.equippedStats.safeguard) || 0;
+        if (safeguardPct > 0 && damage > 0) damage = Math.round(damage * (1 - Math.min(90, safeguardPct) / 100));
         const supRes = supporterTakeHit(damage, lifesteal) || {};
         dungeon.statistics.damageTaken = (dungeon.statistics.damageTaken || 0) + (supRes.applied || 0);
         if (!supRes.dodged) addCombatLog(tParams("cb.dealtShield", {
@@ -505,7 +527,13 @@ const enemyAttack = () => {
     if (thornsPct > 0 && damage > 0) {
         // THORN: damage taken × thorns% × (ATK/10) × ATK%
         const thornAtkPct = ((player.equippedStats && player.equippedStats.atkPct) || 0);
-        const refDmg = Math.round(damage * (thornsPct / 100) * (player.stats.atk / Math.max(1, cbProcFxCfg().thornAtkDiv ?? 10)) * (1 + thornAtkPct / 100));
+        let refDmg = Math.round(damage * (thornsPct / 100) * (player.stats.atk / Math.max(1, cbProcFxCfg().thornAtkDiv ?? 10)) * (1 + thornAtkPct / 100));
+        // THORNLORD (super): reflected damage can critically strike — same
+        // rate and multiplier as player hits (no log spam: thorns proc often)
+        if (((player.equippedStats && player.equippedStats.saThornCrit) || 0) > 0
+            && Math.floor(Math.random() * 100) < playerCritRate()) {
+            refDmg = Math.round(refDmg * (1 + (player.stats.critDmg / 100)));
+        }
         enemy.stats.hp -= refDmg;
         // THORN VIPER: thorns heal a % of max HP; VAMPTHORN: heal a % of reflected damage
         const thornViperPct = (player.equippedStats && player.equippedStats.thornViper) || 0;
@@ -670,8 +698,27 @@ const startCombat = (battleMusic) => {
     player.chargeBrakeEmpowered = false;
     player.decoyReady = false;
     player.durabilityCur = (player.equippedStats && player.equippedStats.durability) || 0;
+    player.trenchCur = 0;
     delete player.hot;
-    if (enemy) { delete enemy.petrifyStacks; enemy.petrifiedUntil = 0; delete enemy.affixPoison; }
+    if (enemy) { delete enemy.petrifyStacks; enemy.petrifiedUntil = 0; delete enemy.affixPoison; delete enemy.critBleedDot; }
+    // ENTROPY (affix): the enemy's max HP crumbles X% at combat start —
+    // bosses shake off most of it (boss cap lives in balance.js procFx).
+    // One-shot per enemy: the flag persists in the save, so a mid-combat
+    // reload re-running startCombat can never shred twice
+    const entropyPct = (player.equippedStats && player.equippedStats.entropy) || 0;
+    if (enemy && enemy.stats && entropyPct > 0 && enemy.stats.hpMax > 0 && !enemy.entropyShredded) {
+        const bossCap = ((typeof BAL !== "undefined" && BAL.procFx) || {}).entropyBossCap ?? 5;
+        const effPct = enemy.isBoss ? Math.min(entropyPct, bossCap) : entropyPct;
+        const shred = Math.round(enemy.stats.hpMax * effPct / 100);
+        if (shred > 0) {
+            enemy.stats.hpMax = Math.max(1, enemy.stats.hpMax - shred);
+            enemy.stats.hp = Math.min(enemy.stats.hp, enemy.stats.hpMax);
+            enemy.stats.hpPercent = Math.round((enemy.stats.hp / enemy.stats.hpMax) * 100);
+            enemy.entropyShredded = true;
+            spawnProcPop("entropy");
+            addCombatLog(tParams("cb.proc.entropy", { name: enemy.name }));
+        }
+    }
     // REGEN (standalone affix): recover % of max HP every 0.5s at any HP.
     // TRIAL's pair (trialRegen) keeps its original below-50% gate.
     if (playerRegenTimer) clearInterval(playerRegenTimer);
@@ -859,12 +906,6 @@ const combatCounter = () => {
     if (combatSpeed() <= 0) return; // combat time frozen: dots/regen/flee timer pause too
     combatSeconds++;
     combatSecondTick();
-    // Treasure Goblin escape countdown — integer ticks inherit speed-0 freeze and survive reloads
-    if (player.inCombat && !enemyDead && !playerDead && enemy && enemy.escapeIn != null) {
-        enemy.escapeIn--;
-        if (enemy.escapeIn === 3) addCombatLog(tParams("cb.goblinTimer", { n: 3 }));
-        if (enemy.escapeIn <= 0) { goblinEscape(); return; }
-    }
     updateSupporterBar();
     if (combatSeconds === 60 && player.inCombat && !enemyDead && !playerDead) {
         addCombatLog(t("combat.fleeReady"));
@@ -909,23 +950,6 @@ const gemKillExecute = () => {
 };
 
 // Flee mid-combat: no rewards, return to dungeon exploration
-// Treasure Goblin got away — combat ends with no rewards, back to exploring.
-// Same cleanup path as fleeCombat, minus the player's intentional flee log.
-const goblinEscape = () => {
-    endCombat();
-    addDungeonLog(t("dgn.log.goblinFled"));
-
-    let dimDungeon = document.querySelector('#dungeon-main');
-    dimDungeon.style.filter = "brightness(100%)";
-    bgmDungeon.play();
-
-    dungeon.status.event = false;
-    combatPanel.style.display = "none";
-    enemyDead = false;
-    combatBacklog.length = 0;
-    saveData();
-}
-
 const fleeCombat = () => {
     sfxConfirm.play();
     endCombat();

@@ -309,11 +309,12 @@ const vampLifestealPct = () => {
 
 // (cooldown system removed — each ability is usable once per battle)
 
-const spawnDamageNumber = (damage, crit) => {
+const spawnDamageNumber = (damage, crit, overcrit) => {
     const dmgContainer = document.querySelector("#dmg-container");
     if (!dmgContainer) return;
     const dmgNumber = document.createElement("p");
-    dmgNumber.className = "dmg-numbers" + (crit ? " crit" : "");
+    // OVERCRIT: crits empowered by excess crit rate render purple instead of yellow
+    dmgNumber.className = "dmg-numbers" + (crit ? (overcrit ? " crit ocrit" : " crit") : "");
     dmgNumber.innerHTML = nFormatter(damage);
     // Scatter horizontally so multi-hit fragments don't stack perfectly
     dmgNumber.style.left = "auto";
@@ -417,13 +418,40 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         // CANNON (super): attack speed is pinned at 0.1 — ability damage +50% as the tradeoff
         if ((player.equippedStats && player.equippedStats.saSlowPower) > 0) damage = Math.round(damage * 1.5);
     }
+    // ALL IN: normal attacks miss 25% of the time — out.dodged reuses the
+    // existing miss machinery (damage zeroed, no opener/hunter/petrify chains)
+    const allInPct = (player.equippedStats && player.equippedStats.allIn) || 0;
+    if (normal && allInPct > 0 && Math.random() < 0.25) out.dodged = true;
     // Critical hit
-    if (Math.floor(Math.random() * 100) < playerCritRate()) {
+    if (!out.dodged && Math.floor(Math.random() * 100) < playerCritRate()) {
         out.crit = true;
         dmgtype = "crit damage";
-        damage = damage * (1 + (player.stats.critDmg / 100));
+        // OVERCRIT: raw crit rate above 100% converts X% of the excess into
+        // bonus crit damage — the cap at playerCritRate() must not eat it
+        const overcritPct = (player.equippedStats && player.equippedStats.overcrit) || 0;
+        let critDmgEff = player.stats.critDmg;
+        if (overcritPct > 0) {
+            const rawRate = player.stats.critRate + buffAdd(player.combatBuffs, "critRateAdd");
+            const excess = Math.max(0, rawRate - 100);
+            if (excess > 0) {
+                critDmgEff += excess * overcritPct / 100;
+                out.overcrit = true;
+            }
+        }
+        damage = damage * (1 + (critDmgEff / 100));
+        // CRIT BLEED: critical hits apply a bleed — X% ATK per second for 10s.
+        // Own slot, refreshes on re-crit (mirrors the poison affix handling)
+        const critbleedPct = (player.equippedStats && player.equippedStats.critbleed) || 0;
+        if (critbleedPct > 0 && enemy.stats.hp > 0) {
+            const fresh = !enemy.critBleedDot || enemy.critBleedDot.ticks <= 0;
+            enemy.critBleedDot = { dps: Math.max(1, Math.round(player.stats.atk * critbleedPct / 100)), ticks: 10 };
+            if (fresh) spawnProcPop("bleed"); // pop once per application, not per refresh — high crit rate would spam otherwise
+        }
     } else {
         dmgtype = "damage";
+        // STEADY HAND: non-critical hits deal +X%
+        const steadyPct = (player.equippedStats && player.equippedStats.steadyhand) || 0;
+        if (!out.dodged && steadyPct > 0) damage = damage * (1 + steadyPct / 100);
     }
     damage = Math.round(damage);
     if (normal) objectValidation(false);
@@ -472,7 +500,9 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         // NEXT attack is empowered. The empowered hit consumes the flag here.
         const chargeBrakePct = (player.equippedStats && player.equippedStats.chargeBrake) || 0;
         if (!echo && chargeBrakePct > 0) {
-            if (player.chargeBrakeEmpowered) {
+            // a whiffed attack (ALLIN) must not consume the empowered hit —
+            // the 6-charge payoff evaporating on a miss feels terrible
+            if (player.chargeBrakeEmpowered && !out.dodged) {
                 damage = Math.round(damage * (1 + chargeBrakePct / 100));
                 player.chargeBrakeEmpowered = false;
                 spawnProcPop("charge");
@@ -503,6 +533,14 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
     // the damage-taken penalty in enemyAttack)
     const _musclePct = (player.equippedStats && player.equippedStats.muscleHead) || 0;
     if (_musclePct > 0) damage = Math.round(damage * (1 + _musclePct / 100));
+    // ALL IN: the damage bonus half of the miss gamble (normal attacks only)
+    if (normal && allInPct > 0) damage = Math.round(damage * (1 + allInPct / 100));
+    // DELVER: damage grows with dungeon depth — X% per floor, capped
+    const delverPct = (player.equippedStats && player.equippedStats.delver) || 0;
+    if (delverPct > 0 && typeof dungeon !== "undefined" && dungeon && dungeon.progress) {
+        const _dlBonus = Math.min((procCapsCfg().delver ?? 100), (dungeon.progress.floor || 1) * delverPct);
+        if (_dlBonus > 0) damage = Math.round(damage * (1 + _dlBonus / 100));
+    }
     // SLAY (super): all damage dealt +33%
     if ((player.equippedStats && player.equippedStats.saDmgUp) > 0) damage = Math.round(damage * 1.33);
     // GREED (super): +0.01% damage per crystal held — hoarding itself becomes a build
@@ -634,7 +672,7 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         if (flourishPct > 0 && enemy.stats.hp > 0 && Math.random() * 100 < flourishPct) {
             const bonus = Math.max(1, damage);
             enemy.stats.hp -= bonus;
-            spawnDamageNumber(bonus, out.crit);
+            spawnDamageNumber(bonus, out.crit, out.overcrit);
             addCombatLog(tParams("cb.flourish", { name: player.name, target: enemy.name }));
         }
         // POISON: 33% chance on attack — DoT of X% enemy max HP per second for
@@ -713,10 +751,10 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         if (((player.equippedStats && player.equippedStats.saSplitHit) > 0) && damage > 0) {
             const chunk = Math.max(1, Math.floor(damage / 5));
             for (let i = 0; i < 5; i++) {
-                spawnDamageNumber(i === 0 ? damage - chunk * 4 : chunk, out.crit);
+                spawnDamageNumber(i === 0 ? damage - chunk * 4 : chunk, out.crit, out.overcrit);
             }
         } else {
-            spawnDamageNumber(damage, out.crit);
+            spawnDamageNumber(damage, out.crit, out.overcrit);
         }
     }
     return out;
@@ -982,8 +1020,17 @@ const useAbility = (id, target = "player") => {
     const cur = player.abilityCharges[id] ?? abilityMaxUses(id);
     player.abilityCharges[id] = cur - 1;
     const nowMs = combatNow();
+    // RECAST (affix): X% chance the charge is not consumed — no refill
+    // cooldown starts on this cast (the per-ability swing lock still applies)
+    const recastPct = (player.equippedStats && player.equippedStats.recast) || 0;
+    const recastProc = recastPct > 0 && Math.random() * 100 < recastPct;
+    if (recastProc) {
+        player.abilityCharges[id] = cur;
+        spawnProcPop("recast", "player");
+        addCombatLog(tParams("cb.proc.recast", { name: player.name }));
+    }
     // Stock empty -> start the full-refill cooldown
-    if (cur - 1 <= 0 && (!player.abilityCds[id] || player.abilityCds[id] <= nowMs)) {
+    if (!recastProc && cur - 1 <= 0 && (!player.abilityCds[id] || player.abilityCds[id] <= nowMs)) {
         player.abilityCds[id] = nowMs + abilityEffectiveCd(id) * 1000;
     }
     player.abilityRecs[id] = nowMs + (a.rec || 0.3) * 1000;
@@ -1072,6 +1119,30 @@ const combatSecondTick = () => {
         }
         enemy.stats.hpPercent = Math.round((enemy.stats.hp / enemy.stats.hpMax) * 100);
         enemyLoadStats();
+    }
+    // CRIT BLEED (affix): own DoT slot — mirrors the poison affix handling above.
+    if (enemy && enemy.critBleedDot && enemy.critBleedDot.ticks > 0 && enemy.stats.hp > 0) {
+        enemy.stats.hp -= enemy.critBleedDot.dps;
+        enemy.critBleedDot.ticks--;
+        if (enemy.critBleedDot.ticks <= 0) delete enemy.critBleedDot;
+        if (enemy.stats.hp < 1) {
+            enemy.stats.hp = 0;
+            enemy.stats.hpPercent = 0;
+            enemyLoadStats();
+            hpValidation();
+            return;
+        }
+        enemy.stats.hpPercent = Math.round((enemy.stats.hp / enemy.stats.hpMax) * 100);
+        enemyLoadStats();
+    }
+    // TRENCH (affix): every combat second the protection deepens — combat-scoped,
+    // reset in startCombat, consumed in enemyAttack. Ticks are combat-time
+    // (combatSecondTick only fires while the battle clock runs), so pause/freeze
+    // correctly stalls the accumulation
+    const _trenchPct = (player.equippedStats && player.equippedStats.trench) || 0;
+    if (_trenchPct > 0 && !enemyDead && !playerDead) {
+        const _trenchCap = ((typeof BAL !== "undefined" && BAL.procCaps) || {}).trench ?? 15;
+        player.trenchCur = Math.min(_trenchCap, (player.trenchCur || 0) + _trenchPct);
     }
     // MOODY (affix): every 3s a coin flip — damage +X% or -(X/moodyDownDiv)% for 3s; the
     // downswing also drops damage taken by X/5% (compensation, user-confirmed).

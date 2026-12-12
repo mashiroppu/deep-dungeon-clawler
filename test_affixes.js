@@ -527,11 +527,11 @@ console.log("Test 9: decoy Heirloom does not inflate the interval (lower is stro
 }
 
 // ---------- Supers ----------
-console.log("Test 10: 17 super affixes registered with unique keys");
+console.log("Test 10: 19 super affixes registered with unique keys");
 {
-    ok(T.SUPER_AFFIXES.length === 17, "17 supers (got " + T.SUPER_AFFIXES.length + ")");
+    ok(T.SUPER_AFFIXES.length === 19, "19 supers (got " + T.SUPER_AFFIXES.length + ")");
     const keys = T.SUPER_AFFIXES.map(a => a.key);
-    ok(new Set(keys).size === 17, "super keys unique");
+    ok(new Set(keys).size === 19, "super keys unique");
     ok(keys.every(k => k.startsWith("sa")), "all super keys sa-prefixed");
     ok(!keys.some(k => T.SPECIAL.has(k)), "super keys absent from SPECIAL_AFFIX_KEYS (no slot interplay)");
 }
@@ -1006,10 +1006,12 @@ console.log("Test 32: UI polish batch — super-affix detection + source regress
     // menu: slots/cheat buttons carry no font icons
     const mj = rd("assets/js/main.js");
     ok(!/<button id="slots-btn"><i /.test(mj) && !/<button id="cheat-btn"><i /.test(mj), "menu icons removed");
-    // sell-select: filters hidden via visibility (not display)
+    // sell-select: filters hidden via display:none — they're non-functional in
+    // select mode, and freeing their horizontal space keeps the one-row head
+    // from wrapping when the Sell button grows its count/gold label
     const pj = rd("assets/js/player.js");
-    ok(/rarityFilterElement\) rarityFilterElement\.style\.visibility/.test(pj), "rarity filter visibility toggle");
-    ok(/tagFilterElement\) tagFilterElement\.style\.visibility/.test(pj), "tag filter visibility toggle");
+    ok(/rarityFilterElement\) rarityFilterElement\.style\.display/.test(pj), "rarity filter display toggle");
+    ok(/tagFilterElement\) tagFilterElement\.style\.display/.test(pj), "tag filter display toggle");
     // dungeon log: static loot panels on older lines
     ok(/loot-static/.test(rd("assets/js/dungeon.js")), "loot-static suppression in updateDungeonLog");
     // css: sparkle classes + thinned victory wipe
@@ -1171,6 +1173,93 @@ const killAttackChain = async () => {
         ok(T.enemy.combatDebuffs.length === 0, "no debuffs appeared");
     } finally {
         player.equippedStats = savedStats;
+        player.inCombat = false;
+    }
+
+    // ---------- RALLY (saWarcryRally): halved duration, recast compounds + extends ----------
+    console.log("Test 37: warcry rally super affix — stacking recast, remaining+6s+1s extension");
+    try {
+        await killAttackChain();
+        player.stats.hp = player.stats.hpMax = 1e9;
+        T.enemyDead = false;
+        T.generateRandomEnemy();
+        T.enemy.stats.hp = T.enemy.stats.hpMax = 1e9;
+        T.enemy.combatDebuffs = [];
+        player.combatBuffs = [];
+        player.abilityCharges = {}; player.abilityCds = {}; player.abilityRecs = {};
+        player.inCombat = true;
+
+        // baseline: without rally, two casts create two independent 12s buffs
+        player.equippedStats = {};
+        T.useAbility("warcry");
+        player.abilityRecs.warcry = 0;
+        T.useAbility("warcry");
+        const baseBuffs = (player.combatBuffs || []).filter(b => b.type === "atkMult");
+        ok(baseBuffs.length === 2, "no rally: recast stacks a second independent buff (got " + baseBuffs.length + ")");
+        ok(!baseBuffs[0].warcryRally, "no rally: buff unmarked");
+        const baseDur = baseBuffs[0].expire - Date.now();
+        ok(baseDur > 11000 && baseDur <= 12000, "no rally: full 12s duration (got " + Math.round(baseDur) + "ms)");
+
+        // rally: halved initial duration, single compounding buff
+        player.combatBuffs = [];
+        player.abilityCharges = {}; player.abilityCds = {}; player.abilityRecs = {};
+        player.equippedStats = { saWarcryRally: 1 };
+        T.useAbility("warcry");
+        const r1 = (player.combatBuffs || []).filter(b => b.type === "atkMult");
+        ok(r1.length === 1, "rally: first cast pushes one buff");
+        ok(r1[0].warcryRally === true, "rally buff is marked");
+        const dur1 = r1[0].expire - Date.now();
+        ok(dur1 > 5500 && dur1 <= 6000, "rally: duration halved to 6s (got " + Math.round(dur1) + "ms)");
+        const mult1 = r1[0].mult, expire1 = r1[0].expire;
+
+        player.abilityRecs.warcry = 0; // bypass the 1s input lockout — the recast is a fresh manual cast
+        T.useAbility("warcry");
+        const r2 = (player.combatBuffs || []).filter(b => b.type === "atkMult");
+        ok(r2.length === 1, "rally: recast extends the same buff instead of stacking a second entry (got " + r2.length + ")");
+        ok(Math.abs(r2[0].mult - mult1 * mult1) < 1e-9, "rally: power compounds multiplicatively (" + mult1.toFixed(4) + " -> " + r2[0].mult.toFixed(4) + ")");
+        const ext = r2[0].expire - expire1;
+        ok(Math.abs(ext - 7000) < 150, "rally: recast extends by halved duration +1s = 7s (got " + Math.round(ext) + "ms)");
+
+        // third cast keeps compounding the same entry
+        player.abilityRecs.warcry = 0;
+        T.useAbility("warcry");
+        const r3 = (player.combatBuffs || []).filter(b => b.type === "atkMult");
+        ok(r3.length === 1, "rally: third cast still one entry");
+        ok(Math.abs(r3[0].mult - mult1 * mult1 * mult1) < 1e-9, "rally: power compounds again");
+    } finally {
+        player.equippedStats = savedStats;
+        player.combatBuffs = [];
+        player.inCombat = false;
+    }
+
+    // ---------- DIVINITY (saHolyStrike): holy strike healing x1.5 ----------
+    console.log("Test 38: divinity super affix — holy strike healing x1.5");
+    try {
+        await killAttackChain();
+        T.enemyDead = false;
+        T.generateRandomEnemy();
+        T.enemy.stats.hp = T.enemy.stats.hpMax = 1e9;
+        T.enemy.stats.def = 0;
+        T.enemy.combatDebuffs = [];
+        player.combatBuffs = [];
+        player.abilityCharges = {}; player.abilityCds = {}; player.abilityRecs = {};
+        player.inCombat = true;
+
+        player.equippedStats = {};
+        player.stats.hpMax = 1e6; player.stats.hp = 500000;
+        T.useAbility("holy_strike");
+        const heal1 = player.stats.hp - 500000;
+        ok(heal1 > 0, "holy strike heals without divinity (" + heal1 + ")");
+
+        player.abilityRecs.holy_strike = 0;
+        player.equippedStats = { saHolyStrike: 1 };
+        player.stats.hp = 500000;
+        T.useAbility("holy_strike");
+        const heal2 = player.stats.hp - 500000;
+        ok(Math.abs(heal2 / heal1 - 1.5) < 0.02, "divinity multiplies the heal x1.5 (" + heal1 + " -> " + heal2 + ")");
+    } finally {
+        player.equippedStats = savedStats;
+        player.combatBuffs = [];
         player.inCombat = false;
     }
 

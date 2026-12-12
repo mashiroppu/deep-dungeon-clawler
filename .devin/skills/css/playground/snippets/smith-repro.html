@@ -68,17 +68,6 @@
                 <button id="sell-all">Sell</button>
                 <button id="sell-select-mode">Select</button>
                 <button id="equip-best">Best</button>
-                <select id="sell-rarity">
-                    <option class="Common" value="Common">Common</option>
-                    <option class="Uncommon" value="Uncommon">Uncommon</option>
-                    <option class="Rare" value="Rare">Rare</option>
-                    <option class="Epic" value="Epic">Epic</option>
-                    <option class="Legendary" value="Legendary">Legendary</option>
-                    <option class="Heirloom" value="Heirloom">Heirloom</option>
-                    <option class="Common" value="All">All</option>
-                </select>
-            </div>
-            <div class="content-head inv-filter-row">
                 <select id="rarity-filter">
                     <option value="" data-i18n="inv.rarityFilterAll">Rarity: All</option>
                     <option class="Common" value="Common">Common</option>
@@ -91,10 +80,6 @@
                 <select id="tag-filter"></select>
             </div>
             <div class="inventorySlots" id="playerInventory"></div>
-            <div id="ward-stash-wrap" style="display:none">
-                <h4 class="ward-stash-head"><span>Ward Stash</span> <span id="ward-stash-count"></span></h4>
-                <div class="inventorySlots" id="wardStash"></div>
-            </div>
             <div class="stat-panel">
                 <div class="box">
                     <div class="box-head">
@@ -200,7 +185,16 @@ function buildInventory() {
         // fused Heirloom — badge display + must be excluded from fusion candidates
         mk({ uid: "heirloom-fused", category: "Staff", rarity: "Heirloom", tier: 9, fused: true, fusedStats: 1, stats: [{ atk: 5000 }, { atkSpd: 2.5 }, { echo: 12 }], affixes: [{ key: "echo", value: 12 }] }),
     ];
+    // bulk filler (Common/Uncommon only — must not perturb fusion/reforge
+    // fixture counts) to overflow the inventory list for scroll tests
+    for (let i = 0; i < 24; i++) {
+        items.push(mk({ uid: "bulk-" + i, rarity: i % 2 ? "Uncommon" : "Common", category: "Sword" }));
+    }
     player.inventory.equipment = items.map(i => JSON.stringify(i));
+    player.wardedItems = [];
+    for (let i = 0; i < 10; i++) {
+        player.wardedItems.push(JSON.stringify(mk({ uid: "ward-" + i, rarity: i === 0 ? "Heirloom" : (i % 2 ? "Rare" : "Epic"), category: "Staff" })));
+    }
     player.equipped = [];
     player.gold = 250000000;
     player.crystals = 500;
@@ -254,6 +248,15 @@ window.addEventListener("load", () => {
         const dm = document.getElementById("defaultModal");
         if (dm) { dm.style.display = "none"; dm.innerHTML = ""; }
         openInventory();
+    }, 300);
+    if (location.hash === "#shotward") setTimeout(() => {
+        const dm = document.getElementById("defaultModal");
+        if (dm) { dm.style.display = "none"; dm.innerHTML = ""; }
+        openInventory();
+        setTimeout(() => {
+            const tf = document.getElementById("tag-filter");
+            if (tf) { tf.value = "__ward"; tf.dispatchEvent(new Event("change")); }
+        }, 150);
     }, 300);
     if (location.hash === "#shotitem") setTimeout(() => {
         const dm = document.getElementById("defaultModal");
@@ -314,6 +317,38 @@ function renderR() {
 function clickEl(el, label) { if (!el) { note("MISSING-" + label, true); return false; } el.click(); return true; }
 
 function runAutoTests() {
+    // --- T8: hit-test — are reforge category buttons actually clickable,
+    // or does an invisible overlay intercept pointer events? (el.click()
+    // bypasses hit-testing, so earlier tests could not detect this) ---
+    setTimeout(() => {
+        try {
+            openSmithTab("reforge");
+            setTimeout(() => {
+                const armor = document.querySelector('.reforge-pick[data-fuid="armor-1"]');
+                if (!clickEl(armor, "t8armor")) { renderR(); return; }
+                setTimeout(() => {
+                    const btn = document.querySelector("[data-rf]");
+                    if (!btn) { note("T8-noBtn", true); renderR(); return; }
+                    const r = btn.getBoundingClientRect();
+                    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                    const hit = document.elementFromPoint(x, y);
+                    note("T8-hitIsButton", hit === btn);
+                    note("T8-hitElement", hit ? (hit.tagName + "." + (hit.className || "").toString().slice(0, 40) + "#" + (hit.id || "")) : "null");
+                    note("T8-btnRect", Math.round(r.width) + "x" + Math.round(r.height) + "@" + Math.round(r.left) + "," + Math.round(r.top));
+                    note("T8-btnVisible", r.width > 0 && r.height > 0);
+                    // same hit-test on the exec footer area
+                    const exec = Array.from(document.querySelectorAll("#smith-actions .smith-act")).filter(b => !b.disabled).pop();
+                    if (exec) {
+                        const er = exec.getBoundingClientRect();
+                        const ehit = document.elementFromPoint(er.left + er.width / 2, er.top + er.height / 2);
+                        note("T8-execHit", ehit === exec || exec.contains(ehit));
+                        note("T8-execHitEl", ehit ? ehit.tagName + "." + (ehit.className || "").toString().slice(0, 40) : "null");
+                    } else note("T8-execHit", "no-enabled-exec");
+                    renderR();
+                }, 150);
+            }, 150);
+        } catch (e) { window.__errors.push("T8:" + e.message); renderR(); }
+    }, 6000);
     // --- T4: inventory rarity filter + fused badge (independent chain —
     // runs after the smith tests settle; reforge/fusion in T1-T3 never
     // change rarity counts, and #auto mode does not execute fusion) ---
@@ -343,20 +378,80 @@ function runAutoTests() {
                         rf.onchange();
                         setTimeout(() => {
                             note("T4-resetCount", rows());
-                            // T5: sell-select-mode keeps the row (no reflow)
-                            // but hides the individual selects via visibility
-                            const row = document.querySelector(".inv-filter-row");
+                            // T5: sell-select-mode hides the individual selects
+                            // via visibility (no layout reflow of the head row)
+                            const headRow = rf.closest(".content-head");
                             const sm = document.getElementById("sell-select-mode");
-                            const rowH0 = row ? row.getBoundingClientRect().height : 0;
+                            const rowH0 = headRow ? headRow.getBoundingClientRect().height : 0;
                             if (sm) sm.click();
                             setTimeout(() => {
-                                note("T5-rowStaysInSellMode", row ? getComputedStyle(row).display !== "none" : "no-row");
-                                note("T5-rowHeightStable", row ? Math.abs(row.getBoundingClientRect().height - rowH0) < 1 : "no-row");
-                                note("T5-selectsHidden", rf.style.visibility === "hidden");
+                                const rowH1 = headRow ? headRow.getBoundingClientRect().height : 0;
+                                note("T5-rowHeightStable", headRow ? Math.abs(rowH1 - rowH0) < 1 : "no-row");
+                                note("T5-rowH0", Math.round(rowH0));
+                                note("T5-rowH1", Math.round(rowH1));
+                                const sellBtn = document.getElementById("sell-all");
+                                note("T5-sellBtnW", sellBtn ? Math.round(sellBtn.getBoundingClientRect().width) : 0);
+                                note("T5-rowW", headRow ? Math.round(headRow.getBoundingClientRect().width) : 0);
+                                note("T5-selectsHidden", rf.style.display === "none");
                                 if (sm) sm.click();
                                 setTimeout(() => {
-                                    note("T5-selectsRestored", rf.style.visibility !== "hidden");
-                                    renderR();
+                                    note("T5-selectsRestored", rf.style.display !== "none");
+                                    // --- T6: scroll geometry — bulk list +
+                                    // ward stash visible; last row must be
+                                    // reachable and the equipment panel in view
+                                    const inv = document.getElementById("playerInventory");
+                                    const content = document.querySelector("#inventory .content");
+                                    inv.scrollTop = inv.scrollHeight;
+                                    const rows6 = document.querySelectorAll("#playerInventory .items");
+                                    const last = rows6[rows6.length - 1];
+                                    const lr = last.getBoundingClientRect(), ir = inv.getBoundingClientRect();
+                                    note("T6-count", rows6.length);
+                                    note("T6-invClientH", Math.round(ir.height));
+                                    note("T6-invScrollable", inv.scrollHeight > inv.clientHeight + 5);
+                                    note("T6-lastVisibleAtBottom", lr.bottom <= ir.bottom + 2 && lr.bottom > ir.top);
+                                    const sp = document.querySelector("#inventory .stat-panel");
+                                    const cr = content.getBoundingClientRect();
+                                    note("T6-equipPanelInView", sp ? sp.getBoundingClientRect().bottom <= cr.bottom + 2 : "no-panel");
+                                    const mb = document.getElementById("menu-btn");
+                                    note("T6-menuInView", mb ? mb.getBoundingClientRect().bottom <= cr.bottom + 2 : "no-menu");
+                                    note("T6-outerScrolls", content.scrollHeight > content.clientHeight + 5);
+                                    // ward rows render inside the unified list
+                                    note("T6-wardRows", document.querySelectorAll("#playerInventory .ward-stash-item").length);
+                                    note("T6-wardBadges", document.querySelectorAll("#playerInventory .ward-badge").length);
+                                    // ward pseudo-tag isolates warded items
+                                    const tf = document.getElementById("tag-filter");
+                                    note("T6-wardTagOption", tf ? Array.from(tf.options).some(o => o.value === "__ward") : "no-tf");
+                                    // rarity filter narrows ward rows too (ward-0 is the only Heirloom)
+                                    rf.value = "Heirloom"; rf.onchange();
+                                    setTimeout(() => {
+                                        note("T6-wardFilteredRows", document.querySelectorAll("#playerInventory .ward-stash-item").length);
+                                        // ward tag view: only ward rows remain
+                                        rf.value = ""; rf.onchange();
+                                        if (tf) { tf.value = "__ward"; tf.onchange ? tf.onchange() : tf.dispatchEvent(new Event("change")); }
+                                        setTimeout(() => {
+                                            const allRows = document.querySelectorAll("#playerInventory .items").length;
+                                            const wardRows = document.querySelectorAll("#playerInventory .ward-stash-item").length;
+                                            note("T6-wardTagOnlyWard", allRows === wardRows && wardRows === 10);
+                                            if (tf) { tf.value = ""; tf.onchange ? tf.onchange() : tf.dispatchEvent(new Event("change")); }
+                                        }, 60);
+                                        rf.value = ""; rf.onchange();
+                                        // --- T7: filtered sell semantics ---
+                                        setTimeout(() => {
+                                            const before = player.inventory.equipment.map(s => JSON.parse(s));
+                                            const commons = before.filter(i => i && i.rarity === "Common" && !i.locked).length;
+                                            note("T7-countMatches", countSellTargets("Common", "") === commons);
+                                            const gold0 = player.gold;
+                                            sellAll("Common", "");
+                                            const after = player.inventory.equipment.map(s => { try { return JSON.parse(s); } catch (e) { return null; } });
+                                            note("T7-commonsGone", !after.some(i => i && i.rarity === "Common"));
+                                            note("T7-othersKept", after.length === before.length - commons);
+                                            note("T7-goldGained", player.gold > gold0);
+                                            const len0 = player.inventory.equipment.length;
+                                            sellAll("Heirloom", "nosuchtag");
+                                            note("T7-noopWhenNoMatch", player.inventory.equipment.length === len0);
+                                            renderR();
+                                        }, 60);
+                                    }, 60);
                                 }, 60);
                             }, 60);
                         }, 60);

@@ -825,7 +825,9 @@ const pushEnemyDebuff = (type, mult, sec) => {
 };
 const pushPlayerBuff = (type, mult, sec, add = 0, pow = 0) => {
     player.combatBuffs = player.combatBuffs || [];
-    player.combatBuffs.push({ type, mult, add, pow, expire: combatNow() + Math.round(sec * 1000) });
+    const entry = { type, mult, add, pow, expire: combatNow() + Math.round(sec * 1000) };
+    player.combatBuffs.push(entry);
+    return entry;
 };
 const healPlayerPct = (pct) => {
     const before = player.stats.hp;
@@ -840,7 +842,7 @@ const healPlayerPct = (pct) => {
 // buff/debuff multiplier's deviation from 1.0 by current potency.
 // `target` routes ally-effects (heal/hot/shield/pbuff) — "supporter" needs a
 // living supporter, otherwise effects fall back to the player.
-const runAbilityFx = (a, ap, mScale, target = "player") => {
+const runAbilityFx = (a, ap, mScale, target = "player", abKey = null) => {
     const allySup = target === "supporter" && supporterAlive();
     const sup = allySup ? supporterCurrent() : null;
     for (const f of a.fx || []) {
@@ -858,6 +860,21 @@ const runAbilityFx = (a, ap, mScale, target = "player") => {
                 if (f.pct != null) mult = mScale(1 + a.vals[f.pct] / 100);
                 else if (f.red != null) mult = mScale(1 - a.vals[f.red] / 100);
                 else if (f.m != null) mult = mScale(f.m);
+                // RALLY (super): War Cry's duration halves, but recasting while
+                // a rally buff lives multiplies its power into the existing one
+                // and extends it by the halved duration +1s instead of resetting
+                if (abKey === "warcry" && !allySup && ((player.equippedStats && player.equippedStats.saWarcryRally) || 0) > 0) {
+                    const sec = f.sec / 2;
+                    const now = combatNow();
+                    const existing = (player.combatBuffs || []).find(b => b.type === f.type && b.warcryRally && b.expire > now);
+                    if (existing) {
+                        existing.mult *= mult;
+                        existing.expire += Math.round((sec + 1) * 1000);
+                    } else {
+                        pushPlayerBuff(f.type, mult, sec, f.add != null ? a.vals[f.add] * ap : 0, f.pow ? ap : 0).warcryRally = true;
+                    }
+                    break;
+                }
                 (allySup ? pushSupporterBuff : pushPlayerBuff)(f.type, mult, f.sec, f.add != null ? a.vals[f.add] * ap : 0, f.pow ? ap : 0);
                 break;
             }
@@ -875,7 +892,8 @@ const runAbilityFx = (a, ap, mScale, target = "player") => {
                 else player.shield = Math.max(player.shield || 0, Math.round(player.stats.hpMax * a.vals[f.v] / 100 * ap));
                 break;
             case "heal":
-                (allySup ? healSupporterPct : healPlayerPct)(a.vals[f.v] * ap);
+                // DIVINITY (super): Holy Strike's healing is x1.5
+                (allySup ? healSupporterPct : healPlayerPct)(a.vals[f.v] * ap * (abKey === "holy_strike" && ((player.equippedStats && player.equippedStats.saHolyStrike) || 0) > 0 ? 1.5 : 1));
                 break;
         }
     }
@@ -936,7 +954,7 @@ const echoRecastAbility = (id, target, ap) => {
     try {
         const mScale = (m) => 1 + (m - 1) * ap;
         (ABILITY_SFX[id] ? ABILITY_SFX[id]() : sfxAbility).play();
-        runAbilityFx(a, ap, mScale, target);
+        runAbilityFx(a, ap, mScale, target, id);
         if (a.mech) ABILITY_MECHS[a.mech](a, ap, mScale);
         if (a.fxPlay) playAbilityFx(id, target);
         if (a.logT) {
@@ -978,7 +996,7 @@ const useAbility = (id, target = "player") => {
     (ABILITY_SFX[id] ? ABILITY_SFX[id]() : sfxAbility).play();
     _castEchoCtx = { id, target, ap, rolled: false };
     try {
-        runAbilityFx(a, ap, mScale, target);
+        runAbilityFx(a, ap, mScale, target, id);
         if (a.mech) ABILITY_MECHS[a.mech](a, ap, mScale);
     } finally {
         _castEchoCtx = null;

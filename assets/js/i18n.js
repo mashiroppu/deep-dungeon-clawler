@@ -66,17 +66,15 @@ const STRINGS = {
     "bonus.title":          { en: "Bonus Stats", ja: "ボーナスステータス" },
 
     // ---- Inventory ----
-    "inv.wardStash":       { en: "Ward Stash", ja: "ワード保管庫" },
     "inv.wardStashHint":   { en: "Shared across all runs — click an item to withdraw it into this run", ja: "全スロット共有 — クリックでこのランのインベントリに引き出す" },
     "inv.title":            { en: "Inventory", ja: "インベントリ" },
     "inv.sell":             { en: "Sell", ja: "売却" },
     "inv.menu":             { en: "Menu", ja: "メニュー" },
     "inv.equipment":        { en: "Equipment", ja: "装備" },
     "inv.sellAllQ":         { en: "Sell all of your equipment?", ja: "装備をすべて売却しますか？" },
-    "inv.sellRarityQ":      { en: "Sell all {r} equipment?", ja: "{r}装備をすべて売却しますか？" },
-    "inv.sellRarityTip":    { en: "Rarity target of the Sell button (bulk sale)", ja: "売却ボタンで一括売却する対象レアリティ" },
     "inv.sellFilteredQ":    { en: "Sell the {n} item(s) shown by the current filters?", ja: "絞り込み表示の{n}個の装備を売却しますか？" },
     "inv.rarityFilterTip":  { en: "Filter the view — the Sell button sells only the filtered items", ja: "表示を絞り込みます — 売却ボタンは絞り込んだ装備だけが対象です" },
+    "inv.tagWard":          { en: "Ward", ja: "ワード" },
     "inv.sellAll":          { en: "Sell All", ja: "すべて売却" },
     "inv.select":           { en: "Select", ja: "選択" },
     "inv.sellSel":          { en: "Sell Sel.", ja: "選択売却" },
@@ -414,6 +412,8 @@ const STRINGS = {
     "smith.fusionDone":      { en: "Fusion complete!", ja: "合成完了！" },
     "smith.reforgeHint":     { en: "Reforge into a different equipment type. All values, affixes, tier and enhancements are preserved.", ja: "別の種類の装備に打ち直します。値・アフィックス・tier・強化はすべて保持されます。" },
     "smith.reforgeExec":     { en: "Reforge", ja: "打ち直す" },
+    "smith.reforgeNeedCat":  { en: "pick a type first", ja: "種類を選択してください" },
+    "smith.goldShort":       { en: "not enough gold", ja: "gold不足" },
     "smith.reforgePickType": { en: "Pick the new type, then confirm with the bottom button", ja: "新しい種類を選び、下のボタンで確定してください" },
     "smith.reforgeSlotTaken": { en: "That slot is already occupied", ja: "そのスロットは装備済みです" },
     "smith.fusionBaseLabel": { en: "Base (kept)", ja: "合成先（残る）" },
@@ -726,8 +726,8 @@ const applyStaticI18n = () => {
     if (statsTitle) statsTitle.textContent = t("stats.title");
     const bonusBox = document.querySelector("#bonus-stats h4");
     if (bonusBox) bonusBox.textContent = t("bonus.title");
-    // Sell-rarity dropdown labels
-    document.querySelectorAll("#sell-rarity option, select option").forEach(el => {
+    // Rarity dropdown labels localized
+    document.querySelectorAll("select option").forEach(el => {
         const v = el.value;
         if (RARITY_JA[v]) el.textContent = rarityLabel(v);
     });

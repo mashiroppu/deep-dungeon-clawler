@@ -158,6 +158,8 @@ const SUPER_AFFIXES = [
     { key: "saGemKill",    label: "EXECUTOR" },   // spend 100 crystals to slay the enemy outright
     { key: "saSpdOver",    label: "OVERDRIVE" },  // attack speed +1 beyond the cap
     { key: "saSanctuary",  label: "HALO" },       // sanctuary triggers every 5s in combat
+    { key: "saWarcryRally", label: "RALLY" },     // war cry duration halves but recasts stack and extend (remaining +6s +1s)
+    { key: "saHolyStrike", label: "DIVINITY" },   // holy strike healing x1.5
 ];
 const SUPER_AFFIX_KEYS = new Set(SUPER_AFFIXES.map(a => a.key));
 // balance.js overrides: BAL.affixRanges.<key> = { min?, max?, w? } — unlisted
@@ -200,7 +202,7 @@ const critDmgRollRange = () => {
 // so standalone REGEN lines stack like any normal affix)
 const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInvuln", "hpTradeDmg", "bloodOath", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "echo", "resonate", "poison", "moody", "chargeBrake", "startDash", "decoy", "muscleHead", "durability"]);
 const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
-const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", trialRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO", resonate: "RSON", guard: "GUARD", critGuard: "C.GRD", itemFind: "I.FIND", poison: "POISON", moody: "MOODY", chargeBrake: "CHARGE", startDash: "DASH", decoy: "DECOY", muscleHead: "MUSCLE", muscleHeadTaken: "FRAGILE", durability: "DURA", saHealShare: "LIFELINK", saAbUse: "OVERSTOCK", saDmgUp: "SLAY", saDmgDown: "BULWARK", saSupRevenge: "REVENGE", saSplitHit: "BARRAGE", saSlowPower: "CANNON", saHpGuard: "FORTITUDE", saCleave: "CLEAVER", saHateFix: "MAGNET", saQuickFlee: "ESCAPE", saCritFull: "DEADEYE", saGemDrop: "FORTUNE", saGemPower: "GREED", saGemKill: "EXECUTOR", saSpdOver: "OVERDRIVE", saSanctuary: "HALO" };
+const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", trialRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO", resonate: "RSON", guard: "GUARD", critGuard: "C.GRD", itemFind: "I.FIND", poison: "POISON", moody: "MOODY", chargeBrake: "CHARGE", startDash: "DASH", decoy: "DECOY", muscleHead: "MUSCLE", muscleHeadTaken: "FRAGILE", durability: "DURA", saHealShare: "LIFELINK", saAbUse: "OVERSTOCK", saDmgUp: "SLAY", saDmgDown: "BULWARK", saSupRevenge: "REVENGE", saSplitHit: "BARRAGE", saSlowPower: "CANNON", saHpGuard: "FORTITUDE", saCleave: "CLEAVER", saHateFix: "MAGNET", saQuickFlee: "ESCAPE", saCritFull: "DEADEYE", saGemDrop: "FORTUNE", saGemPower: "GREED", saGemKill: "EXECUTOR", saSpdOver: "OVERDRIVE", saSanctuary: "HALO", saWarcryRally: "RALLY", saHolyStrike: "DIVINITY" };
 const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "trialRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo", "resonate", "guard", "critGuard", "itemFind", "poison", "moody", "chargeBrake", "startDash", "muscleHead", "muscleHeadTaken", "durability"]);
 // Ward affix boost: a warded item's NORMAL affix lines count stronger.
 // Compute-time only — the item itself is never mutated, so unwarding or a
@@ -863,7 +865,9 @@ const showItemInfo = (item, icon, type, i) => {
             const addTag = () => {
                 const raw = document.querySelector("#tag-input").value.trim().replace(/[<>]/g, "");
                 const v = raw.slice(0, tagCharLimit(raw));
-                if (!v || curTags.length >= 3 || curTags.some(tg => tg.toLowerCase() === v.toLowerCase())) { sfxDeny.play(); return; }
+                // WARD_TAG is reserved for the stash pseudo-filter — a real item
+                // carrying it would vanish under the Ward view yet stay sellable
+                if (!v || v.toLowerCase() === WARD_TAG || curTags.length >= 3 || curTags.some(tg => tg.toLowerCase() === v.toLowerCase())) { sfxDeny.play(); return; }
                 curTags.push(v);
                 item.tags = curTags;
                 persistItem();
@@ -915,14 +919,17 @@ const allItemTags = () => {
 };
 const tagBadgesHtml = (item) => (item.tags || []).map(tg => `<span class="tag-badge">${tg}</span>`).join("");
 
-// Refresh the tag filter dropdown options (preserves current selection)
+// Refresh the tag filter dropdown options (preserves current selection).
+// "__ward" is a pseudo-tag matching only warded items.
+const WARD_TAG = "__ward";
 const refreshTagFilter = () => {
     if (!tagFilterElement) return;
     const cur = tagFilterElement.value;
     const tags = allItemTags();
     tagFilterElement.innerHTML = `<option value="">${t("inv.tagFilter")} ${t("inv.tagAll")}</option>` +
+        ((player.wardedItems || []).length ? `<option value="${WARD_TAG}">${t("inv.tagWard")}</option>` : "") +
         tags.map(tg => `<option value="${tg}">${tg}</option>`).join("");
-    if (tags.includes(cur)) tagFilterElement.value = cur;
+    if (cur === WARD_TAG || tags.includes(cur)) tagFilterElement.value = cur;
 };
 
 // Show inventory
@@ -988,36 +995,6 @@ const withdrawWardItem = (idx) => {
     return true;
 };
 
-const showWardStash = () => {
-    const wrap = document.getElementById("ward-stash-wrap");
-    if (!wrap) return;
-    const list = document.getElementById("wardStash");
-    const tagFilter = tagFilterElement ? tagFilterElement.value : "";
-    const rarityFilter = rarityFilterElement ? rarityFilterElement.value : "";
-    const stash = (player.wardedItems || [])
-        .map((s, idx) => { try { return { s, idx, item: JSON.parse(s) }; } catch (e) { return null; } })
-        .filter(x => x && x.item && typeof x.item === "object")
-        .filter(x => (!tagFilter || (x.item.tags || []).includes(tagFilter))
-            && (!rarityFilter || x.item.rarity === rarityFilter));
-    wrap.style.display = stash.length ? "" : "none";
-    if (!stash.length) return;
-    const cnt = document.getElementById("ward-stash-count");
-    if (cnt) cnt.textContent = "(" + stash.length + ")";
-    list.innerHTML = "";
-    for (const { idx, item } of stash) {
-        const itemDiv = document.createElement("div");
-        const icon = itemIcon(item);
-        itemDiv.className = "items ward-stash-item";
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemHasSuperAffix(item) ? `<span class="sa-namehost">${itemName(item)}${saDustHtml(7, 0.6)}</span>` : itemName(item)}</p>`;
-        itemDiv.addEventListener("click", function () {
-            if (!withdrawWardItem(idx)) { sfxDeny.play(); return; }
-            sfxConfirm.play();
-            showInventory();
-        });
-        list.appendChild(itemDiv);
-    }
-};
-
 const showInventory = () => {
     // Skip the costly re-render while the modal is closed — playerLoadStats()
     // calls this on every combat tick. openInventory() refreshes on open.
@@ -1030,14 +1007,12 @@ const showInventory = () => {
     const tagFilter = tagFilterElement ? tagFilterElement.value : "";
     const rarityFilter = rarityFilterElement ? rarityFilterElement.value : "";
 
+    const wardOnly = tagFilter === WARD_TAG;
     const visible = player.inventory.equipment
         .map((s, idx) => { try { return { s, idx, item: JSON.parse(s) }; } catch (e) { return null; } })
-        .filter(x => x && (!tagFilter || (x.item.tags || []).includes(tagFilter))
+        .filter(x => x && x.item && typeof x.item === "object" && !wardOnly && (!tagFilter || (x.item.tags || []).includes(tagFilter))
             && (!rarityFilter || x.item.rarity === rarityFilter));
 
-    if (visible.length == 0) {
-        playerInventoryList.innerHTML = t("eq.empty");
-    }
 
     for (const { idx, item } of visible) {
         // Create an element to display the item's name
@@ -1065,7 +1040,34 @@ const showInventory = () => {
         // Add the itemDiv to the inventory container
         playerInventoryList.appendChild(itemDiv);
     }
-    showWardStash();
+
+    // Warded items render inside the same list, after regular items, so the
+    // rarity/tag filters treat them uniformly ("__ward" pseudo-tag isolates
+    // them). They are never sellable — they are not in inventory.equipment —
+    // and clicking one withdraws it into the run.
+    const warded = (player.wardedItems || [])
+        .map((s, idx) => { try { return { s, idx, item: JSON.parse(s) }; } catch (e) { return null; } })
+        .filter(x => x && x.item && typeof x.item === "object")
+        .filter(x => (wardOnly || !tagFilter || (x.item.tags || []).includes(tagFilter))
+            && (!rarityFilter || x.item.rarity === rarityFilter));
+    for (const { s, item } of warded) {
+        const wardDiv = document.createElement("div");
+        wardDiv.className = "items ward-stash-item";
+        wardDiv.innerHTML = `<p class="${item.rarity}">${itemIcon(item)}${itemHasSuperAffix(item) ? `<span class="sa-namehost">${itemName(item)}${saDustHtml(7, 0.6)}</span>` : itemName(item)} <span class="ward-badge" title="${t("inv.wardStashHint")}">${t("inv.tagWard")}</span></p>`;
+        wardDiv.addEventListener("click", function () {
+            // Resolve the index at click time — the stash can mutate while the
+            // list is open, and a stale index would withdraw the wrong entry
+            const liveIdx = (player.wardedItems || []).indexOf(s);
+            if (liveIdx < 0 || !withdrawWardItem(liveIdx)) { sfxDeny.play(); return; }
+            sfxConfirm.play();
+            showInventory();
+        });
+        playerInventoryList.appendChild(wardDiv);
+    }
+
+    if (visible.length == 0 && warded.length == 0) {
+        playerInventoryList.innerHTML = t("eq.empty");
+    }
 }
 
 // Show equipment
@@ -1879,15 +1881,25 @@ const showBlacksmithModal = (onDone) => {
         defaultModalElement.querySelectorAll("[data-smithtab]").forEach(btn => {
             btn.onclick = () => { smithTab = btn.dataset.smithtab; render(); };
         });
-        if (smithTab === "fusion") renderFusionPanel(defaultModalElement.querySelector("#smith-fusion-host"), render);
-        if (smithTab === "reforge") renderReforgePanel(defaultModalElement.querySelector("#smith-reforge-host"), render);
-        { const _sl = defaultModalElement.querySelector(".smith-item-list"); if (_sl) _sl.scrollTop = _smithScroll; }
+        // Surface render errors inside the panel instead of dying silently —
+        // a data-specific crash must be visible and reportable, not a dead UI
+        const renderSmithPanel = (fn, host, label) => {
+            try { fn(host, render); } catch (e) {
+                if (host) host.innerHTML = `<p class="legacy-hint">${label} error: ${(e && e.message) || e}</p>`;
+                throw e;
+            }
+        };
+        // The close button is wired BEFORE panel rendering — if a panel throws,
+        // the error surface must not take the escape hatch down with it
         defaultModalElement.querySelector("#smith-close").onclick = () => {
             sfxDecline.play();
             defaultModalElement.style.display = "none";
             defaultModalElement.innerHTML = "";
             onDone && onDone();
         };
+        if (smithTab === "fusion") renderSmithPanel(renderFusionPanel, defaultModalElement.querySelector("#smith-fusion-host"), "fusion");
+        if (smithTab === "reforge") renderSmithPanel(renderReforgePanel, defaultModalElement.querySelector("#smith-reforge-host"), "reforge");
+        { const _sl = defaultModalElement.querySelector(".smith-item-list"); if (_sl) _sl.scrollTop = _smithScroll; }
     };
     render();
 };
@@ -2125,19 +2137,31 @@ const renderReforgePanel = (host, renderAll) => {
         ${selParts ? `<p class="reforge-preview">${itemName(cur.item)} → ${rarityLabel(cur.item.rarity)} ${catLabel(selParts[1])}</p>` : ""}`;
     host.querySelectorAll("[data-rf]").forEach(btn => {
         btn.onclick = () => {
-            st.sel = st.sel === btn.dataset.rf ? null : btn.dataset.rf;
+            // Instant visual feedback independent of the re-render: if anything
+            // downstream throws, the click is still visibly acknowledged.
+            host.querySelectorAll("[data-rf].on").forEach(b => b.classList.remove("on"));
+            const unselect = st.sel === btn.dataset.rf;
+            st.sel = unselect ? null : btn.dataset.rf;
+            if (!unselect) btn.classList.add("on");
             sfxConfirm.play();
             renderAll();
         };
     });
     const goldShort = (player.gold || 0) < cost;
+    // The disabled exec button must say WHY it is dead — a bare disabled
+    // button looks like a broken game, not a missing requirement.
+    const execLabel = !st.sel
+        ? `${t("smith.reforgeExec")} — ${t("smith.reforgeNeedCat")}`
+        : goldShort
+            ? `${t("smith.reforgeExec")} — <i class="fas fa-coins" style="color:#FFD700"></i>${nFormatter(cost)} (${t("smith.goldShort")})`
+            : `${t("smith.reforgeExec")} — <i class="fas fa-coins" style="color:#FFD700"></i>${nFormatter(cost)}`;
     smithSetActions([
         {
             label: t("common.back"),
             onclick: () => { sfxDecline.play(); st.uid = null; st.sel = null; renderAll(); },
         },
         {
-            label: `${t("smith.reforgeExec")} — <i class="fas fa-coins" style="color:#FFD700"></i>${nFormatter(cost)}`,
+            label: execLabel,
             disabled: !st.sel || goldShort,
             title: goldShort ? `${t("smith.fusionCost")}: ${nFormatter(cost)}G` : "",
             onclick: () => {
@@ -2220,7 +2244,10 @@ const fuseEquipment = (baseRef, fodderRefs, picks) => {
             const af = (f.affixes || []).find(a => a.key === p.affixKey);
             const isSuper = af && (af.super || SUPER_AFFIX_KEYS.has(af.key));
             if (!af) { sfxDeny.play(); return false; }
-            if ((isSuper || SPECIAL_AFFIX_KEYS.has(af.key)) && ((base.affixes || []).some(a => a.key === af.key) || pickedAffixKeys.has(af.key))) { sfxDeny.play(); return false; }
+            const baseHasKey = (base.affixes || []).some(a => a.key === af.key)
+                // legacy items may carry a special/super line only in stats (no affixes metadata)
+                || (Array.isArray(base.stats) && base.stats.some(sl => sl && Object.prototype.hasOwnProperty.call(sl, af.key)));
+            if ((isSuper || SPECIAL_AFFIX_KEYS.has(af.key)) && (baseHasKey || pickedAffixKeys.has(af.key))) { sfxDeny.play(); return false; }
             pickedAffixKeys.add(af.key);
             if (isSuper) superPicked++;
         }

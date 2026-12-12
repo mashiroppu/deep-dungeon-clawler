@@ -330,11 +330,12 @@ const openInventory = () => {
         sfxOpen.play();
         sellSelectMode = !sellSelectMode;
         if (!sellSelectMode) sellSelectedUids.clear();
-        // Static label + gold "on" state: no reflow, and the rarity filter is
-        // disabled (it's ignored while in select mode) so it doesn't look live
+        // Selects hide with display:none in select mode — they're non-functional
+        // there, and freeing their horizontal space is what lets the wider
+        // count/gold Sell label fit without the head row wrapping to 2 lines.
         sellSelectModeElement.classList.toggle("on", sellSelectMode);
-        if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
-        if (rarityFilterElement) rarityFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
+        if (tagFilterElement) tagFilterElement.style.display = sellSelectMode ? "none" : "";
+        if (rarityFilterElement) rarityFilterElement.style.display = sellSelectMode ? "none" : "";
         updateSellSelectedLabel();
         showInventory();
     };
@@ -343,8 +344,8 @@ const openInventory = () => {
         updateSellSelectedLabel();
     };
     // Select mode persists across close/reopen — restore dependent states
-    if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
-    if (rarityFilterElement) rarityFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
+    if (tagFilterElement) tagFilterElement.style.display = sellSelectMode ? "none" : "";
+    if (rarityFilterElement) rarityFilterElement.style.display = sellSelectMode ? "none" : "";
     if (sellSelectModeElement) sellSelectModeElement.classList.toggle("on", sellSelectMode);
     updateSellSelectedLabel();
     // The modal was hidden during prior playerLoadStats() calls, so its

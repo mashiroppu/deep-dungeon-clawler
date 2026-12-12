@@ -23,6 +23,7 @@ const suites = [
     "test_affixes",
     "test_slots",
     "test_versioncheck",
+    "test_fusion",
 ];
 
 for (const s of suites) {

@@ -321,6 +321,10 @@ const BALANCE = {
         goldTiers: [ { cost: 10000, pct: 1 / 10 }, { cost: 25000, pct: 1 / 8 }, { cost: 50000, pct: 1 / 6 }, { cost: 100000, pct: 1 / 4 }, { cost: 500000, pct: 1 / 2 } ],
         wardCost: 50, rankUpCost: 10, rankUpCostStep: 5,
         levelUpMax: 5, levelUpPct: 0.25, levelUpMinGain: 5, levelUpMaxGain: 50,
+        // 合成: レアリティ毎の費用(gold) / 打ち直し費用 / 合成済みクリスタル上限ボーナス
+        fusionCost: { Rare: 10000000, Epic: 25000000, Legendary: 50000000, Heirloom: 100000000 },
+        reforgeCost: 100000000,
+        fusedBonusLevels: 5,
     },
 
     // ===== 敵出現率 =====

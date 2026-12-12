@@ -3408,3 +3408,15 @@ body {
 
 /* auto-pilot armed state — matches the modal hint tone */
 .dset-armed { color: #7ec8e3; font-weight: bold; letter-spacing: 0.05em; }
+
+/* ===== Blacksmith fusion/reforge tabs ===== */
+.smith-tabs { display: flex; gap: 6px; margin: 6px 0 10px; }
+.smith-tab { flex: 1; padding: 6px 0; font-size: 0.9em; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: inherit; cursor: pointer; }
+.smith-tab.on { background: rgba(255,200,60,0.18); border-color: rgba(255,200,60,0.6); color: #ffd870; }
+.smith-fusion-list .smith-item { cursor: pointer; }
+.smith-fusion-list .smith-item.on { outline: 2px solid #ffd870; background: rgba(255,200,60,0.10); }
+.fusion-fodder-picks { border-top: 1px dashed rgba(255,255,255,0.15); padding: 6px 0; }
+.reforge-grid { display: flex; flex-wrap: wrap; gap: 10px; max-height: 45vh; overflow-y: auto; }
+.reforge-type { min-width: 30%; }
+.reforge-type-name { font-size: 0.85em; opacity: 0.8; margin: 4px 0; }
+.reforge-cat { margin: 2px; }

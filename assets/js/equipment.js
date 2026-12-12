@@ -1117,7 +1117,9 @@ const rescaleItemStats = (item, oldLvl) => {
     const ratio = (1 + (s - 1) * item.lvl) / (1 + (s - 1) * oldLvl);
     if (ratio === 1) return;
     const affixCount = (item.affixes || []).length;
-    const baseCount = item.stats.length - affixCount;
+    // Fusion-imported lines are flat transfers and never rescale (spec) —
+    // they sit between the true base lines and the affix zone.
+    const baseCount = item.stats.length - affixCount - (item.fusedStats || 0);
     for (let i = 0; i < baseCount; i++) {
         for (const k in item.stats[i]) {
             // C.DMG is level-independent by design (fixed roll band), so
@@ -1497,6 +1499,11 @@ const normalizeImportedItem = (raw) => {
         if (Number.isFinite(v)) item[k] = v;
     }
     if (typeof raw.warded === "boolean") item.warded = raw.warded;
+    // fused/fusedStats are legitimate game state — a traded fused item must
+    // keep its identity (no re-fusion, +5 cap) and its stat layout invariant
+    if (raw.fused === true) item.fused = true;
+    const fsN = Math.floor(Number(raw.fusedStats));
+    if (Number.isFinite(fsN) && fsN > 0) item.fusedStats = fsN;
     // stats: keep only {key: finiteNumber} entries with identifier-safe keys —
     // unknown keys render raw into innerHTML, so anything that isn't a plain
     // ascii identifier is an injection attempt, not a stat
@@ -1732,7 +1739,7 @@ const goldEnhanceItem = (src, idx) => {
 const levelUpItem = (src, idx) => {
     const item = itemAt(src, idx);
     const cost = lvUpCost(item);
-    if (!item || (player.crystals || 0) < cost || itemLvUpCount(item) >= LEVEL_UP_MAX) { sfxDeny.play(); return false; }
+    if (!item || (player.crystals || 0) < cost || itemLvUpCount(item) >= crystalCapFor(item)) { sfxDeny.play(); return false; }
     player.crystals -= cost;
     const oldLvl = Math.max(1, Math.floor(Number(item.lvl) || 1));
     if (item.lvBase == null) item.lvBase = oldLvl - itemLvBonus(item);
@@ -1769,6 +1776,7 @@ const smithSuccessFlash = () => restartCssAnim(defaultModalElement, "smith-succe
 const showBlacksmithModal = (onDone) => {
     defaultModalElement.style.display = "flex";
     const pctLabel = (p) => Math.round(p * 1000) / 10;
+    let smithTab = "enhance";
 
     const rankableItems = () => {
         const list = [];
@@ -1794,7 +1802,12 @@ const showBlacksmithModal = (onDone) => {
                     <span><i class="fas fa-gem" style="color:#7ec8e3"></i> ${nFormatter(player.crystals || 0)}</span>
                 </p>
             </div>
-
+            <div class="smith-tabs">
+                <button class="smith-tab ${smithTab === "enhance" ? "on" : ""}" data-smithtab="enhance">${t("smith.tabEnhance")}</button>
+                <button class="smith-tab ${smithTab === "fusion" ? "on" : ""}" data-smithtab="fusion">${t("smith.tabFusion")}</button>
+                <button class="smith-tab ${smithTab === "reforge" ? "on" : ""}" data-smithtab="reforge">${t("smith.tabReforge")}</button>
+            </div>
+            ${smithTab !== "enhance" ? `<div id="smith-${smithTab}-host"></div><div class="button-container"><button id="smith-close">${t("smith.close")}</button></div>` : `
             <h4 class="smith-section"><i class="fas fa-hammer"></i> ${t("smith.items")}</h4>
             <p class="legacy-hint">${t("smith.hint")}</p>
             <div class="smith-item-list">
@@ -1802,7 +1815,8 @@ const showBlacksmithModal = (onDone) => {
                     const icon = itemIcon(c.item);
                     const lvUp = itemLvBonus(c.item);
                     const lvUps = itemLvUpCount(c.item);
-                    const lvMaxed = lvUps >= LEVEL_UP_MAX;
+                    const lvCap = crystalCapFor(c.item);
+                    const lvMaxed = lvUps >= lvCap;
                     const lvCost = lvUpCost(c.item);
                     const warded = !!c.item.warded;
                     const gTier = c.item.goldTier || 0;
@@ -1826,8 +1840,8 @@ const showBlacksmithModal = (onDone) => {
                                 ${gMaxed ? t("smith.enhMax") : `+${pctLabel(nextG.pct)}% · ${nFormatter(nextG.cost)}G`}
                             </button>
                             <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < lvCost || lvMaxed ? "disabled" : ""}
-                                title="${tParams("smith.rankUp", { n: lvCost, pct: Math.round((smithCfg().levelUpPct ?? 0.25) * 100), lo: (smithCfg().levelUpMinGain ?? 5), hi: (smithCfg().levelUpMaxGain ?? 50), step: (smithCfg().rankUpCostStep ?? 5), max: LEVEL_UP_MAX })}">
-                                ${lvMaxed ? "MAX" : `Lv↑ ${lvCost}◆ · ${lvUps}/${LEVEL_UP_MAX}`}
+                                title="${tParams("smith.rankUp", { n: lvCost, pct: Math.round((smithCfg().levelUpPct ?? 0.25) * 100), lo: (smithCfg().levelUpMinGain ?? 5), hi: (smithCfg().levelUpMaxGain ?? 50), step: (smithCfg().rankUpCostStep ?? 5), max: lvCap })}">
+                                ${lvMaxed ? "MAX" : `Lv↑ ${lvCost}◆ · ${lvUps}/${lvCap}`}
                             </button>
                             <button class="smith-buy smith-item-ward" data-ward="${c.src}:${c.idx}" ${warded || (player.crystals || 0) < ITEM_WARD_COST ? "disabled" : ""}
                                 title="${tParams("smith.wardItem", { n: ITEM_WARD_COST })}">
@@ -1841,6 +1855,7 @@ const showBlacksmithModal = (onDone) => {
             <div class="button-container">
                 <button id="smith-close">${t("smith.close")}</button>
             </div>
+            `}
         </div>`;
 
         defaultModalElement.querySelectorAll("[data-gold]").forEach(btn => {
@@ -1861,6 +1876,11 @@ const showBlacksmithModal = (onDone) => {
                 if (buyItemWard(src, Number(idx))) { render(); smithSuccessFlash(); }
             };
         });
+        defaultModalElement.querySelectorAll("[data-smithtab]").forEach(btn => {
+            btn.onclick = () => { smithTab = btn.dataset.smithtab; render(); };
+        });
+        if (smithTab === "fusion") renderFusionPanel(defaultModalElement.querySelector("#smith-fusion-host"), render);
+        if (smithTab === "reforge") renderReforgePanel(defaultModalElement.querySelector("#smith-reforge-host"), render);
         { const _sl = defaultModalElement.querySelector(".smith-item-list"); if (_sl) _sl.scrollTop = _smithScroll; }
         defaultModalElement.querySelector("#smith-close").onclick = () => {
             sfxDecline.play();
@@ -1870,6 +1890,356 @@ const showBlacksmithModal = (onDone) => {
         };
     };
     render();
+};
+
+
+// ----- Fusion panel (鍛冶屋 > 合成) -----
+// Step flow: pick base -> pick exactly N fodder -> per fodder pick 1 stat line
+// (+optional affix) -> execute. Selection is keyed by uid so re-renders and
+// inventory mutations can't mismatch items.
+const renderFusionPanel = (host, renderAll) => {
+    if (!host) return;
+    if (!renderFusionPanel.st) renderFusionPanel.st = { baseUid: null, fodderUids: [], picks: {} };
+    const st = renderFusionPanel.st;
+
+    const allItems = () => {
+        const list = [];
+        (player.equipped || []).forEach((item, idx) => { if (item && item.uid) list.push({ src: "eq", idx, item }); });
+        (player.inventory.equipment || []).forEach((s, idx) => { const it = parseItemSafe(s); if (it && it.uid) list.push({ src: "inv", idx, item: it }); });
+        return list;
+    };
+    const items = allItems();
+    const byUid = (u) => items.find(c => c.item.uid === u);
+    const base = st.baseUid ? byUid(st.baseUid) : null;
+    // Base vanished (sold/discarded mid-flow) — reset the flow
+    if (st.baseUid && !base) { st.baseUid = null; st.fodderUids = []; st.picks = {}; }
+
+    const itemRow = (c, extraCls) => `<div class="smith-item ${c.item.rarity} ${extraCls}" data-fuid="${c.item.uid}">
+        <div class="smith-item-icon">${itemIcon(c.item)}</div>
+        <div class="smith-item-info"><p class="${c.item.rarity}">${itemName(c.item)}</p>
+        <div class="smith-badges">${c.src === "eq" ? `<span class="equipped-badge">${t("smith.equipped")}</span>` : ""}${c.item.fused ? `<span class="gold-badge">${t("smith.fusionFused")}</span>` : ""}</div></div>
+    </div>`;
+
+    if (!base) {
+        const eligible = items.filter(c => fusionFodderNeed(c.item.rarity) > 0 && !c.item.fused);
+        host.innerHTML = `
+            <h4 class="smith-section">${t("smith.fusionPickBase")}</h4>
+            <p class="legacy-hint">${tParams("smith.fusionHint", { n: "1/2/3/4" })}</p>
+            <div class="smith-item-list smith-fusion-list">
+                ${eligible.length ? eligible.map(c => itemRow(c, "fusion-pick")).join("") : `<p class="legacy-hint">${t("smith.noItems")}</p>`}
+            </div>`;
+        host.querySelectorAll(".fusion-pick").forEach(el => {
+            el.onclick = () => { sfxOpen.play(); st.baseUid = el.dataset.fuid; st.fodderUids = []; st.picks = {}; renderAll(); };
+        });
+        return;
+    }
+
+    const need = fusionFodderNeed(base.item.rarity);
+    const cost = fusionCostFor(base.item.rarity);
+    // Locked fodder is protected everywhere else in the game from accidental
+    // loss — fusion destroys fodder, so locked items are ineligible here too
+    const fodderCands = items.filter(c => c.item.uid !== base.item.uid && !c.item.fused && !c.item.locked && c.item.rarity === base.item.rarity && c.item.type === base.item.type);
+    // Prune dead uids (sold/discarded mid-flow) so the flow can't wedge
+    st.fodderUids = st.fodderUids.filter(u => byUid(u));
+    const pickedFodder = st.fodderUids.map(byUid).filter(Boolean);
+
+    let html = `
+        <h4 class="smith-section">${t("smith.tabFusion")}: ${itemName(base.item)} <span class="gold-badge">T${base.item.tier || 1}</span></h4>
+        <p class="legacy-hint">${tParams("smith.fusionNeed", { n: need })} — ${t("smith.fusionCost")}: ${nFormatter(cost)}G</p>
+        <div class="smith-item-list smith-fusion-list">
+            ${fodderCands.length ? fodderCands.map(c => itemRow(c, "fusion-fodder" + (st.fodderUids.includes(c.item.uid) ? " on" : ""))).join("") : `<p class="legacy-hint">${t("smith.noItems")}</p>`}
+        </div>`;
+
+    // Per-fodder pick panels once the exact count is selected
+    let allPicked = pickedFodder.length === need;
+    if (pickedFodder.length === need) {
+        html += `<div class="fusion-picks">`;
+        pickedFodder.forEach((c) => {
+            const p = st.picks[c.item.uid] || (st.picks[c.item.uid] = { statIdx: null, affixKey: null });
+            const tb = trueBaseCount(c.item);
+            const affixes = (c.item.affixes || []).filter(a => a.super || SPECIAL_AFFIX_KEYS.has(a.key));
+            html += `<div class="fusion-fodder-picks">
+                <p class="${c.item.rarity}">${itemName(c.item)}</p>
+                <p class="legacy-hint">${t("smith.fusionPickStat")}</p>
+                <div class="enhance-stats">
+                    ${Array.from({ length: tb }, (_, si) => {
+                        const k = Object.keys(c.item.stats[si])[0];
+                        return `<button class="enhance-stat ${p.statIdx === si ? "on" : ""}" data-fstat="${c.item.uid}:${si}">${STAT_LINE_LABEL[k] || k} ${c.item.stats[si][k]}</button>`;
+                    }).join("")}
+                </div>
+                ${affixes.length ? `<p class="legacy-hint">${t("smith.fusionPickAffix")}</p>
+                <div class="enhance-stats">
+                    ${affixes.map(a => `<button class="enhance-stat ${p.affixKey === a.key ? "on" : ""}" data-faffix="${c.item.uid}:${a.key}">${STAT_LINE_LABEL[a.key] || a.key}${a.super ? "★" : ""}</button>`).join("")}
+                </div>` : ""}
+            </div>`;
+            if (p.statIdx == null) allPicked = false;
+        });
+        html += `</div>`;
+    }
+
+    html += `<div class="button-container">
+        <button id="fusion-exec" ${!allPicked || (player.gold || 0) < cost ? "disabled" : ""}>${t("smith.fusionExec")} — ${nFormatter(cost)}G</button>
+        <button id="fusion-back">${t("common.back")}</button>
+    </div>`;
+    host.innerHTML = html;
+
+    host.querySelectorAll(".fusion-fodder").forEach(el => {
+        el.onclick = () => {
+            const u = el.dataset.fuid;
+            const i = st.fodderUids.indexOf(u);
+            if (i >= 0) { st.fodderUids.splice(i, 1); delete st.picks[u]; }
+            else if (st.fodderUids.length < need) { sfxOpen.play(); st.fodderUids.push(u); }
+            else { sfxDeny.play(); return; }
+            renderAll();
+        };
+    });
+    host.querySelectorAll("[data-fstat]").forEach(btn => {
+        btn.onclick = () => {
+            const [u, si] = btn.dataset.fstat.split(":");
+            st.picks[u] = st.picks[u] || { statIdx: null, affixKey: null };
+            st.picks[u].statIdx = Number(si);
+            sfxConfirm.play();
+            renderAll();
+        };
+    });
+    host.querySelectorAll("[data-faffix]").forEach(btn => {
+        btn.onclick = () => {
+            const [u, key] = btn.dataset.faffix.split(":");
+            st.picks[u] = st.picks[u] || { statIdx: null, affixKey: null };
+            st.picks[u].affixKey = st.picks[u].affixKey === key ? null : key;
+            sfxConfirm.play();
+            renderAll();
+        };
+    });
+    const execBtn = host.querySelector("#fusion-exec");
+    if (execBtn) execBtn.onclick = () => {
+        const bRef = byUid(st.baseUid);
+        const refs = st.fodderUids.map(u => { const c = byUid(u); return c ? { src: c.src, idx: c.idx } : null; }).filter(Boolean);
+        const picks = st.fodderUids.map(u => st.picks[u] || { statIdx: null });
+        if (!bRef || refs.length !== need) { sfxDeny.play(); return; }
+        if (fuseEquipment({ src: bRef.src, idx: bRef.idx }, refs, picks)) {
+            st.baseUid = null; st.fodderUids = []; st.picks = {};
+            smithSuccessFlash();
+            renderAll();
+        }
+    };
+    const backBtn = host.querySelector("#fusion-back");
+    if (backBtn) backBtn.onclick = () => { sfxDecline.play(); st.baseUid = null; st.fodderUids = []; st.picks = {}; renderAll(); };
+};
+
+// ----- Reforge panel (鍛冶屋 > 打ち直し) -----
+const renderReforgePanel = (host, renderAll) => {
+    if (!host) return;
+    if (!renderReforgePanel.st) renderReforgePanel.st = { uid: null };
+    const st = renderReforgePanel.st;
+    const items = [];
+    (player.equipped || []).forEach((item, idx) => { if (item && item.uid) items.push({ src: "eq", idx, item }); });
+    (player.inventory.equipment || []).forEach((s, idx) => { const it = parseItemSafe(s); if (it && it.uid) items.push({ src: "inv", idx, item: it }); });
+    const cur = st.uid ? items.find(c => c.item.uid === st.uid) : null;
+    if (st.uid && !cur) st.uid = null;
+    const cost = reforgeCost();
+
+    if (!cur) {
+        host.innerHTML = `
+            <h4 class="smith-section">${t("smith.tabReforge")}</h4>
+            <p class="legacy-hint">${t("smith.reforgeHint")} — ${nFormatter(cost)}G</p>
+            <div class="smith-item-list smith-fusion-list">
+                ${items.length ? items.map(c => `<div class="smith-item ${c.item.rarity} reforge-pick" data-fuid="${c.item.uid}">
+                    <div class="smith-item-icon">${itemIcon(c.item)}</div>
+                    <div class="smith-item-info"><p class="${c.item.rarity}">${itemName(c.item)}</p>
+                    <div class="smith-badges">${c.src === "eq" ? `<span class="equipped-badge">${t("smith.equipped")}</span>` : ""}</div></div>
+                </div>`).join("") : `<p class="legacy-hint">${t("smith.noItems")}</p>`}
+            </div>`;
+        host.querySelectorAll(".reforge-pick").forEach(el => {
+            el.onclick = () => { sfxOpen.play(); st.uid = el.dataset.fuid; renderAll(); };
+        });
+        return;
+    }
+
+    host.innerHTML = `
+        <h4 class="smith-section">${t("smith.tabReforge")}: ${itemName(cur.item)}</h4>
+        <p class="legacy-hint">${t("smith.reforgePickType")}</p>
+        <div class="reforge-grid">
+            ${Object.keys(REFORGE_TYPE_CATEGORIES).map(type => `
+                <div class="reforge-type">
+                    <p class="reforge-type-name">${type}</p>
+                    ${REFORGE_TYPE_CATEGORIES[type].map(cat => `<button class="enhance-stat reforge-cat" data-rf="${type}|${cat}" ${(player.gold || 0) < cost ? "disabled" : ""}>${catLabel(cat)}</button>`).join("")}
+                </div>`).join("")}
+        </div>
+        <div class="button-container"><button id="reforge-back">${t("common.back")}</button></div>`;
+    host.querySelectorAll("[data-rf]").forEach(btn => {
+        btn.onclick = () => {
+            const [type, cat] = btn.dataset.rf.split("|");
+            const c = items.find(x => x.item.uid === st.uid);
+            if (!c) { sfxDeny.play(); return; }
+            if (reforgeEquipment({ src: c.src, idx: c.idx }, type, cat)) {
+                st.uid = null;
+                smithSuccessFlash();
+                renderAll();
+            }
+        };
+    });
+    const rb = host.querySelector("#reforge-back");
+    if (rb) rb.onclick = () => { sfxDecline.play(); st.uid = null; renderAll(); };
+};
+
+// ===== Equipment Fusion (合成) & Reforge (打ち直し) =====
+// Fusion: sacrifice an exact number of same-type same-rarity fodder items to
+// transplant one player-picked stat line each (plus optionally one special or
+// super affix per fodder), raising the base item's tier and rescaling its
+// BASE values only — imported values and affixes are never recalculated.
+// A fused item gains +5 crystal level-up cap but can never fuse again,
+// neither as base nor as fodder.
+const FUSION_FODDER_COUNT = { Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 };
+const fusionFodderNeed = (rarity) => FUSION_FODDER_COUNT[rarity] || 0;
+const fusionCostFor = (rarity) => {
+    const t = (smithCfg().fusionCost || {})[rarity];
+    return Number.isFinite(t) ? t : ({ Rare: 10000000, Epic: 25000000, Legendary: 50000000, Heirloom: 100000000 })[rarity] || 0;
+};
+const reforgeCost = () => smithCfg().reforgeCost ?? 100000000;
+const crystalCapFor = (item) => LEVEL_UP_MAX + ((item && item.fused) ? (smithCfg().fusedBonusLevels ?? 5) : 0);
+// Count of true base stat lines — layout is [base..., fused-imported..., affix...]
+const trueBaseCount = (item) => (item.stats || []).length - ((item.affixes || []).length) - (item.fusedStats || 0);
+
+// picks: per-fodder array of { statIdx, affixKey? } — statIdx indexes the
+// fodder's TRUE BASE stat lines; affixKey optionally transfers one special or
+// super affix (super limited to one total on the base item).
+const fuseEquipment = (baseRef, fodderRefs, picks) => {
+    const base = itemAt(baseRef.src, baseRef.idx);
+    if (!base || !Array.isArray(base.stats) || !Array.isArray(fodderRefs) || !Array.isArray(picks)) { sfxDeny.play(); return false; }
+    const need = fusionFodderNeed(base.rarity);
+    if (!need || base.fused) { sfxDeny.play(); return false; }
+    if (fodderRefs.length !== need || picks.length !== need) { sfxDeny.play(); return false; }
+    const cost = fusionCostFor(base.rarity);
+    if ((player.gold || 0) < cost) { sfxDeny.play(); return false; }
+
+    // Resolve and validate every fodder before touching anything
+    const fodders = [];
+    const seenUids = new Set([base.uid]);
+    for (const ref of fodderRefs) {
+        if (!ref || (ref.src !== "eq" && ref.src !== "inv")) { sfxDeny.play(); return false; }
+        const f = itemAt(ref.src, ref.idx);
+        if (!f || !Array.isArray(f.stats) || f.fused || f.locked || f.rarity !== base.rarity || f.type !== base.type) { sfxDeny.play(); return false; }
+        if (!f.uid || seenUids.has(f.uid)) { sfxDeny.play(); return false; }
+        seenUids.add(f.uid);
+        fodders.push(f);
+    }
+    // Validate picks: statIdx within the fodder's true base lines; affixKey
+    // must be a special or super affix actually on the fodder, not already
+    // present on the base, and not picked from another fodder in the same
+    // fusion (duplicate proc keys would stack undefined behavior)
+    let superPicked = 0;
+    const pickedAffixKeys = new Set();
+    const baseSuper = (base.affixes || []).filter(a => a.super).length + (itemHasSuperAffix(base) && !(base.affixes || []).some(a => a.super) ? 1 : 0);
+    for (let i = 0; i < need; i++) {
+        const f = fodders[i], p = picks[i] || {};
+        const tb = trueBaseCount(f);
+        if (!Number.isInteger(p.statIdx) || p.statIdx < 0 || p.statIdx >= tb) { sfxDeny.play(); return false; }
+        if (p.affixKey != null) {
+            const af = (f.affixes || []).find(a => a.key === p.affixKey);
+            const isSuper = af && af.super;
+            if (!af || (!isSuper && !SPECIAL_AFFIX_KEYS.has(af.key))) { sfxDeny.play(); return false; }
+            if ((base.affixes || []).some(a => a.key === af.key) || pickedAffixKeys.has(af.key)) { sfxDeny.play(); return false; }
+            pickedAffixKeys.add(af.key);
+            if (isSuper) superPicked++;
+        }
+    }
+    if (baseSuper + superPicked > 1) { sfxDeny.play(); return false; }
+
+    // ---- execute ----
+    player.gold -= cost;
+    const s = gearScaling();
+    const lvl = Math.max(1, Number(base.lvl) || 1);
+    for (let i = 0; i < need; i++) {
+        const f = fodders[i], p = picks[i];
+        // Transplant the chosen base stat line as a separate fused line so it
+        // stays exempt from every future rescale (spec: values don't recalc)
+        const line = { ...f.stats[p.statIdx] };
+        base.stats.splice(trueBaseCount(base), 0, line);
+        base.fusedStats = (base.fusedStats || 0) + 1;
+        base.value = Math.round((base.value || 0) + (f.value || 0) / (need * 4));
+        if (p.affixKey != null) {
+            const af = (f.affixes || []).find(a => a.key === p.affixKey);
+            base.affixes = base.affixes || [];
+            base.affixes.push({ key: af.key, value: af.value, pairKey: af.pairKey ?? null, pairValue: af.pairValue ?? null, super: af.super || undefined });
+            base.stats.push(af.pairKey ? { [af.key]: af.value, [af.pairKey]: af.pairValue } : { [af.key]: af.value });
+        }
+    }
+    // Tier rises by the fodder count and base values rescale along the same
+    // generation scaling axis (one tier = 0.1 enemyScaling, matching how tier
+    // is derived at creation). Imported/affix lines are untouched by design.
+    base.tier = (base.tier || 1) + need;
+    const ratio = (1 + (s - 1 + 0.1 * need) * lvl) / (1 + (s - 1) * lvl);
+    if (ratio !== 1) {
+        const tb = trueBaseCount(base);
+        for (let i = 0; i < tb; i++) {
+            for (const k in base.stats[i]) {
+                if (k === "critDmg") {
+                    const _cdr = critDmgRollRange();
+                    const cv = Number(base.stats[i][k]);
+                    base.stats[i][k] = Number.isFinite(cv) ? Math.min(_cdr.max, Math.max(_cdr.min, cv)) : _cdr.min;
+                    continue;
+                }
+                const v = base.stats[i][k] * ratio;
+                base.stats[i][k] = PCT_STATS.has(k) ? Number(v.toFixed(2)) : Math.round(v);
+            }
+        }
+        if (base.value) base.value = Math.round(base.value * ratio);
+    }
+    base.fused = true;
+
+    // Write the base back BEFORE removing fodder: fodder splices shift array
+    // positions, but the writeback index is still correct at this point.
+    writeItemAt(baseRef.src, baseRef.idx, base);
+    // Remove fodder items — descending index per array so splices don't shift
+    const invIdx = fodderRefs.filter(r => r.src === "inv").map(r => r.idx).sort((a, b) => b - a);
+    const eqIdx = fodderRefs.filter(r => r.src === "eq").map(r => r.idx).sort((a, b) => b - a);
+    for (const i of invIdx) player.inventory.equipment.splice(i, 1);
+    for (const i of eqIdx) player.equipped.splice(i, 1);
+
+    playerLoadStats();
+    saveData();
+    showInventory();
+    showEquipment();
+    sfxEquip.play();
+    return true;
+};
+
+// Reforge (打ち直し): rewrite an item's type/category for a flat gold cost.
+// Every value — stats, affixes, tier, lvl, enhancements — stays untouched;
+// only what the item IS changes. Class proficiency follows the new category.
+const REFORGE_TYPE_CATEGORIES = {
+    Weapon: ["Sword", "Axe", "Hammer", "Dagger", "Flail", "Scythe", "Staff", "Spear", "Mace"],
+    Armor: ["Plate", "Chain", "Leather"],
+    Shield: ["Tower", "Kite", "Buckler"],
+    Helmet: ["Great Helm", "Horned Helm"],
+    Legs: ["Greaves", "Boots", "Sabatons"],
+    Hands: ["Gauntlets", "Gloves", "Claws"],
+    Charm: ["Amulet", "Ring", "Talisman"],
+    MagicStone: ["Mana Stone", "Void Stone", "Ember Stone"],
+};
+const reforgeEquipment = (ref, newType, newCategory) => {
+    const item = itemAt(ref.src, ref.idx);
+    const cats = REFORGE_TYPE_CATEGORIES[newType];
+    if (!item || !cats || !cats.includes(newCategory)) { sfxDeny.play(); return false; }
+    if (item.type === newType && item.category === newCategory) { sfxDeny.play(); return false; }
+    // Reforging an EQUIPPED item into a type whose slot is already occupied
+    // would break the one-item-per-slot invariant — the item's own type
+    // differs from the target, so any occupancy is a conflicting second item.
+    if (ref.src === "eq" && newType !== item.type && equipSlotTaken(newType === "MagicStone" ? "Stone" : newType)) { sfxDeny.play(); return false; }
+    const cost = reforgeCost();
+    if ((player.gold || 0) < cost) { sfxDeny.play(); return false; }
+    player.gold -= cost;
+    item.type = newType;
+    item.category = newCategory;
+    item.attribute = newType === "Weapon" ? "Damage" : (newType === "MagicStone" ? "Arcane" : "Defense");
+    writeItemAt(ref.src, ref.idx, item);
+    playerLoadStats();
+    saveData();
+    showInventory();
+    showEquipment();
+    sfxEquip.play();
+    return true;
 };
 
 // Per-item gold enhance panel: pick up to 2 of the item's own stats, then buy tiers

@@ -658,7 +658,7 @@ const showItemInfo = (item, icon, type, i) => {
     const persistItem = () => { if (type === "Equip") player.inventory.equipment[i] = JSON.stringify(item); showInventory(); showEquipment(); };
     itemInfo.innerHTML = `
             <div class="content${itemHasSuperAffix(item) ? " sa-frame" : ""}">${itemHasSuperAffix(item) ? saDustHtml(24) : ""}
-                <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
+                <h3 class="${item.rarity}">${icon}${itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${item.fused ? ` <span class="fused-badge" title="${t("eq.fusedTip")}">${eqSvgIcon("hammer")}${t("eq.fused")}</span>` : ""}${itemLvBonus(item) > 0 ? ` <span class="rank-badge">Lv+${itemLvBonus(item)}</span>` : ''}${(item.goldTier || 0) > 0 ? ` <span class="gold-badge">G${item.goldTier}</span>` : ''}${item.finalized ? ' <span class="finalized-badge">★ MAX</span>' : ''}</h3>
                 <h5 class="lvltier ${item.rarity}"><b>Lv.${item.lvl} ${tierLabel()} ${item.tier}</b></h5>
                 <p class="slot-line">${t("eq.slot")}: ${slotLabel(item.type)}${item.type === "Weapon" ? ` — <span class="${isProficientWeapon(item) ? "proficient" : "improper"}">${isProficientWeapon(item) ? t("eq.proficient") : t("eq.improper")}</span>` : ""}</p>
                 <ul>${item.stats.map((s, si) => formatStatLine(s, item, si)).join('')}</ul>
@@ -1024,10 +1024,12 @@ const showInventory = () => {
 
     refreshTagFilter();
     const tagFilter = tagFilterElement ? tagFilterElement.value : "";
+    const rarityFilter = rarityFilterElement ? rarityFilterElement.value : "";
 
     const visible = player.inventory.equipment
         .map((s, idx) => { try { return { s, idx, item: JSON.parse(s) }; } catch (e) { return null; } })
-        .filter(x => x && (!tagFilter || (x.item.tags || []).includes(tagFilter)));
+        .filter(x => x && (!tagFilter || (x.item.tags || []).includes(tagFilter))
+            && (!rarityFilter || x.item.rarity === rarityFilter));
 
     if (visible.length == 0) {
         playerInventoryList.innerHTML = t("eq.empty");
@@ -1041,7 +1043,7 @@ const showInventory = () => {
         if (sellSelectMode && item.uid && sellSelectedUids.has(item.uid)) itemDiv.classList.add("sell-marked");
         const isNewDrop = item.uid && newItemUids.has(item.uid);
         if (isNewDrop) itemDiv.classList.add("new-item");
-        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemHasSuperAffix(item) ? `<span class="sa-namehost">${itemName(item)}${saDustHtml(7, 0.6)}</span>` : itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${tagBadgesHtml(item)}</p>${isNewDrop ? `<span class="new-badge"><span>NEW</span></span>` : ""}`;
+        itemDiv.innerHTML = `<p class="${item.rarity}">${icon}${itemHasSuperAffix(item) ? `<span class="sa-namehost">${itemName(item)}${saDustHtml(7, 0.6)}</span>` : itemName(item)}${item.gift ? ` <span class="gift-badge" title="${t("eq.gift")}">${eqSvgIcon("gift")}</span>` : ""}${item.locked ? ` <span class="lock-badge" title="${t("eq.locked")}">${eqSvgIcon("lock")}</span>` : ""}${item.fused ? ` <span class="fused-badge" title="${t("eq.fusedTip")}">${eqSvgIcon("hammer")}${t("eq.fused")}</span>` : ""}${tagBadgesHtml(item)}</p>${isNewDrop ? `<span class="new-badge"><span>NEW</span></span>` : ""}`;
         itemDiv.addEventListener('click', function () {
             if (item.uid) newItemUids.delete(item.uid);
             if (sellSelectMode) {
@@ -1085,8 +1087,8 @@ const showEquipment = () => {
         if (itemHasSuperAffix(item)) equipDiv.classList.add("sa-frame");
         const plainName = (item.customName || `${rarityLabel(item.rarity)} ${catLabel(item.category)}`)
             .replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-        const equipTitle = `${plainName}${item.locked ? ` — ${t("eq.locked")}` : ""}`;
-        equipDiv.innerHTML = `<button class="${item.rarity}" title="${equipTitle}" aria-label="${equipTitle}">${icon}${item.locked ? `<span class="eq-lock">${eqSvgIcon("lock")}</span>` : ""}</button>${itemHasSuperAffix(item) ? saDustHtml(8) : ""}`;
+        const equipTitle = `${plainName}${item.locked ? ` — ${t("eq.locked")}` : ""}${item.fused ? ` — ${t("eq.fused")}` : ""}`;
+        equipDiv.innerHTML = `<button class="${item.rarity}" title="${equipTitle}" aria-label="${equipTitle}">${icon}${item.locked ? `<span class="eq-lock">${eqSvgIcon("lock")}</span>` : ""}${item.fused ? `<span class="eq-fused">${eqSvgIcon("hammer")}</span>` : ""}</button>${itemHasSuperAffix(item) ? saDustHtml(8) : ""}`;
         const equipBtn = equipDiv.querySelector("button");
         if (equipBtn) equipBtn.dataset.eqType = item.type;
         equipDiv.addEventListener('click', function () {

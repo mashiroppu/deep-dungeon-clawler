@@ -19,4 +19,5 @@ const loadoutElement = document.querySelector("#btn-loadout");
 const tipsElement = document.querySelector("#btn-tips");
 const closeInventoryElement = document.querySelector("#btn-close-inventory");
 const tagFilterElement = document.querySelector("#tag-filter");
+const rarityFilterElement = document.querySelector("#rarity-filter");
 const menuModalElement = document.querySelector('#menuModal');

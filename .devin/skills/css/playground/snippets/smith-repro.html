@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>blacksmith repro</title>
+<link rel="stylesheet" href="/assets/css/all.min.css">
+<link rel="stylesheet" href="/assets/css/rpg-awesome.min.css">
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+  #err-tray { position: fixed; top: 0; left: 0; right: 0; z-index: 99999; background: rgba(120,0,0,0.92); color: #fff; font: 12px monospace; padding: 4px 8px; display: none; white-space: pre-wrap; }
+  #boot-bar { position: fixed; bottom: 0; left: 0; z-index: 99999; display: flex; gap: 6px; }
+  #boot-bar button { font: 12px monospace; padding: 4px 8px; }
+  #gold-crystal { color: #8f8; font: 12px monospace; align-self: center; }
+</style>
+</head>
+<body>
+<main>
+    <!-- Hub skeleton (playerLoadStats writes here) -->
+    <section id="dungeon-main" class="game-container scrollable" style="display:none">
+        <header>
+            <p id="player-name"></p>
+            <div class="header-btns">
+                <button id="btn-open-inventory"></button>
+                <button id="salvage-cfg"></button>
+                <button id="btn-loadout"></button>
+                <button id="btn-tips"></button>
+            </div>
+        </header>
+        <div class="stat-panel">
+            <div class="box" id="base-stats">
+                <h4 id="stats-title">Stats</h4>
+                <p>HP: <span id="player-hp"></span></p>
+                <p>ATK: <span id="player-atk"></span></p>
+                <p>N.ATK: <span id="player-natk"></span></p>
+                <p>DEF: <span id="player-def"></span></p>
+                <p>ATK.SPD: <span id="player-atkspd"></span></p>
+                <p>VAMP: <span id="player-vamp"></span></p>
+                <p>C.RATE: <span id="player-crate"></span></p>
+                <p>C.DMG: <span id="player-cdmg"></span></p>
+                <p>THORN: <span id="player-thorns"></span></p>
+                <p>DODGE: <span id="player-dodge"></span></p>
+            </div>
+            <div class="box" id="bonus-stats"></div>
+        </div>
+        <div class="dungeon-head">
+            <p id="dungeonTime"></p>
+            <p id="floorCount"></p>
+            <p id="roomCount"></p>
+            <div class="dungeon-btns">
+                <button id="dungeonSettings"></button>
+                <button id="dungeonActivity"></button>
+            </div>
+        </div>
+        <div class="logBox primary-panel">
+            <p id="dungeonAction"></p>
+            <div id="dungeonLog"></div>
+        </div>
+    </section>
+
+    <!-- ===== Modals ===== -->
+    <div class="modal-container" id="inventory">
+        <div class="content">
+            <div class="content-head">
+                <h3>Inventory</h3>
+                <p id="btn-close-inventory"><i class="fa fa-xmark"></i></p>
+            </div>
+            <div class="content-head">
+                <button id="sell-all">Sell</button>
+                <button id="sell-select-mode">Select</button>
+                <button id="equip-best">Best</button>
+                <select id="sell-rarity">
+                    <option class="Common" value="Common">Common</option>
+                    <option class="Uncommon" value="Uncommon">Uncommon</option>
+                    <option class="Rare" value="Rare">Rare</option>
+                    <option class="Epic" value="Epic">Epic</option>
+                    <option class="Legendary" value="Legendary">Legendary</option>
+                    <option class="Heirloom" value="Heirloom">Heirloom</option>
+                    <option class="Common" value="All">All</option>
+                </select>
+            </div>
+            <div class="content-head inv-filter-row">
+                <select id="rarity-filter">
+                    <option value="" data-i18n="inv.rarityFilterAll">Rarity: All</option>
+                    <option class="Common" value="Common">Common</option>
+                    <option class="Uncommon" value="Uncommon">Uncommon</option>
+                    <option class="Rare" value="Rare">Rare</option>
+                    <option class="Epic" value="Epic">Epic</option>
+                    <option class="Legendary" value="Legendary">Legendary</option>
+                    <option class="Heirloom" value="Heirloom">Heirloom</option>
+                </select>
+                <select id="tag-filter"></select>
+            </div>
+            <div class="inventorySlots" id="playerInventory"></div>
+            <div id="ward-stash-wrap" style="display:none">
+                <h4 class="ward-stash-head"><span>Ward Stash</span> <span id="ward-stash-count"></span></h4>
+                <div class="inventorySlots" id="wardStash"></div>
+            </div>
+            <div class="stat-panel">
+                <div class="box">
+                    <div class="box-head">
+                        <h4>Equipment</h4>
+                        <p id="unequip-all"><i class="fa fa-circle-xmark"></i></p>
+                    </div>
+                    <div id="playerEquipment"></div>
+                </div>
+            </div>
+            <button id="menu-btn">Menu</button>
+        </div>
+    </div>
+    <div class="modal-container" id="equipmentInfo"></div>
+    <div class="modal-container" id="combatPanel"></div>
+    <div class="modal-container" id="lvlupPanel">
+        <div class="content" id="lvlupSelect"></div>
+    </div>
+    <div class="modal-container" id="defaultModal"></div>
+    <div class="modal-container" id="menuModal"></div>
+    <div class="modal-container" id="tipModal"></div>
+</main>
+
+<div id="err-tray"></div>
+<div id="boot-bar">
+  <button onclick="openSmith()">open smith</button>
+  <button onclick="openSmithTab('fusion')">fusion tab</button>
+  <button onclick="openSmithTab('reforge')">reforge tab</button>
+  <span id="gold-crystal"></span>
+</div>
+
+<script>
+window.__errors = [];
+window.onerror = (m, s, l, c, e) => {
+    window.__errors.push(String(m) + " @" + String(s).split("/").pop() + ":" + l);
+    const tray = document.getElementById("err-tray");
+    tray.style.display = "block";
+    tray.textContent = window.__errors.slice(-4).join("\n");
+};
+// sfx stubs (music.js is not loaded)
+for (const n of ["sfxDeny","sfxEquip","sfxConfirm","sfxOpen","sfxSell","sfxDecline","sfxItem","sfxSelect","sfxGold","sfxLevelUp"]) {
+    window[n] = { play() {}, pause() {}, stop() {}, currentTime: 0 };
+}
+// main.js is not loaded — stub its surface used by equipment/player code
+window.saveData = () => {};
+window.saveDataNow = () => {};
+window.calculateStats = () => {};
+// game-state globals normally defined by main/dungeon/combat scripts
+window.playerDead = false;
+window.enemyDead = false;
+window.dungeon = { status: { exploring: false, paused: true, event: false }, floor: 100, room: 1, settings: { enemyScaling: 1.5 } };
+window.settings = { enemyBaseLvl: 1, enemyLvlGap: 5, enemyBaseStats: 1, enemyScaling: 1.5 };
+window.statistics = { kills: 0, runtime: 0 };
+window.backlog = [];
+window.inventoryOpen = false;
+window.warhornRewardMult = () => 1;
+</script>
+<script src="/assets/js/balance.js"></script>
+<script src="/assets/js/balance-override.js"></script>
+<script src="/assets/js/i18n.js"></script>
+<script src="/assets/js/utility.js"></script>
+<script src="/assets/js/elements.js"></script>
+<script src="/assets/js/player.js"></script>
+<script src="/assets/js/eq_icons.js"></script>
+<script src="/assets/js/equipment.js"></script>
+<script>
+// ---- test fixture: realistic end-game inventory ----
+let __uidc = 0;
+const mk = (over) => Object.assign({
+    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Epic",
+    lvl: 100, tier: 5, value: 10000,
+    stats: [{ atk: 1000 }, { hp: 5000 }],
+    affixes: [], uid: "u" + (++__uidc),
+}, over);
+
+function buildInventory() {
+    // player.js leaves player=null until a run starts — construct the real shape
+    player = {
+        name: "repro", lvl: 100, class: "warrior",
+        stats: { hp: 500, hpMax: 500, atk: 100, def: 50, pen: 0, atkSpd: 0.6, vamp: 0, critRate: 0, critDmg: 50, dodge: 0 },
+        baseStats: { hp: 500, atk: 100, def: 50, pen: 0, atkSpd: 0.6, vamp: 0, critRate: 0, critDmg: 50, dodge: 0 },
+        equippedStats: { hp: 0, atk: 0, def: 0, pen: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, hpPct: 0, atkPct: 0, defPct: 0, penPct: 0, dodge: 0 },
+        bonusStats: { hp: 0, atk: 0, def: 0, atkSpd: 0, vamp: 0, critRate: 0, critDmg: 0, nAtk: 0, dodge: 0 },
+        exp: { expCurr: 0, expMax: 100, expCurrLvl: 0, expMaxLvl: 100, lvlGained: 0 },
+        inventory: { consumables: [], equipment: [] },
+        wardedItems: [], equipped: [],
+        gold: 0, crystals: 0,
+        loginBonus: { lastClaim: null, streak: 0 },
+        playtime: 0, kills: 0, deaths: 0, skills: [], ngPlus: 0, inCombat: false, abilityRanks: {},
+    };
+    const items = [
+        // Rare Flails — fusion candidates (f1 has echo for affix transfer)
+        mk({ uid: "flail-base", category: "Flail", rarity: "Rare", stats: [{ atk: 133.33333333333 }, { hp: 866.66666666667 }] }),
+        mk({ uid: "flail-f1", category: "Flail", rarity: "Rare", stats: [{ atk: 450 }, { atkSpd: 1.6666666666667 }, { echo: 10 }], affixes: [{ key: "echo", value: 10 }] }),
+        mk({ uid: "flail-f2", category: "Flail", rarity: "Rare", stats: [{ hp: 2200 }, { critRate: 3.3333333333 }] }),
+        // Rare Sword — must NOT appear as fodder for a Flail (category mismatch)
+        mk({ uid: "sword-r1", category: "Sword", rarity: "Rare" }),
+        // Epic set for fusion + reforge tests
+        mk({ uid: "epic-base", category: "Axe", rarity: "Epic", stats: [{ atk: 1423.66666666 }, { hp: 7218.33333333 }] }),
+        mk({ uid: "epic-f1", category: "Axe", rarity: "Epic" }),
+        mk({ uid: "epic-f2", category: "Axe", rarity: "Epic" }),
+        // armor for reforge
+        mk({ uid: "armor-1", type: "Armor", category: "Plate", attribute: "Defense", rarity: "Legendary", stats: [{ def: 980.49999999 }, { hp: 4100 }] }),
+        // fused Heirloom — badge display + must be excluded from fusion candidates
+        mk({ uid: "heirloom-fused", category: "Staff", rarity: "Heirloom", tier: 9, fused: true, fusedStats: 1, stats: [{ atk: 5000 }, { atkSpd: 2.5 }, { echo: 12 }], affixes: [{ key: "echo", value: 12 }] }),
+    ];
+    player.inventory.equipment = items.map(i => JSON.stringify(i));
+    player.equipped = [];
+    player.gold = 250000000;
+    player.crystals = 500;
+    playerLoadStats();
+}
+
+function refreshBar() {
+    const el = document.getElementById("gold-crystal");
+    if (el && typeof player !== "undefined" && player) el.textContent =
+        "gold=" + (player.gold || 0) + " crystals=" + (player.crystals || 0) + " errors=" + window.__errors.length;
+}
+function openSmith() { try { showBlacksmithModal(() => {}); } catch (e) { window.onerror(e.message, "boot", 0, 0, e); } refreshBar(); }
+function openSmithTab(tab) {
+    openSmith();
+    setTimeout(() => {
+        const btn = document.querySelector('[data-smithtab="' + tab + '"]');
+        if (btn) btn.click(); else window.__errors.push("no tab btn " + tab);
+        refreshBar();
+    }, 50);
+}
+window.addEventListener("load", () => {
+    buildInventory(); refreshBar(); setTimeout(openSmith, 100);
+    if (location.hash === "#auto") setTimeout(runAutoTests, 300);
+    if (location.hash === "#shotfusion") setTimeout(() => {
+        openSmithTab("fusion");
+        setTimeout(() => {
+            const row = document.querySelector('.fusion-pick[data-fuid="flail-base"]');
+            if (row) row.click();
+            setTimeout(() => {
+                const f = document.querySelector('.fusion-fodder[data-fuid="flail-f1"]');
+                if (f) f.click();
+                setTimeout(() => {
+                    const st = document.querySelector("[data-fstat]");
+                    if (st) st.click();
+                }, 80);
+            }, 80);
+        }, 80);
+    }, 300);
+    if (location.hash === "#shotreforge") setTimeout(() => {
+        openSmithTab("reforge");
+        setTimeout(() => {
+            const row = document.querySelector('.reforge-pick[data-fuid="armor-1"]');
+            if (row) row.click();
+            setTimeout(() => {
+                const c = document.querySelector('[data-rf="Helmet|Great Helm"]');
+                if (c) c.click();
+            }, 80);
+        }, 80);
+    }, 300);
+    if (location.hash === "#shotinv") setTimeout(() => {
+        const dm = document.getElementById("defaultModal");
+        if (dm) { dm.style.display = "none"; dm.innerHTML = ""; }
+        openInventory();
+    }, 300);
+    if (location.hash === "#shotitem") setTimeout(() => {
+        const dm = document.getElementById("defaultModal");
+        if (dm) { dm.style.display = "none"; dm.innerHTML = ""; }
+        openInventory();
+        setTimeout(() => {
+            // click the Heirloom (fused) row — last .items entry
+            const rows = document.querySelectorAll("#playerInventory .items");
+            if (rows.length) rows[rows.length - 1].click();
+        }, 150);
+    }, 300);
+    if (location.hash === "#fuseexec") setTimeout(() => {
+        const crysBefore = () => player.crystals;
+        openSmithTab("fusion");
+        setTimeout(() => {
+            document.querySelector('.fusion-pick[data-fuid="flail-base"]').click();
+            setTimeout(() => {
+                document.querySelector('.fusion-fodder[data-fuid="flail-f1"]').click();
+                setTimeout(() => {
+                    document.querySelector("[data-fstat]").click();
+                    setTimeout(() => {
+                        const c0 = crysBefore();
+                        const invBefore = player.inventory.equipment.length;
+                        const execBtn = Array.from(document.querySelectorAll("#smith-actions .smith-act")).filter(b => !b.disabled).pop();
+                        R2("fuse-exec-enabled", !!execBtn);
+                        if (execBtn) execBtn.click();
+                        setTimeout(() => {
+                            R2("crystals-deducted", c0 - player.crystals);
+                            R2("inv-shrunk", invBefore - player.inventory.equipment.length);
+                            const base = JSON.parse(player.inventory.equipment.find(s => s.includes("flail-base")));
+                            R2("base-fused", base && base.fused === true);
+                            R2("base-tier", base && base.tier);
+                            R2("base-stats", base && base.stats.map(s => JSON.stringify(s)).join(" "));
+                            renderR();
+                        }, 80);
+                    }, 80);
+                }, 80);
+            }, 80);
+        }, 80);
+    }, 300);
+});
+function R2(k, v) { note("FUSE-" + k, v); }
+setInterval(refreshBar, 800);
+
+// ---- self-driving reproduction tests (activated by #auto) ----
+const R = {};
+function note(k, v) { R[k] = v; renderR(); }
+function renderR() {
+    let el = document.getElementById("test-results");
+    if (!el) {
+        el = document.createElement("pre");
+        el.id = "test-results";
+        el.style.cssText = "position:fixed;top:0;right:0;z-index:99998;background:rgba(0,40,0,0.95);color:#9f9;font:11px monospace;padding:6px;max-width:46%;white-space:pre-wrap;margin:0";
+        document.body.appendChild(el);
+    }
+    el.textContent = "== REPRO RESULTS ==\n" + Object.entries(R).map(([k, v]) => k + ": " + (typeof v === "string" ? v : JSON.stringify(v))).join("\n") + "\nerrors: " + JSON.stringify(window.__errors);
+}
+function clickEl(el, label) { if (!el) { note("MISSING-" + label, true); return false; } el.click(); return true; }
+
+function runAutoTests() {
+    // --- T4: inventory rarity filter + fused badge (independent chain —
+    // runs after the smith tests settle; reforge/fusion in T1-T3 never
+    // change rarity counts, and #auto mode does not execute fusion) ---
+    setTimeout(() => {
+        try {
+            const dm = document.getElementById("defaultModal");
+            if (dm) { dm.style.display = "none"; dm.innerHTML = ""; }
+            openInventory();
+            setTimeout(() => {
+                const rows = () => document.querySelectorAll("#playerInventory .items").length;
+                note("T4-allCount", rows());
+                const rf = document.getElementById("rarity-filter");
+                note("T4-filterExists", !!rf);
+                note("T4-onchangeWired", !!(rf && rf.onchange));
+                if (!rf) { renderR(); return; }
+                rf.value = "Rare";
+                if (rf.onchange) rf.onchange(); else rf.dispatchEvent(new Event("change"));
+                setTimeout(() => {
+                    note("T4-rareCount", rows());
+                    rf.value = "Heirloom";
+                    rf.onchange();
+                    setTimeout(() => {
+                        note("T4-heirloomCount", rows());
+                        note("T4-fusedBadges", document.querySelectorAll("#playerInventory .fused-badge").length);
+                        note("T4-heirloomRowText", (document.querySelector("#playerInventory .items p") || {}).textContent || "none");
+                        rf.value = "";
+                        rf.onchange();
+                        setTimeout(() => {
+                            note("T4-resetCount", rows());
+                            // T5: sell-select-mode keeps the row (no reflow)
+                            // but hides the individual selects via visibility
+                            const row = document.querySelector(".inv-filter-row");
+                            const sm = document.getElementById("sell-select-mode");
+                            const rowH0 = row ? row.getBoundingClientRect().height : 0;
+                            if (sm) sm.click();
+                            setTimeout(() => {
+                                note("T5-rowStaysInSellMode", row ? getComputedStyle(row).display !== "none" : "no-row");
+                                note("T5-rowHeightStable", row ? Math.abs(row.getBoundingClientRect().height - rowH0) < 1 : "no-row");
+                                note("T5-selectsHidden", rf.style.visibility === "hidden");
+                                if (sm) sm.click();
+                                setTimeout(() => {
+                                    note("T5-selectsRestored", rf.style.visibility !== "hidden");
+                                    renderR();
+                                }, 60);
+                            }, 60);
+                        }, 60);
+                    }, 60);
+                }, 60);
+            }, 120);
+        } catch (e) { window.__errors.push("T4:" + e.message); renderR(); }
+    }, 2600);
+    // --- T1: fusion fodder cross-category contamination ---
+    openSmithTab("fusion");
+    setTimeout(() => {
+        const rows = Array.from(document.querySelectorAll(".fusion-pick"));
+        note("T1-baseChoices", rows.map(r => r.dataset.fuid));
+        const flailRow = rows.find(r => r.dataset.fuid === "flail-base");
+        if (!clickEl(flailRow, "flailRow")) return;
+        setTimeout(() => {
+            const fodder = Array.from(document.querySelectorAll(".fusion-fodder")).map(r => r.dataset.fuid);
+            note("T1-fodderShown", fodder);
+            note("T1-swordContaminated", fodder.includes("sword-r1"));
+            // --- T2: decimal display in stat pick labels ---
+            const f1 = document.querySelector('.fusion-fodder[data-fuid="flail-f1"]');
+            if (clickEl(f1, "f1fodder")) {
+                setTimeout(() => {
+                    const statBtns = Array.from(document.querySelectorAll("[data-fstat]")).map(b => b.textContent);
+                    note("T2-statLabels", statBtns);
+                    const actBtns = Array.from(document.querySelectorAll("#smith-actions .smith-act")).map(b => b.textContent.replace(/\s+/g, " ").slice(0, 30) + (b.disabled ? "[disabled]" : ""));
+                    note("T2-actionButtons", actBtns);
+                    const rows2 = document.querySelectorAll("#defaultModal .button-container").length;
+                    note("T2-buttonContainers", rows2);
+                    // --- T3: reforge two-step flow ---
+                    openSmithTab("reforge");
+                    setTimeout(() => {
+                        const picks = Array.from(document.querySelectorAll(".reforge-pick"));
+                        const armor = picks.find(r => r.dataset.fuid === "armor-1");
+                        if (!clickEl(armor, "armorRow")) return;
+                        setTimeout(() => {
+                            const cats = Array.from(document.querySelectorAll("[data-rf]"));
+                            note("T3-catCount", cats.length);
+                            note("T3-catDisabled", cats.filter(b => b.disabled).length + "/" + cats.length);
+                            // exec must exist but be disabled before selection
+                            const execBefore = Array.from(document.querySelectorAll("#smith-actions .smith-act")).map(b => b.textContent.slice(0, 20) + (b.disabled ? "[dis]" : "[ena]"));
+                            note("T3-execBeforeSelect", execBefore);
+                            const goldBefore = player.gold;
+                            // click a category — must SELECT only, not execute
+                            const target = cats.find(b => b.dataset.rf === "Helmet|Great Helm");
+                            if (!clickEl(target, "helmetCat")) return;
+                            setTimeout(() => {
+                                const itRaw = player.inventory.equipment.find(s => s.includes("armor-1"));
+                                const itMid = JSON.parse(itRaw);
+                                note("T3-afterCatClick-typeUnchanged", itMid.type === "Armor");
+                                note("T3-goldNotSpentYet", player.gold === goldBefore);
+                                const selOn = document.querySelector("[data-rf].on");
+                                note("T3-selectionHighlight", selOn ? selOn.dataset.rf : "none");
+                                // now click the exec button
+                                const actBtns2 = Array.from(document.querySelectorAll("#smith-actions .smith-act"));
+                                const execBtn = actBtns2.filter(b => !b.disabled).pop();
+                                note("T3-execFound", !!execBtn);
+                                if (!clickEl(execBtn, "reforgeExec")) return;
+                                setTimeout(() => {
+                                    const it = JSON.parse(player.inventory.equipment.find(s => s.includes("armor-1")));
+                                    note("T3-finalType", it.type + "/" + it.category);
+                                    note("T3-goldDelta", goldBefore - player.gold);
+                                    note("T3-reforgeWorked", it.type === "Helmet");
+                                    renderR();
+                                }, 60);
+                            }, 60);
+                        }, 60);
+                    }, 60);
+                }, 60);
+            }
+        }, 60);
+    }, 80);
+}
+</script>
+</body>
+</html>

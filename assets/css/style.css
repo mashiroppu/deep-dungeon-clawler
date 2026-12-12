@@ -176,6 +176,28 @@ main {
     text-shadow: 0 0 6px rgba(255, 215, 0, 0.6);
 }
 
+.fused-badge {
+    color: #e8a54b;
+    font-weight: bold;
+    font-size: 0.72rem;
+    margin-left: 0.3rem;
+    vertical-align: middle;
+    cursor: help;
+    white-space: nowrap;
+    text-shadow: 0 0 5px rgba(232, 165, 75, 0.45);
+}
+
+.fused-badge .eq-ic { width: 1em; height: 1em; margin-right: 0.15em; vertical-align: -0.12em; }
+
+#playerEquipment .eq-fused {
+    position: absolute;
+    bottom: 1px;
+    right: 3px;
+    font-size: 0.65em;
+    line-height: 1;
+    color: #e8a54b;
+}
+
 /* Combat Log */
 .logBox {
     margin: 0.5rem;
@@ -466,6 +488,14 @@ button:focus {
     align-items: center;
     padding: 0.4em 0.7em;
     gap: 0.3rem;
+}
+
+/* View-filter row: own row so the selects are never squeezed; they share the
+   row width evenly via the inventory-wide flex rule above */
+.inv-filter-row {
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding-top: 0;
 }
 
 .content .content-head i {

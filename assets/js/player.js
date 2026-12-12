@@ -334,6 +334,10 @@ const openInventory = () => {
     if (tagFilterElement) tagFilterElement.onchange = function () {
         showInventory();
     };
+    if (rarityFilterElement) rarityFilterElement.onchange = function () {
+        rarityFilterElement.className = rarityFilterElement.value;
+        showInventory();
+    };
     // Multi-select sell: toggle marks the mode; item clicks then collect uids
     if (sellSelectModeElement) sellSelectModeElement.onclick = function () {
         sfxOpen.play();
@@ -345,6 +349,7 @@ const openInventory = () => {
         sellRarityElement.disabled = sellSelectMode;
         sellRarityElement.style.visibility = sellSelectMode ? "hidden" : "";
         if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
+        if (rarityFilterElement) rarityFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
         updateSellSelectedLabel();
         showInventory();
     };
@@ -356,6 +361,7 @@ const openInventory = () => {
     sellRarityElement.disabled = sellSelectMode;
     sellRarityElement.style.visibility = sellSelectMode ? "hidden" : "";
     if (tagFilterElement) tagFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
+    if (rarityFilterElement) rarityFilterElement.style.visibility = sellSelectMode ? "hidden" : "";
     if (sellSelectModeElement) sellSelectModeElement.classList.toggle("on", sellSelectMode);
     updateSellSelectedLabel();
     // The modal was hidden during prior playerLoadStats() calls, so its

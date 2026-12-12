@@ -137,7 +137,7 @@
                     <button id="sell-all">Sell</button>
                     <button id="sell-select-mode" data-i18n="inv.select">Select</button>
                     <button id="equip-best" data-i18n="inv.equipBest">Best</button>
-                    <select id="sell-rarity">
+                    <select id="sell-rarity" data-i18n-title="inv.sellRarityTip" title="Rarity target of the Sell button (bulk sale)">
                         <option class="Common" value="Common">Common</option>
                         <option class="Uncommon" value="Uncommon">Uncommon</option>
                         <option class="Rare" value="Rare">Rare</option>
@@ -145,6 +145,17 @@
                         <option class="Legendary" value="Legendary">Legendary</option>
                         <option class="Heirloom" value="Heirloom">Heirloom</option>
                         <option class="Common" value="All">All</option>
+                    </select>
+                </div>
+                <div class="content-head inv-filter-row">
+                    <select id="rarity-filter">
+                        <option value="" data-i18n="inv.rarityFilterAll">Rarity: All</option>
+                        <option class="Common" value="Common">Common</option>
+                        <option class="Uncommon" value="Uncommon">Uncommon</option>
+                        <option class="Rare" value="Rare">Rare</option>
+                        <option class="Epic" value="Epic">Epic</option>
+                        <option class="Legendary" value="Legendary">Legendary</option>
+                        <option class="Heirloom" value="Heirloom">Heirloom</option>
                     </select>
                     <select id="tag-filter"></select>
                 </div>

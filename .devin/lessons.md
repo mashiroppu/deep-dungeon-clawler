@@ -1,9 +1,3 @@
-- 2026-12-03 [bug] 探索中に周回ボタンが開けない: イベント決定パネル中はshowReplayModalが無言拒否し、イベント高頻度で実質使用不可→combat中のみブロックに緩和、確定時に保留イベントを破棄
-- 2026-12-03 [browser_tab失敗] : Page preview:1d9ea49f-b12e-49a8-90a4-8b80ac133d84 has no guest The page is closed. Use tabs to list the pages.
-- 2026-12-04 [bug] ワード品が残らない: stashWardedItemsが死亡時のみ呼ばれ、Quit Run/セーブインポート時はprogressResetがinventoryごと消去→2箇所にstashWardedItems追加
-- 2026-12-03 [run_subagent失敗] : Subagent error: Client error: Protocol error (not_found): This model is no longer available for your account. Please switch to a different model.
-- 2026-12-04 [監査] パワー監査16件を一括修正: guardianBattleのstageBoss判定off-by-one(guardFloor化)、enterDungeon順序+pendingStartFloorクランプ+HUD更新、objectValidationにpersist引数で戦闘tick時のsaveData抑制、stopCombatTimers追加、cloudLoad全キー置換、salvage/loadoutモーダルのexploring整備、EFKキャンバス再親付け(reattach)。詳細はgit diff参照
-- 2026-12-04 [browser_tab失敗] : TypeError: Cannot set properties of null (setting 'supporterId')
 - 2026-12-04 [browser_tab失敗] : TypeError: Cannot read properties of undefined (reading 's_provoke')
 - 2026-12-04 [browser_tab失敗] : TypeError: Failed to execute 'getComputedStyle' on 'Window': parameter 1 is not of type 'Element'.
 - 2026-12-04 [browser_tab失敗] : ReferenceError: player is not defined
@@ -63,3 +57,7 @@
 - 2026-12-12 [bug] anticheat.jsがdistビルドから漏れ本番で404+renameGlobals分断で完全に無効だった → BUNDLE_FILESに追加して修正
 - 2026-12-12 [bug] パッチ適用でString.replaceのアンカーが2箇所にマッチし意図しない場所に挿入(echo ctx事件) → 教訓:パッチアンカーは必ず一意性を確認、挿入後は適用箇所を目視+計測で検証
 - 2026-12-12 [検証失敗] デバッグ計測の除去regexが行末の実コード(return;})まで消費しファイル破壊 → 教訓:計測は専用行に置き除去は行単位で。破壊時はgit checkoutでクリーン再適用が最速
+- 2026-12-12 [browser_tab失敗] : Page preview:0e210777-f283-4458-ba8b-69dde55f5763 has no guest The page is closed. Use tabs to list the pages.
+- 2026-12-12 [bug] インベントリのレアリティ絞り込みができない(ユーザー報告): sell-rarity selectは一括売却の対象選択専用で表示フィルタ機能は存在しなかった → 独立フィルタ行を新設。ドロップダウンの見た目と機能の不一致はバグとして報告される
+- 2026-12-12 [bug] UI行をdisplay:noneで消すとリスト全体がリフローし規約違反(design-critic指摘): モーダル内の行・要素を消す時は必ずvisibility:hiddenでスペース保持 — 高さのある行は特に顕著
+- 2026-12-12 [検証失敗] HTML部分置換で閉じタグ起点のold_stringを使い</select>が二重化(2連続で同じミス) → 教訓:HTML構造の移動系編集は開始タグから終了タグまで完全な要素単位で囲むか、編集後に必ずsed周辺確認

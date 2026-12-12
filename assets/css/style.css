@@ -3389,3 +3389,6 @@ body {
 .ward-stash-hint { margin: 0 0 0.25rem; font-size: 0.7rem; color: #8a8a8a; }
 .ward-stash-item { cursor: pointer; opacity: 0.9; }
 .ward-stash-item:hover { opacity: 1; filter: brightness(1.2); }
+
+/* auto-pilot armed state — matches the modal hint tone */
+.dset-armed { color: #7ec8e3; font-weight: bold; letter-spacing: 0.05em; }

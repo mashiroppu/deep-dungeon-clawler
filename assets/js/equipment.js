@@ -1342,7 +1342,7 @@ const sellSelected = (uids) => {
 // Scores every item by sell value (aggregates base stats + affixes), gives a
 // discount to weapons the class isn't proficient with, then fills each slot
 // with the highest-scoring candidate. Locked items are never moved.
-const equipBest = () => {
+const equipBest = (silent) => {
     const inv = player.inventory.equipment || [];
     const scoreOf = (it) => itemGold(it) * ((it.type === "Weapon" && !isProficientWeapon(it)) ? 0.8 : 1);
     const candidates = [];
@@ -1378,11 +1378,14 @@ const equipBest = () => {
     }
     player.equipped = newEquipped;
     player.inventory.equipment = restInv;
-    sfxEquip.play();
+    if (!silent) sfxEquip.play();
     playerLoadStats();
     saveData();
-    showInventory();
-    showEquipment();
+    // Silent (auto-pilot) runs skip the UI churn unless the panel is open
+    if (!silent || (typeof inventoryOpen !== "undefined" && inventoryOpen)) {
+        showInventory();
+        showEquipment();
+    }
 };
 
 // ===== Auto-salvage settings modal (inventory ⚙ button) =====

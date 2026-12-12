@@ -210,6 +210,8 @@ const abilityResetAll = () => {
 let _abPower = 1;
 // Auto-cast pacing: the last auto-fired cast time (cadence = BAL.auto.castMs)
 let _autoCastAt = 0;
+// Round-robin cursor: id of the ability the auto pilot cast most recently
+let _autoCastLastId = null;
 // Auto-explore: at a fixed cadence pick ONE ready ability at random and cast
 // it — not "the instant anything readies", so the auto pilot paces itself
 // like a player would. Ally-cast abilities go to whichever of
@@ -220,9 +222,20 @@ const autoCast = (now) => {
     if (!player.inCombat || enemyDead || playerDead) return;
     if (combatSpeed() <= 0) return; // battle speed 0 freezes combat time — don't burn charges
     if (now - _autoCastAt < _castMs * 0.9) return; // 0.9 tolerance: timer jitter must not skip a cycle
-    const ready = equippedAbilities().filter(a => abilityReady(a.id));
+    const order = equippedAbilities();
+    const ready = order.filter(a => abilityReady(a.id));
     if (!ready.length) return;
-    const a = ready[Math.floor(Math.random() * ready.length)];
+    // Rotate strictly left-to-right in bar order: the next cast is the first
+    // ready ability AFTER the previously cast one — the same ability can
+    // never fire twice in a row while any other is ready.
+    let a = ready[0];
+    const startIdx = order.findIndex(x => x.id === _autoCastLastId);
+    if (startIdx >= 0) {
+        for (let k = 1; k <= order.length; k++) {
+            const cand = order[(startIdx + k) % order.length];
+            if (ready.includes(cand)) { a = cand; break; }
+        }
+    }
     let tgt = "player";
     if (a.ally && supporterAlive()) {
         const s = supporterCurrent();
@@ -232,6 +245,7 @@ const autoCast = (now) => {
     }
     useAbility(a.id, tgt);
     _autoCastAt = now;
+    _autoCastLastId = a.id;
 };
 // Charge regen tick + ability bar UI refresh
 setInterval(() => {

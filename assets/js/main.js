@@ -1719,6 +1719,12 @@ const objectValidation = (persist = true) => {
     if (!player.salvage || typeof player.salvage !== "object") {
         player.salvage = { rarityMax: 0, keepAffixes: [], keepLvl: 0, sellAffixes: [] };
     }
+    if (!player.autoPilot || typeof player.autoPilot !== "object") {
+        player.autoPilot = { armed: false, lastBuy: "", equipIn: 60 };
+    }
+    player.autoPilot.armed = !!player.autoPilot.armed;
+    if (typeof player.autoPilot.lastBuy !== "string") player.autoPilot.lastBuy = "";
+    player.autoPilot.equipIn = Math.max(1, Math.floor(Number(player.autoPilot.equipIn) || 60));
     if (player.tempStats == undefined || typeof player.tempStats !== "object") {
         player.tempStats = {};
     }

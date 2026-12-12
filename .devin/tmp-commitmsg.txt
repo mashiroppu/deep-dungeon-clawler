@@ -1,0 +1,20 @@
+auto-pilot rescue system + round-robin auto-cast
+
+- classes.js: auto-cast picks abilities left-to-right in bar order
+  (cursor after the previously cast one) instead of random — the same
+  ability can never fire twice in a row while any other is ready
+- dungeon.js: auto-pilot arm purchase (50 gems, max 1/day) in the
+  dungeon settings modal; while armed, autoPilotRescueCheck (250ms)
+  force-flees combat below 30% hp ignoring the 60s gate, retreats one
+  floor and keeps auto-exploring — consuming the arm. Every 60 active
+  seconds the pilot runs equipBest silently
+- equipment.js: equipBest(silent) skips sfx and UI churn unless the
+  inventory is open; grace window after auto-equip so a hpMax-shrinking
+  swap cannot consume the rescue arm
+- main.js: objectValidation defaults for player.autoPilot
+- tests: Test 12 pins exact bar-order rotation, Test 13 covers purchase
+  gates + rescue fire/consume/retreat — test_auto 54 assertions green
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>

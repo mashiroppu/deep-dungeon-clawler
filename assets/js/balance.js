@@ -265,9 +265,12 @@ const BALANCE = {
     // ===== オート探索 =====
     //   plans : 前払い時間パック(min=付与分数 cost=消費クリスタル)
     //           実働時間のみ消費・ポーズ中は止まる。残り0でオート停止
-    //   castMs : オートアビリティの発射間隔ms（1秒に1個・ランダム選出）
+    //   castMs : オートアビリティの発射間隔ms（左から順にローテーション選出）
     //   pressDelayMs : 選択パネルが出てからオートが押すまでの最低待機ms
     //   enemyBoostPct : オート探索ONの間、敵のHP/ATK/DEFを+%（全計算後の最終乗算）
+    // Auto-pilot: paid rescue+auto-gear system — cost per arm, one arm
+    // per day, consumed when the rescue fires once
+    autoPilot: { cost: 50, fleeHpPct: 30, equipSec: 60, checkMs: 250 },
     // ===== ワード（クリスタルで装備を死亡保護） =====
     //   affixBoostPct : ワード済み装備の通常アフィックス値を+%補正（superは対象外）
     ward: { affixBoostPct: 25 },

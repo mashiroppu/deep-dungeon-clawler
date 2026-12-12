@@ -1,7 +1,4 @@
-const playerNameElement = document.querySelector('#player-name');
-const playerLvlElement = document.querySelector('#player-lvl');
 const playerHpElement = document.querySelector('#player-hp');
-const playerCombatHpElement = document.querySelector('#player-hp-battle');
 const playerAtkElement = document.querySelector('#player-atk');
 const playerNatkElement = document.querySelector('#player-natk');
 const playerDefElement = document.querySelector('#player-def');
@@ -12,7 +9,6 @@ const playerCdmgElement = document.querySelector('#player-cdmg');
 const playerThornsElement = document.querySelector('#player-thorns');
 const playerDodgeElement = document.querySelector('#player-dodge');
 const defaultModalElement = document.querySelector('#defaultModal');
-const confirmationModalElement = document.querySelector('#confirmationModal');
 const sellAllElement = document.querySelector("#sell-all");
 const sellRarityElement = document.querySelector('#sell-rarity');
 const salvageCfgElement = document.querySelector("#salvage-cfg");

@@ -24,7 +24,6 @@ let bgmBattleGuardian;
 // SFX
 let sfxEncounter;
 let sfxCombatEnd;
-let sfxEnemyDeath;
 let sfxAttack;
 let sfxLvlUp;
 let sfxConfirm;

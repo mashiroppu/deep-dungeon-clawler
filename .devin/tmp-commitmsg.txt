@@ -1,14 +1,11 @@
-echo recasts the full ability, proc-pop visibility overhaul
+dead code removal: debug debris files, unused css/symbols/markup
 
-Echo was a fake: only the damage number re-rolled. Now, when echo procs
-during an ability cast, the ability ITSELF fires again for free 160ms later
-— sfx, fx list, mech, visuals and log all replay (no charge/cd/hate cost).
-One roll per cast, consumed at the first landed hit even on failure, so
-multi-hit abilities get no retry inflation. Echo-of-echo is structurally
-impossible (_echoRecasting). Normal attacks keep the old damage re-strike.
-ctx/abPower state is try/finally-hardened against mid-cast exceptions.
-
-Super-affix proc pops were invisible in the damage-number flood (0.85em,
-plain shadow, z2). Now 1.3rem/900 weight with a heavy black outline +
-currentColor glow, dedicated punch-in animation, z6 — verified visually
-in the css playground against the old design.
+Verified-unreferenced removals (grep-verified across html/js/tests/CI/build):
+- repro_curse.js, tmp-auto-debug.js, verify_knobs2/3.js, verify_nobal.js
+  (debug debris at repo root — the first two were even leaking into dist/)
+- assets/css/dungeon.css (never linked)
+- elements.js: playerNameElement/playerLvlElement/playerCombatHpElement/
+  confirmationModalElement (unused globals; combatHp is shadowed locally)
+- index.html: unused #confirmationModal markup
+- i18n.js getLang, equipment.js SUPER_AFFIX_LABEL, music.js sfxEnemyDeath
+  (all zero-reference declarations)

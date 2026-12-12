@@ -3,7 +3,6 @@
 // setLang("en" | "ja") persists the choice to localStorage ("gameLang").
 
 let LANG = localStorage.getItem("gameLang") || "en";
-const getLang = () => LANG;
 const setLang = (l) => {
     LANG = (l === "ja") ? "ja" : "en";
     localStorage.setItem("gameLang", LANG);

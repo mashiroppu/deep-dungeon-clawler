@@ -160,7 +160,6 @@ const SUPER_AFFIXES = [
     { key: "saSanctuary",  label: "HALO" },       // sanctuary triggers every 5s in combat
 ];
 const SUPER_AFFIX_KEYS = new Set(SUPER_AFFIXES.map(a => a.key));
-const SUPER_AFFIX_LABEL = Object.fromEntries(SUPER_AFFIXES.map(a => [a.key, a.label]));
 // balance.js overrides: BAL.affixRanges.<key> = { min?, max?, w? } — unlisted
 // keys keep the defaults above. pair affixes (trialRegen) can be overridden too.
 const _BAL_AFFIX = (typeof BAL !== "undefined" && BAL.affixRanges) || {};

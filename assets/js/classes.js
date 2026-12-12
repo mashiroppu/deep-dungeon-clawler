@@ -336,7 +336,7 @@ const spawnProcPop = (key, side = "enemy") => {
     el.textContent = t("proc." + key);
     el.style.left = (25 + Math.random() * 45) + "%";
     c.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 900);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1400);
 };
 
 // Hate pinned at 100 by the MAGNET super affix — every hate write routes here.
@@ -655,24 +655,39 @@ const dealPlayerDamage = ({ mult = 1, defScale = 1, ap = 1, normal = false, hitF
         if (typeof sfxCleave !== "undefined" && sfxCleave) sfxCleave.play();
         dealPlayerDamage({ mult: 2.6, hitFx: "ability" });
     }
-    // ECHO: the whole damage instance strikes again, re-rolled independently
-    // through this same engine. echo=true hits skip stack building, per-attack
-    // costs, proc chains and the echo roll itself (no echo-of-echo). On-damage
-    // heals (vamp/siphon/critHeal) and boss thorns DO apply — they react to the hit.
-    if (!echo && !out.dodged && damage > 0 && enemy.stats.hp > 0) {
+    // ECHO: ability casts re-fire the whole ability for free (see
+    // echoRecastAbility); normal attacks re-strike the damage instance only.
+    // echo=true hits skip stack building, per-attack costs, proc chains and
+    // the echo roll itself. On-damage heals (vamp/siphon/critHeal) and boss
+    // thorns DO apply — they react to the hit.
+    if (!echo && !_echoRecasting && !out.dodged && damage > 0 && enemy.stats.hp > 0) {
         const echoPct = (player.equippedStats && player.equippedStats.echo) || 0;
-        if (echoPct > 0 && Math.random() * 100 < echoPct) {
-            addCombatLog(tParams("cb.echo", { name: player.name }));
-            const echoTarget = enemy;
-            const strikeEcho = () => {
-                if (!player.inCombat || enemyDead || !enemy || !enemy.stats || enemy.stats.hp <= 0 || enemy !== echoTarget) return;
-                if (combatSpeed() <= 0) {
-                    setTimeout(strikeEcho, 100);
-                    return;
+        if (echoPct > 0) {
+            if (_castEchoCtx && !_castEchoCtx.rolled) {
+                // Ability echo — exactly one roll per cast, taken at the first
+                // landed damage instance and CONSUMED either way (multi-hit
+                // abilities get no retries). On success the ability itself
+                // fires again for free after a beat, full payload replayed.
+                _castEchoCtx.rolled = true;
+                if (Math.random() * 100 < echoPct) {
+                    addCombatLog(tParams("cb.echo", { name: player.name }));
+                    const rc = _castEchoCtx;
+                    setTimeout(() => echoRecastAbility(rc.id, rc.target, rc.ap), 160);
                 }
-                dealPlayerDamage({ mult, defScale, ap, normal, hitFx, echo: true });
-            };
-            setTimeout(strikeEcho, 160);
+            } else if (!_castEchoCtx && Math.random() * 100 < echoPct) {
+                // Normal-attack echo — the damage instance strikes again.
+                addCombatLog(tParams("cb.echo", { name: player.name }));
+                const echoTarget = enemy;
+                const strikeEcho = () => {
+                    if (!player.inCombat || enemyDead || !enemy || !enemy.stats || enemy.stats.hp <= 0 || enemy !== echoTarget) return;
+                    if (combatSpeed() <= 0) {
+                        setTimeout(strikeEcho, 100);
+                        return;
+                    }
+                    dealPlayerDamage({ mult, defScale, ap, normal, hitFx, echo: true });
+                };
+                setTimeout(strikeEcho, 160);
+            }
         }
     }
     hpValidation();
@@ -900,6 +915,44 @@ const ABILITY_MECHS = {
     },
 };
 
+// ---- ECHO recast machinery ----
+// Echo on an ABILITY cast re-fires the ability itself for free: full fx list,
+// mech, sfx, visuals and log replay — only the charge/cooldown/hate costs are
+// skipped. _castEchoCtx links a damage instance back to the cast that caused
+// it (null during normal attacks). _echoRecasting suppresses echo rolls during
+// a recast, making echo-of-echo structurally impossible.
+let _castEchoCtx = null;
+let _echoRecasting = false;
+const echoRecastAbility = (id, target, ap) => {
+    if (!player.inCombat || enemyDead || !enemy || !enemy.stats || enemy.stats.hp <= 0) return;
+    if (combatSpeed() <= 0) {
+        setTimeout(() => echoRecastAbility(id, target, ap), 100);
+        return;
+    }
+    const a = ABILITIES[id];
+    if (!a) return;
+    _echoRecasting = true;
+    _abPower = ap;
+    try {
+        const mScale = (m) => 1 + (m - 1) * ap;
+        (ABILITY_SFX[id] ? ABILITY_SFX[id]() : sfxAbility).play();
+        runAbilityFx(a, ap, mScale, target);
+        if (a.mech) ABILITY_MECHS[a.mech](a, ap, mScale);
+        if (a.fxPlay) playAbilityFx(id, target);
+        if (a.logT) {
+            addCombatLog(tParams(a.logT, {
+                name: a.logWho === "e" ? enemy.name : player.name,
+                s: nFormatter((target === "supporter" && supporterAlive()) ? ((supporterCurrent() || {}).shield || 0) : (player.shield || 0)),
+            }));
+        }
+    } finally {
+        _abPower = 1;
+        _echoRecasting = false;
+    }
+    restartCssAnim(document.querySelector(`#ability-bar [data-ab="${id}"]`), "ability-cast");
+    playerLoadStats();
+};
+
 const useAbility = (id, target = "player") => {
     const a = ABILITIES[id];
     if (!a || !player.inCombat || enemyDead) return;
@@ -923,8 +976,14 @@ const useAbility = (id, target = "player") => {
     const mScale = (m) => 1 + (m - 1) * ap;
 
     (ABILITY_SFX[id] ? ABILITY_SFX[id]() : sfxAbility).play();
-    runAbilityFx(a, ap, mScale, target);
-    if (a.mech) ABILITY_MECHS[a.mech](a, ap, mScale);
+    _castEchoCtx = { id, target, ap, rolled: false };
+    try {
+        runAbilityFx(a, ap, mScale, target);
+        if (a.mech) ABILITY_MECHS[a.mech](a, ap, mScale);
+    } finally {
+        _castEchoCtx = null;
+        _abPower = 1;
+    }
     if (a.fxPlay) playAbilityFx(id, target);
     if (a.logT) {
         addCombatLog(tParams(a.logT, {

@@ -966,16 +966,32 @@ header button i {
    shift layout; auto-removed after the animation. */
 .proc-pop {
     position: absolute;
-    bottom: 0;
-    font-size: 0.85em;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-    animation: dmg-numbers 0.85s forwards;
-    -webkit-animation: dmg-numbers 0.85s forwards;
+    bottom: 0.35rem;
+    font-family: 'DotGothic16', 'MS Gothic', monospace;
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    /* heavy black outline + glow in the proc's own color — readable even
+       when overlapping big damage numbers */
+    text-shadow:
+        2px 2px 0 #000, -2px -2px 0 #000,
+        2px -2px 0 #000, -2px 2px 0 #000,
+        0 0 4px #000,
+        0 0 14px currentColor;
+    animation: proc-pop-rise 1.3s forwards;
+    -webkit-animation: proc-pop-rise 1.3s forwards;
     pointer-events: none;
-    z-index: 2;
+    z-index: 6;
     white-space: nowrap;
+}
+/* punch-in scale, hold, then rise & fade — deliberately distinct from the
+   plain damage-number float so procs read as events, not numbers */
+@keyframes proc-pop-rise {
+    0%   { opacity: 0; transform: translateY(0.5rem) scale(0.55); }
+    12%  { opacity: 1; transform: translateY(0) scale(1.22); }
+    22%  { transform: translateY(-0.25rem) scale(1); }
+    68%  { opacity: 1; transform: translateY(-1.1rem) scale(1); }
+    100% { opacity: 0; transform: translateY(-2.6rem) scale(0.95); }
 }
 .proc-side-player { bottom: -1.2rem; }
 .proc-poison    { color: #7dd35f; }

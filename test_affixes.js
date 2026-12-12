@@ -92,7 +92,8 @@ src += `
     get AFFIX_COUNT() { return AFFIX_COUNT; },
     rollAffixes, applyEquipmentStats, enemyAttack, setVolume, generateRandomEnemy, dealPlayerDamage,
     combatSecondTick, abilityMaxUses, playerCritRate, spawnDamageNumber, hateWrite, abilityFxIsSupport,
-    goblinEvent, goblinEscape, createEquipment,
+    goblinEvent, goblinEscape, createEquipment, useAbility,
+    get combatBacklog() { return combatBacklog; },
     itemHasSuperAffix, saDustHtml,
     warhornPct, warhornNext, warhornPicks, addCrystals,
     get combatSeconds() { return combatSeconds; },
@@ -1058,6 +1059,122 @@ console.log("Test 34: ability FX sheets — every sheet path exists, supporter F
     const ssrc34 = require("fs").readFileSync(require("path").join(__dirname, "assets/js/supporter.js"), "utf8");
     ok(/playAbilityFx\(id, target\)/.test(ssrc34), "supporter casts fire playAbilityFx");
 }
-console.log(`\nPASS: ${passed} assertions`);
-T.stopTimers();
-process.exit(0);
+// ---------- ECHO: ability casts re-fire the whole ability for free ----------
+// Noise-immune measurement design: the player auto-attack chain is killed
+// before each scenario (it only reschedules while inCombat, and nothing but
+// startCombat restarts it), then assertions count exact combat-log lines
+// instead of hp deltas — stray damage cannot corrupt log counts.
+console.log("Test 35: echo recasts full ability (dmg+debuff), skips costs, no echo-of-echo");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const countLogs = (frag) => T.combatBacklog.filter((x) => typeof x === "string" && x.includes(frag)).length;
+const ECHO_FRAG = "strikes again";   // cb.echo en template fragment
+const SNARE_FRAG = "time slows";     // cb.ab.timeSlows en template fragment
+const killAttackChain = async () => {
+    player.inCombat = false;
+    await sleep(700); // any in-flight chain step fires/expired without rescheduling
+};
+(async () => {
+    const savedStats = player.equippedStats;
+    try {
+        T.stopTimers();
+        await killAttackChain();
+        player.stats.hp = player.stats.hpMax = 1e9;
+        if (T.playerDead) T.playerDead = false;
+        T.enemyDead = false;
+        T.generateRandomEnemy();
+        T.enemy.stats.hp = T.enemy.stats.hpMax = 1e9;
+        T.enemy.stats.def = 0;
+        T.enemy.combatDebuffs = [];
+        player.equippedStats = { echo: 100 };
+        player.abilityCharges = {}; player.abilityCds = {}; player.abilityRecs = {};
+        player.inCombat = true;
+        const usesBefore = T.abilityMaxUses("temporal_snare");
+        const snareLogs0 = countLogs(SNARE_FRAG);
+        const echoLogs0 = countLogs(ECHO_FRAG);
+
+        T.useAbility("temporal_snare");
+        ok(T.enemy.combatDebuffs.length === 1, "cast applied 1 atkSpd debuff, got " + T.enemy.combatDebuffs.length);
+        ok(player.abilityCharges.temporal_snare === usesBefore - 1, "cast consumed exactly 1 charge");
+        ok(countLogs(SNARE_FRAG) === snareLogs0 + 1, "cast logged its ability line once");
+
+        await sleep(340); // echo beat is 160ms — the recast must have landed
+        ok(T.enemy.combatDebuffs.length === 2, "echo recast re-applied the debuff (FULL recast, not damage-only) — got " + T.enemy.combatDebuffs.length);
+        ok(countLogs(SNARE_FRAG) === snareLogs0 + 2, "ability log fired twice — the ability itself re-cast (got " + (countLogs(SNARE_FRAG) - snareLogs0) + ")");
+        ok(countLogs(ECHO_FRAG) === echoLogs0 + 1, "exactly one echo proc logged");
+        ok(player.abilityCharges.temporal_snare === usesBefore - 1, "echo recast consumed NO charge");
+
+        await sleep(600); // nothing more may fire — echo-of-echo is impossible
+        ok(countLogs(SNARE_FRAG) === snareLogs0 + 2, "no third cast — echo-of-echo impossible");
+        ok(T.enemy.combatDebuffs.length === 2, "no third debuff either");
+    } finally {
+        player.equippedStats = savedStats;
+        player.inCombat = false;
+    }
+
+    // ---------- one roll per cast: failed first roll is not retried on later hits ----------
+    console.log("Test 35b: multi-hit echo roll consumed at first landed hit, success or fail");
+    try {
+        await killAttackChain();
+        player.stats.hp = player.stats.hpMax = 1e9;
+        T.enemyDead = false;
+        T.generateRandomEnemy();
+        T.enemy.stats.hp = T.enemy.stats.hpMax = 1e9;
+        T.enemy.stats.def = 0;
+        T.enemy.combatDebuffs = [];
+        player.equippedStats = { echo: 50 };
+        player.abilityCharges = {}; player.abilityCds = {}; player.abilityRecs = {};
+        player.inCombat = true;
+        // thousand_cuts lands 7 synchronous hits inside one cast. Randomness
+        // scripted: first roll fails (0.99*100=99 >= 50), every later roll
+        // would succeed (0.0) — so a recast appearing means the cast retried.
+        // each hit consumes 2 randoms before its echo roll (damage variance,
+        // then crit) — so hit 1 rolls echo on call #3. Script: calls 1-2 pass
+        // through as 0, call 3 fails the echo roll (99 >= 50), every later
+        // call is 0 — a value that WOULD succeed if hits 2-7 ever re-rolled.
+        const rand = Math.random;
+        let callN = 0;
+        Math.random = () => { callN++; return callN === 3 ? 0.99 : 0; };
+        const echoLogs0 = countLogs(ECHO_FRAG);
+        try {
+            T.useAbility("thousand_cuts");
+        } finally { Math.random = rand; }
+        await sleep(340);
+        ok(countLogs(ECHO_FRAG) === echoLogs0, "failed first roll consumed the cast's only roll — no retry on hits 2-7");
+    } finally {
+        player.equippedStats = savedStats;
+        player.inCombat = false;
+    }
+
+    // ---------- normal-attack echo still re-strikes damage only ----------
+    console.log("Test 36: normal attack echo re-strikes damage, no ability payload");
+    try {
+        await killAttackChain();
+        player.stats.hp = player.stats.hpMax = 1e9;
+        T.enemyDead = false;
+        T.generateRandomEnemy();
+        T.enemy.stats.hp = T.enemy.stats.hpMax = 1e9;
+        T.enemy.stats.def = 0;
+        T.enemy.combatDebuffs = [];
+        player.equippedStats = { echo: 100 };
+        player.inCombat = true;
+        const echoLogs0 = countLogs(ECHO_FRAG);
+        const snareLogs0 = countLogs(SNARE_FRAG);
+        const hp0 = T.enemy.stats.hp;
+        T.dealPlayerDamage({ mult: 1, normal: true });
+        const lossHit = hp0 - T.enemy.stats.hp;
+        ok(lossHit > 0, "normal hit dealt damage");
+        await sleep(340);
+        const lossTotal = hp0 - T.enemy.stats.hp;
+        ok(countLogs(ECHO_FRAG) === echoLogs0 + 1, "normal-attack echo procced exactly once");
+        ok(lossTotal > lossHit * 1.6, "echo re-struck for a second damage instance (" + lossHit + " -> " + lossTotal + ")");
+        ok(countLogs(SNARE_FRAG) === snareLogs0, "no ability payload recast on a normal-attack echo");
+        ok(T.enemy.combatDebuffs.length === 0, "no debuffs appeared");
+    } finally {
+        player.equippedStats = savedStats;
+        player.inCombat = false;
+    }
+
+    console.log(`\nPASS: ${passed} assertions`);
+    T.stopTimers();
+    process.exit(0);
+})();

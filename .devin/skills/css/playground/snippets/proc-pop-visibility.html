@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="_base.css">
+<style>
+    body { padding: 1rem; background: radial-gradient(120% 90% at 50% 0%, #1c1c30, #0b0b12 55%, #05050a); }
+    .cell { width: 26rem; }
+    .demo-panel { padding: .7rem; }
+    /* combat-scene mock: dark panel, damage numbers flooding, proc pops on top.
+       animations frozen mid-flight with negative delay + paused so a static
+       screenshot captures the "live" look. */
+    .scene {
+        position: relative;
+        height: 12rem;
+        background: linear-gradient(180deg, #23233a 0%, #12121e 100%);
+        border: 1px solid #3a3a55;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .scene .dmg-container { position: absolute; inset: auto 0 0 0; height: 100%; }
+    .frozen { animation-play-state: paused !important; }
+</style>
+</head>
+<body>
+<div class="row" style="display:flex;gap:1rem;">
+<div class="cell">
+    <div class="demo-panel">
+        <h3>proc-pop visibility — frozen mid-animation (new design)</h3>
+        <div class="scene">
+            <div class="dmg-container">
+                <!-- damage-number flood, frozen near full opacity -->
+                <p class="dmg-numbers frozen" style="left:20%;animation-delay:-0.1s">5,369</p>
+                <p class="dmg-numbers frozen" style="left:55%;animation-delay:-0.25s">10,269</p>
+                <p class="dmg-numbers frozen" style="left:38%;animation-delay:-0.05s">2,866</p>
+                <p class="dmg-numbers frozen" style="left:70%;animation-delay:-0.35s">1,204</p>
+                <!-- proc pops frozen at their peak visibility -->
+                <p class="proc-pop proc-cleave frozen" style="left:22%;animation-delay:-0.25s">CLEAVE!</p>
+                <p class="proc-pop proc-poison frozen" style="left:52%;animation-delay:-0.4s">POISON</p>
+                <p class="proc-pop proc-charge frozen" style="left:66%;animation-delay:-0.15s">CHARGE</p>
+            </div>
+        </div>
+        <h3 style="margin-top:.8rem">old design for comparison (font .85em / plain shadow / z2)</h3>
+        <div class="scene">
+            <div class="dmg-container">
+                <p class="dmg-numbers frozen" style="left:20%;animation-delay:-0.1s">5,369</p>
+                <p class="dmg-numbers frozen" style="left:55%;animation-delay:-0.25s">10,269</p>
+                <p class="dmg-numbers frozen" style="left:38%;animation-delay:-0.05s">2,866</p>
+                <p class="dmg-numbers frozen" style="left:70%;animation-delay:-0.35s">1,204</p>
+                <!-- old-spec replicas -->
+                <p class="frozen" style="position:absolute;bottom:0;left:22%;font-size:.85em;font-weight:700;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.9);color:#ff8c5a;z-index:2;white-space:nowrap;margin:0">CLEAVE!</p>
+                <p class="frozen" style="position:absolute;bottom:0;left:52%;font-size:.85em;font-weight:700;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.9);color:#7dd35f;z-index:2;white-space:nowrap;margin:0">POISON</p>
+                <p class="frozen" style="position:absolute;bottom:0;left:66%;font-size:.85em;font-weight:700;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.9);color:#ffd76e;z-index:2;white-space:nowrap;margin:0">CHARGE</p>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+</body>
+</html>

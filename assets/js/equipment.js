@@ -227,7 +227,8 @@ const SPECIAL_AFFIX_KEYS = new Set(["burst", "fullHpDmg", "lowHpDmg", "attackInv
 const AFFIX_COUNT = Object.assign({ Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 }, gearStatsCfg().affixCount);
 const STAT_LINE_LABEL = { hp: "HP", atk: "ATK", def: "DEF", atkSpd: "ATK.SPD", vamp: "VAMP", critRate: "C.RATE", critDmg: "C.DMG", hpPct: "HP", atkPct: "ATK", defPct: "DEF", penPct: "PEN", thorns: "THORN", dodge: "DODGE", acc: "ACC", goldFind: "G.FIND", expFind: "E.FIND", cdr: "CDR", abUse: "AB.USE", abRegen: "A.REC", abDmg: "A.DMG", burst: "BURST", fullHpDmg: "PRIDE", lowHpDmg: "BERSERK", attackInvuln: "PHASE", hpTradeDmg: "TRIAL", hpRegen: "REGEN", trialRegen: "REGEN", bloodOath: "OATH", normAtkPct: "N.ATK", opener: "OPNR", siphon: "SIPHON", flourish: "FLRSH", hunterMark: "MARK", critHeal: "C.HEAL", thornViper: "VIPER", vampThorns: "VTHRN", healSurge: "SURGE", warded75: "WARD", fury75: "FURY", rapidRegen: "RAPID", vengeance: "VENGE", bleeder: "BLEED", hateGain: "HATE+", hateDmg: "GRUDGE", slow: "SLOW", echo: "ECHO", resonate: "RSON", guard: "GUARD", critGuard: "C.GRD", itemFind: "I.FIND", poison: "POISON", moody: "MOODY", chargeBrake: "CHARGE", startDash: "DASH", decoy: "DECOY", muscleHead: "MUSCLE", muscleHeadTaken: "FRAGILE", durability: "DURA", saHealShare: "LIFELINK", saAbUse: "OVERSTOCK", saDmgUp: "SLAY", saDmgDown: "BULWARK", saSupRevenge: "REVENGE", saSplitHit: "BARRAGE", saSlowPower: "CANNON", saHpGuard: "FORTITUDE", saCleave: "CLEAVER", saHateFix: "MAGNET", saQuickFlee: "ESCAPE", saCritFull: "DEADEYE", saGemDrop: "FORTUNE", saGemPower: "GREED", saGemKill: "EXECUTOR", saSpdOver: "OVERDRIVE", saSanctuary: "HALO", saWarcryRally: "RALLY", saHolyStrike: "DIVINITY", saThornCrit: "THORNLORD", overcrit: "OCRIT", allIn: "ALLIN", guardian: "GRDN", trench: "TRNCH", steadyhand: "STDY", critbleed: "CBLED", shieldover: "OVSH", entropy: "ENTRP", delver: "DELVE", recast: "RCAST", safeguard: "SFGD" };
 const PCT_STATS = new Set(["atkSpd", "vamp", "critRate", "critDmg", "hpPct", "atkPct", "defPct", "penPct", "thorns", "dodge", "acc", "goldFind", "expFind", "cdr", "abRegen", "abDmg", "fullHpDmg", "lowHpDmg", "hpTradeDmg", "hpRegen", "trialRegen", "bloodOath", "normAtkPct", "secretAtk", "opener", "siphon", "flourish", "hunterMark", "critHeal", "thornViper", "vampThorns", "healSurge", "warded75", "fury75", "rapidRegen", "vengeance", "bleeder", "hateGain", "hateDmg", "slow", "echo", "resonate", "guard", "critGuard", "itemFind", "poison", "moody", "chargeBrake", "startDash", "muscleHead", "muscleHeadTaken", "durability", "overcrit", "allIn", "guardian", "trench", "steadyhand", "critbleed", "shieldover", "entropy", "delver", "recast", "safeguard"]);
-// Ward affix boost: a warded item's NORMAL affix lines count stronger.
+// Ward affix boost: a warded item's affix lines count stronger — normal AND
+// special alike; only super affixes are excluded.
 // Compute-time only — the item itself is never mutated, so unwarding or a
 // knob change reverts cleanly and nothing can double-apply.
 const wardAffixBoostPct = () => ((typeof BAL !== "undefined" && BAL.ward) || {}).affixBoostPct ?? 25;
@@ -1133,38 +1134,48 @@ const popEquippedSlot = (type) => {
     restartCssAnim(btn, "equip-slot-pop");
 };
 
-// Equipment level-up (crystals): each purchase raises the item's own Lv. by a
-// percentage of its current level, and its stats are recalculated with the same
-// level-scaling formula used at generation: value ∝ (1 + (enemyScaling-1) * lvl).
-// Bonus levels = how far item.lvl sits above its original level (lvBase).
-// Legacy interim saves used upgLvl/rank counters instead.
+// Legacy crystal level-ups raised the item's own Lv and rescaled base stats.
+// The system was replaced by per-line crystal enhancement (see levelUpItem):
+// item levels no longer grow, but already-enhanced legacy items keep their
+// baked-in stats. itemLvBonus survives purely so the smith badge can still
+// show how many bonus levels a LEGACY item carries.
 const itemLvBonus = (item) => item.lvBase != null ? item.lvl - item.lvBase : (item.upgLvl ?? item.rank ?? 0);
 
-// Rescale an item's base stats from oldLvl to its current item.lvl.
-// Affixes are flat proc effects and are not level-scaled, so they are skipped.
-const rescaleItemStats = (item, oldLvl) => {
-    const s = gearScaling();
-    const ratio = (1 + (s - 1) * item.lvl) / (1 + (s - 1) * oldLvl);
-    if (ratio === 1) return;
-    const affixCount = (item.affixes || []).length;
-    // Fusion-imported lines are flat transfers and never rescale (spec) —
-    // they sit between the true base lines and the affix zone.
-    const baseCount = item.stats.length - affixCount - (item.fusedStats || 0);
-    for (let i = 0; i < baseCount; i++) {
-        for (const k in item.stats[i]) {
-            // C.DMG is level-independent by design (fixed roll band), so
-            // enhancement only re-clamps it into the band instead of scaling.
-            if (k === "critDmg") {
-                const _cdr = critDmgRollRange();
-                const cv = Number(item.stats[i][k]);
-                item.stats[i][k] = Number.isFinite(cv) ? Math.min(_cdr.max, Math.max(_cdr.min, cv)) : _cdr.min;
-                continue;
-            }
-            const v = item.stats[i][k] * ratio;
-            item.stats[i][k] = PCT_STATS.has(k) ? Number(v.toFixed(2)) : Math.round(v);
-        }
+// Crystal enhancement target pool: every stat line EXCEPT special/super
+// affix lines. The scan is purely key-based — not zone-based — so crafted or
+// legacy items whose special/super lines lack matching affixes metadata are
+// excluded exactly like generated ones ("specials are never picked" holds
+// for every item shape). Empty lines can't be boosted, so they never enter
+// the pool either (a corrupt line must not eat one of the N picks).
+const crystalEligibleLineIdx = (item) => {
+    if (!item || !Array.isArray(item.stats)) return [];
+    const pool = [];
+    for (let i = 0; i < item.stats.length; i++) {
+        const line = item.stats[i];
+        if (!line || typeof line !== "object") continue;
+        const keys = Object.keys(line);
+        if (!keys.length) continue;
+        if (!keys.some(k => SPECIAL_AFFIX_KEYS.has(k) || SUPER_AFFIX_KEYS.has(k))) pool.push(i);
     }
-    if (item.value) item.value = Math.round(item.value * ratio);
+    return pool;
+};
+// Picks per enhancement by rarity — the design mirrors AFFIX_COUNT
+// (heirlooms can touch up to 4 lines in one purchase).
+const crystalPickCount = (rarity) => {
+    const tbl = smithCfg().crystalPicks || {};
+    const n = Math.floor(Number(tbl[rarity]));
+    return Number.isFinite(n) && n > 0 ? n : 1;
+};
+const crystalBoostMult = () => { const raw = Number(smithCfg().crystalBoostPct); return 1 + (Number.isFinite(raw) ? raw : 20) / 100; };
+// Choose up to n distinct random line indices from pool (partial shuffle).
+const crystalPickLines = (pool, n) => {
+    const rest = pool.slice();
+    const out = [];
+    while (rest.length && out.length < n) {
+        const i = Math.floor(Math.random() * rest.length);
+        out.push(rest.splice(i, 1)[0]);
+    }
+    return out;
 };
 // Gold enhancement: per-item tiers bought with gold (see blacksmith below).
 // Each tier adds its fraction to the item's stat values, cumulatively.
@@ -1674,7 +1685,7 @@ const applyEquipPreset = (uids) => {
 // ========== Blacksmith (per-item gold enhance / crystal rank / item ward) ==========
 const ITEM_WARD_COST = smithCfg().wardCost ?? 50; // per-item ward price at the blacksmith
 const RANK_UP_COST = smithCfg().rankUpCost ?? 10;
-const LEVEL_UP_MAX = smithCfg().levelUpMax ?? 5; // crystal level-ups per item, permanent across the save
+const LEVEL_UP_MAX = smithCfg().levelUpMax ?? 5; // crystal enhancements per item, permanent across the save
 const itemLvUpCount = (item) => Math.max(0, Math.floor(Number(item && item.lvUps) || 0));
 // Crystal cost escalates per enhancement already on the item (balance.js: smith.rankUpCostStep)
 const lvUpCost = (item) => Math.max(0, RANK_UP_COST + (smithCfg().rankUpCostStep ?? 5) * itemLvUpCount(item));
@@ -1755,24 +1766,33 @@ const goldEnhanceItem = (src, idx) => {
     return true;
 };
 
-// Crystal level-up: raises ONE item's level by +25% of its CURRENT level,
-// clamped to the min/max gain band (Lv100 -> +25; Lv10 -> +5; Lv300 -> +50).
-// Stats rescale via rescaleItemStats. Cost escalates per enhancement.
+// Crystal enhancement: randomly picks up to N stat lines (N by rarity —
+// Common/Uncommon/Rare 1, Epic 2, Legendary 3, Heirloom 4) from the lines
+// that are NOT special or super affixes, and boosts each picked line's
+// values by crystalBoostPct (default +20%). Cost escalates per enhancement
+// and the item's lvUps counter caps the total purchases (shared with the
+// legacy level-up system, so already-maxed legacy items stay maxed).
 const levelUpItem = (src, idx) => {
     const item = itemAt(src, idx);
     const cost = lvUpCost(item);
     if (!item || (player.crystals || 0) < cost || itemLvUpCount(item) >= crystalCapFor(item)) { sfxDeny.play(); return false; }
+    const pool = crystalEligibleLineIdx(item);
+    if (!pool.length) { sfxDeny.play(); return false; }
     player.crystals -= cost;
-    const oldLvl = Math.max(1, Math.floor(Number(item.lvl) || 1));
-    if (item.lvBase == null) item.lvBase = oldLvl - itemLvBonus(item);
-    item.lvBase = Math.max(1, Math.floor(Number(item.lvBase) || 1));
     item.lvUps = itemLvUpCount(item) + 1;
-    const _sc = smithCfg();
-    const gain = Math.round(oldLvl * (_sc.levelUpPct ?? 0.25));
-    const minGain = Math.max(1, Number(_sc.levelUpMinGain) || 5);
-    const maxGain = Math.max(minGain, Number(_sc.levelUpMaxGain) || 50);
-    item.lvl = oldLvl + Math.min(maxGain, Math.max(minGain, gain));
-    rescaleItemStats(item, oldLvl);
+    const mult = crystalBoostMult();
+    const picks = crystalPickLines(pool, crystalPickCount(item.rarity));
+    for (const lineIdx of picks) {
+        const line = item.stats[lineIdx];
+        for (const k in line) {
+            const v = Number(line[k]);
+            if (!Number.isFinite(v)) continue;
+            const nv = v * mult;
+            // Flats keep 1 decimal (affix generation produces decimals too) so
+            // small values still grow; percent stats keep their 2-decimal style.
+            line[k] = PCT_STATS.has(k) ? Number(nv.toFixed(2)) : Math.round(nv * 10) / 10;
+        }
+    }
     delete item.upgLvl;
     delete item.rank;
     writeItemAt(src, idx, item);
@@ -1839,6 +1859,7 @@ const showBlacksmithModal = (onDone) => {
                     const lvUps = itemLvUpCount(c.item);
                     const lvCap = crystalCapFor(c.item);
                     const lvMaxed = lvUps >= lvCap;
+                    const lvPoolEmpty = crystalEligibleLineIdx(c.item).length === 0;
                     const lvCost = lvUpCost(c.item);
                     const warded = !!c.item.warded;
                     const gTier = c.item.goldTier || 0;
@@ -1861,9 +1882,9 @@ const showBlacksmithModal = (onDone) => {
                                 title="${t("smith.enhanceTitle")}">
                                 ${gMaxed ? t("smith.enhMax") : `+${pctLabel(nextG.pct)}% · ${nFormatter(nextG.cost)}G`}
                             </button>
-                            <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < lvCost || lvMaxed ? "disabled" : ""}
-                                title="${tParams("smith.rankUp", { n: lvCost, pct: Math.round((smithCfg().levelUpPct ?? 0.25) * 100), lo: (smithCfg().levelUpMinGain ?? 5), hi: (smithCfg().levelUpMaxGain ?? 50), step: (smithCfg().rankUpCostStep ?? 5), max: lvCap })}">
-                                ${lvMaxed ? "MAX" : `Lv↑ ${lvCost}◆ · ${lvUps}/${lvCap}`}
+                            <button class="smith-buy smith-rank" data-lvup="${c.src}:${c.idx}" ${(player.crystals || 0) < lvCost || lvMaxed || lvPoolEmpty ? "disabled" : ""}
+                                title="${tParams("smith.rankUp", { n: lvCost, pct: Math.round((crystalBoostMult() - 1) * 100), picks: crystalPickCount(c.item.rarity), step: (smithCfg().rankUpCostStep ?? 5), max: lvCap })}">
+                                ${lvMaxed ? "MAX" : `+${Math.round((crystalBoostMult() - 1) * 100)}% ${lvCost}◆ · ${lvUps}/${lvCap}`}
                             </button>
                             <button class="smith-buy smith-item-ward" data-ward="${c.src}:${c.idx}" ${warded || (player.crystals || 0) < ITEM_WARD_COST ? "disabled" : ""}
                                 title="${tParams("smith.wardItem", { n: ITEM_WARD_COST })}">

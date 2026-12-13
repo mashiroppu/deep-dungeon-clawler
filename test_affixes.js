@@ -326,6 +326,26 @@ console.log("Test 7b: warded items boost normal affixes x1.25 at calc time");
     } finally { player.equipped = savedEq; T.applyEquipmentStats(); }
 }
 
+// ---------- Ward affix boost: SPECIAL affixes are boosted too (spec: ward = normal + special) ----------
+console.log("Test 7b2: warded items boost SPECIAL affixes x1.25 as well");
+{
+    const mk = (warded) => ({
+        type: "Weapon", rarity: "Epic", category: "sword", warded,
+        stats: [{ atk: 100 }, { poison: 10 }, { critRate: 8 }],
+        affixes: [{ key: "poison", value: 10 }, { key: "critRate", value: 8 }],
+    });
+    const savedEq = player.equipped;
+    try {
+        player.equipped = [mk(false)];
+        T.applyEquipmentStats();
+        const basePoison = player.equippedStats.poison || 0;
+        player.equipped = [mk(true)];
+        T.applyEquipmentStats();
+        const wPoison = player.equippedStats.poison || 0;
+        ok(Math.abs(wPoison - basePoison * 1.25) < 0.001, `special affix poison x1.25 when warded (${basePoison} -> ${wPoison})`);
+    } finally { player.equipped = savedEq; T.applyEquipmentStats(); }
+}
+
 // ---------- Auto handicap: enemies spawn x1.25 hp/atk/def while auto is on ----------
 console.log("Test 7c: auto-explore enemy boost x1.25 terminal stats");
 {

@@ -105,7 +105,7 @@ globalThis.__test = {
     initialDungeonLoad, loadDungeonProgress, progressReset, objectValidation,
     maxDiffTier, levelUpItem, lvUpCost, saveData, claimDailyLoginBonus, showLoginBonusModal,
     hydratePlayer, hydrateDungeon, transferSecret, updateTransferBadge,
-    createEquipment, AFFIXES, rescaleItemStats,
+    createEquipment, AFFIXES, crystalEligibleLineIdx, crystalPickCount,
     rollRoomKillReq, resetRoomKillQuota, incrementRoom, dungeonEvent, hpValidation,
     updateSellSelectedLabel, sellSelectedUids, tagCharLimit, playerExpGain,
     setAutoExplore, autoTick, showDungeonSettingsModal, buyAutoPlan, autoPlans,
@@ -183,57 +183,130 @@ T.loadDungeonProgress();
 ok(JSON.stringify(T.dungeon.warhorn) === JSON.stringify({ hp: 0, atk: 0, def: 0 }), "warhorn wiped on band change");
 ok(T.dungeon.settings.enemyScaling === 1.0, `band scaling correct (got ${T.dungeon.settings.enemyScaling})`);
 
-// ---------- Test 3: blacksmith crystal level-up ----------
-console.log("Test 3: blacksmith crystal level-up");
+// ---------- Test 3: blacksmith crystal enhancement (random line boost) ----------
+// New system: each purchase picks up to N random lines (N by rarity) from all
+// lines EXCEPT special/super affixes and boosts them by +20%. Item levels no
+// longer rise; lvUps only counts purchases for cost/cap.
+console.log("Test 3: blacksmith crystal enhancement");
 T.player.crystals = 500;
-const mkItem = (lvl) => JSON.stringify({
+// Rare item: base atk + normal hp affix + SPECIAL poison affix (poison must be ineligible)
+const mkRareItem = () => JSON.stringify({
     category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Rare",
-    lvl, tier: 1, value: 1000, stats: [{ atk: 100 }], affixes: [], uid: "test_" + lvl,
+    lvl: 100, tier: 1, value: 1000,
+    stats: [{ atk: 100 }, { hp: 200 }, { poison: 10 }],
+    affixes: [{ key: "hp", value: 200 }, { key: "poison", value: 10 }],
+    uid: "test_rare",
 });
-T.player.inventory.equipment = [mkItem(10), mkItem(100), mkItem(300)].map(x => x);
-// Lv10 item: 25% = 2.5 -> clamped to min gain +5
-T.player.inventory.equipment[0] = mkItem(10);
-ok(T.levelUpItem("inv", 0) === true, "first level-up succeeds");
-let it = JSON.parse(T.player.inventory.equipment[0]);
-ok(it.lvl === 15, `Lv10 gain clamped to +5 (got ${it.lvl})`);
-ok(T.player.crystals === 490, `first cost is 10 (got ${500 - T.player.crystals})`);
-// cost escalates: second enhance on the SAME item costs 15
-ok(T.levelUpItem("inv", 0) === true, "second level-up in the same visit succeeds (no per-visit limit)");
-it = JSON.parse(T.player.inventory.equipment[0]);
-ok(T.player.crystals === 475, `second cost is 15 (total 25, got ${500 - T.player.crystals})`);
-// Lv100 item: 25% = 25 -> +25 (inside the clamp band)
-T.levelUpItem("inv", 1);
-it = JSON.parse(T.player.inventory.equipment[1]);
-ok(it.lvl === 125, `Lv100 gain is +25 (got ${it.lvl})`);
-// Lv300 item: 25% = 75 -> clamped to max gain +50
-T.levelUpItem("inv", 2);
-it = JSON.parse(T.player.inventory.equipment[2]);
-ok(it.lvl === 350, `Lv300 gain clamped to +50 (got ${it.lvl})`);
-// cap: 5 enhancements then MAX — burn the remaining 4 on the Lv300 item
-for (let i = 0; i < 4; i++) T.levelUpItem("inv", 2);
-it = JSON.parse(T.player.inventory.equipment[2]);
-ok((it.lvUps || 0) === 5, `lvUps capped counter at 5 (got ${it.lvUps})`);
-const crystalsBefore = T.player.crystals;
-ok(T.levelUpItem("inv", 2) === false, "6th enhancement denied (cap 5)");
-ok(T.player.crystals === crystalsBefore, "denied enhancement costs nothing");
+T.player.inventory.equipment = [mkRareItem()];
+// pool correctness: base + normal affix eligible, special excluded
+{
+    const poolTest = JSON.parse(mkRareItem());
+    const pool = T.crystalEligibleLineIdx(poolTest);
+    ok(pool.length === 2 && pool.includes(0) && pool.includes(1), `pool is base+normal only, special excluded (got ${JSON.stringify(pool)})`);
+}
+// rarity pick counts mirror the design table
+ok(T.crystalPickCount("Common") === 1 && T.crystalPickCount("Uncommon") === 1 && T.crystalPickCount("Rare") === 1, "C/U/R pick 1 line");
+ok(T.crystalPickCount("Epic") === 2 && T.crystalPickCount("Legendary") === 3 && T.crystalPickCount("Heirloom") === 4, "E/L/H pick 2/3/4 lines");
+// deterministic randomness: rand 0 -> first pool line (base atk)
+const realRandom = Math.random;
+try {
+    Math.random = () => 0;
+    ok(T.levelUpItem("inv", 0) === true, "first enhancement succeeds");
+    let it = JSON.parse(T.player.inventory.equipment[0]);
+    ok(it.stats[0].atk === 120, `base atk 100 -> 120 (+20%) (got ${it.stats[0].atk})`);
+    ok(it.stats[1].hp === 200, `hp untouched on this pick (got ${it.stats[1].hp})`);
+    ok(it.stats[2].poison === 10, `special poison NEVER boosted (got ${it.stats[2].poison})`);
+    ok(it.lvl === 100, `item level does NOT rise anymore (got ${it.lvl})`);
+    ok(T.player.crystals === 490, `first cost is 10 (got ${500 - T.player.crystals})`);
+    // rand near 1 -> second pool line (hp affix)
+    Math.random = () => 0.999;
+    ok(T.levelUpItem("inv", 0) === true, "second enhancement succeeds");
+    it = JSON.parse(T.player.inventory.equipment[0]);
+    ok(it.stats[1].hp === 240, `hp affix 200 -> 240 (+20%) (got ${it.stats[1].hp})`);
+    ok(T.player.crystals === 475, `second cost is 15 (total 25, got ${500 - T.player.crystals})`);
+} finally { Math.random = realRandom; }
 // escalating cost sequence sanity: 10/15/20/25/30 per item
 ok(T.lvUpCost({ lvUps: 0 }) === 10 && T.lvUpCost({ lvUps: 4 }) === 30, "cost sequence 10..30");
-// crystal level-up must not scale equipment C.DMG: in-band rolls are kept,
-// legacy out-of-band values normalize into the 5-25 band on first enhance
+// cap: 5 enhancements then MAX — item already has 2, burn 3 more
+for (let i = 0; i < 3; i++) T.levelUpItem("inv", 0);
+let it = JSON.parse(T.player.inventory.equipment[0]);
+ok((it.lvUps || 0) === 5, `lvUps counter at 5 (got ${it.lvUps})`);
+const crystalsBefore = T.player.crystals;
+ok(T.levelUpItem("inv", 0) === false, "6th enhancement denied (cap 5)");
+ok(T.player.crystals === crystalsBefore, "denied enhancement costs nothing");
+// Heirloom: 4 distinct lines boosted in ONE purchase
+T.player.inventory.equipment[1] = JSON.stringify({
+    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Heirloom",
+    lvl: 100, tier: 1, value: 1000,
+    stats: [{ atk: 100 }, { hp: 100 }, { def: 100 }, { critRate: 5 }, { poison: 10 }],
+    affixes: [{ key: "hp", value: 100 }, { key: "def", value: 100 }, { key: "critRate", value: 5 }, { key: "poison", value: 10 }],
+    uid: "test_heirloom",
+});
+{
+    const before = T.player.crystals;
+    ok(T.levelUpItem("inv", 1) === true, "heirloom enhancement succeeds");
+    it = JSON.parse(T.player.inventory.equipment[1]);
+    ok(it.stats[0].atk === 120 && it.stats[1].hp === 120 && it.stats[2].def === 120, `heirloom boosts 4 lines at once — all flats +20% (got atk=${it.stats[0].atk} hp=${it.stats[1].hp} def=${it.stats[2].def})`);
+    ok(Math.abs(it.stats[3].critRate - 6) < 1e-9, `pct stat 5 -> 6 (+20%, 2-decimal) (got ${it.stats[3].critRate})`);
+    ok(it.stats[4].poison === 10, `special poison excluded even on heirloom (got ${it.stats[4].poison})`);
+    ok(before - T.player.crystals === 10, `single purchase cost despite multi-line boost (got ${before - T.player.crystals})`);
+}
+// small flat values still grow (1-decimal rounding)
+T.player.inventory.equipment[2] = JSON.stringify({
+    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Common",
+    lvl: 5, tier: 1, value: 10, stats: [{ atk: 1 }], affixes: [], uid: "test_small",
+});
+T.levelUpItem("inv", 2);
+it = JSON.parse(T.player.inventory.equipment[2]);
+ok(it.stats[0].atk === 1.2, `tiny flat 1 -> 1.2 still grows (got ${it.stats[0].atk})`);
+// Common with zero affixes is still enhanceable via its base line (pool non-empty)
+ok(T.crystalEligibleLineIdx(JSON.parse(T.player.inventory.equipment[2])).length === 1, "common base line eligible");
+// C.DMG is a normal stat — boosts like any other line now (no band re-clamp),
+// including past the 5-25 roll band (spec: enhancement exceeds drop caps)
 T.player.inventory.equipment[3] = JSON.stringify({
     category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Rare",
-    lvl: 100, tier: 1, value: 1000, stats: [{ critDmg: 24 }], affixes: [], uid: "test_cdmg",
+    lvl: 100, tier: 1, value: 1000, stats: [{ critDmg: 25 }], affixes: [], uid: "test_cdmg",
 });
-ok(T.levelUpItem("inv", 3) === true, "C.DMG item level-up succeeds");
+T.levelUpItem("inv", 3);
 it = JSON.parse(T.player.inventory.equipment[3]);
-ok(it.stats[0].critDmg === 24, `rescaled C.DMG keeps its rolled value (got ${it.stats[0].critDmg})`);
-T.player.inventory.equipment[4] = JSON.stringify({
-    category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Rare",
-    lvl: 100, tier: 1, value: 1000, stats: [{ critDmg: 40 }], affixes: [], uid: "test_cdmg_legacy",
-});
-ok(T.levelUpItem("inv", 4) === true, "legacy C.DMG item level-up succeeds");
-it = JSON.parse(T.player.inventory.equipment[4]);
-ok(it.stats[0].critDmg === 25, `legacy C.DMG 40 clamps down to band max (got ${it.stats[0].critDmg})`);
+ok(it.stats[0].critDmg === 30, `C.DMG 25 -> 30 boosts BEYOND the roll band (got ${it.stats[0].critDmg})`);
+// randomized soak: across many uncontrolled-RNG purchases, special/super lines must NEVER move
+{
+    const soak = () => JSON.stringify({
+        category: "Sword", attribute: "Damage", type: "Weapon", rarity: "Heirloom",
+        lvl: 100, tier: 1, value: 1000,
+        stats: [{ atk: 100 }, { hp: 100 }, { poison: 10 }, { saDmgUp: 15 }, { def: 100 }],
+        affixes: [{ key: "hp", value: 100 }, { key: "poison", value: 10 }, { key: "saDmgUp", value: 15 }, { key: "def", value: 100 }],
+        uid: "test_soak",
+    });
+    T.player.inventory.equipment[4] = soak();
+    T.player.crystals = 99999;
+    for (let i = 0; i < 5; i++) T.levelUpItem("inv", 4); // unstubbed RNG — hits every line eventually
+    it = JSON.parse(T.player.inventory.equipment[4]);
+    ok(it.stats[2].poison === 10, `soak: special poison never moved over 5 random purchases (got ${it.stats[2].poison})`);
+    ok(it.stats[3].saDmgUp === 15, `soak: super saDmgUp never moved over 5 random purchases (got ${it.stats[3].saDmgUp})`);
+    const moved = (it.stats[0].atk !== 100) || (it.stats[1].hp !== 100) || (it.stats[4].def !== 100);
+    ok(moved, "soak: eligible lines DID move (sanity that purchases happened)");
+}
+// SUPER affix lines are ineligible too
+{
+    const sup = {
+        rarity: "Legendary", stats: [{ atk: 50 }, { saDmgUp: 15 }, { hp: 80 }],
+        affixes: [{ key: "saDmgUp", value: 15 }, { key: "hp", value: 80 }],
+    };
+    const pool = T.crystalEligibleLineIdx(sup);
+    ok(pool.length === 2 && pool.includes(0) && pool.includes(2), `super affix line excluded from pool (got ${JSON.stringify(pool)})`);
+}
+// fused-imported lines (middle zone) stay eligible — they are normal stats
+{
+    const fused = {
+        rarity: "Epic", fusedStats: 1,
+        stats: [{ atk: 50 }, { vamp: 3 }, { poison: 10 }],
+        affixes: [{ key: "poison", value: 10 }],
+    };
+    const pool = T.crystalEligibleLineIdx(fused);
+    ok(pool.length === 2 && pool.includes(0) && pool.includes(1), `fused-imported normal line eligible (got ${JSON.stringify(pool)})`);
+}
 
 // ---------- Test 4: roomLimit adopted from config ----------
 console.log("Test 4: roomLimit config adoption");

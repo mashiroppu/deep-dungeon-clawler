@@ -265,7 +265,7 @@ const BALANCE = {
     //   pressDelayMs : 選択パネルが出てからオートが押すまでの最低待機ms
     //   enemyBoostPct : オート探索ONの間、敵のHP/ATK/DEFを+%（全計算後の最終乗算）
     // ===== ワード（クリスタルで装備を死亡保護） =====
-    //   affixBoostPct : ワード済み装備の通常アフィックス値を+%補正（superは対象外）
+    //   affixBoostPct : ワード済み装備のアフィックス値を+%補正（通常+特殊が対象・superは対象外）
     ward: { affixBoostPct: 25 },
 
     auto: { plans: [ { min: 10, cost: 10 }, { min: 30, cost: 25 }, { min: 60, cost: 50 }, { min: 120, cost: 100 } ], castMs: 1000, pressDelayMs: 250, enemyBoostPct: 25 },
@@ -307,13 +307,16 @@ const BALANCE = {
     // ===== 鍛冶屋 =====
     //   goldTiers : ゴールド強化の段階表(cost=価格G pct=強化率)
     //   wardCost  : ワード付与のクリスタル価格
-    //   rankUpCost : クリスタルレベル強化の初回価格 / rankUpCostStep : 1回毎の価格上昇
-    //   levelUpMax: 1アイテムのクリスタル強化上限 / levelUpPct : 1回のlv上昇率
-    //   levelUpMinGain/levelUpMaxGain : 1回のlv上昇量の下限/上限
+    //   rankUpCost : クリスタル強化の初回価格 / rankUpCostStep : 1回毎の価格上昇
+    //   levelUpMax: 1アイテムのクリスタル強化上限回数（lvUpsカウンタを共有・旧仕様分も引き継ぐ）
+    //   crystalBoostPct : 1行あたりの強化率(%) / crystalPicks : 1回の強化でランダム選択する行数(レアリティ別)
+    //     ※対象行は特殊・スーパー以外の全ステータス行（ベース行+通常アフィックス行）
     smith: {
         goldTiers: [ { cost: 10000, pct: 1 / 10 }, { cost: 25000, pct: 1 / 8 }, { cost: 50000, pct: 1 / 6 }, { cost: 100000, pct: 1 / 4 }, { cost: 500000, pct: 1 / 2 } ],
         wardCost: 50, rankUpCost: 10, rankUpCostStep: 5,
-        levelUpMax: 5, levelUpPct: 0.25, levelUpMinGain: 5, levelUpMaxGain: 50,
+        levelUpMax: 5,
+        crystalBoostPct: 20,
+        crystalPicks: { Common: 1, Uncommon: 1, Rare: 1, Epic: 2, Legendary: 3, Heirloom: 4 },
         // 合成: 費用(クリスタル・レアリティ問わず一律) / 打ち直し費用(gold) / 合成済みクリスタル上限ボーナス
         fusionCrystalCost: 100,
         reforgeCost: 100000000,

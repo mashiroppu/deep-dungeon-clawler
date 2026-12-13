@@ -2504,6 +2504,55 @@ button:not(.ability-btn):hover::after {
     opacity: 1;
     transform: translate(-50%, 0);
 }
+/* ---- version manager: manual update banner + version tag ---- */
+.vc-update-banner {
+    position: fixed;
+    bottom: 3.9rem;
+    right: 1.2rem;
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.55em 0.9em;
+    background: rgba(12, 24, 14, 0.94);
+    border: 1px solid #4a8f5d;
+    border-radius: 0.45rem;
+    color: #cdeccb;
+    font-size: 0.95rem;
+    box-shadow: 0 0 16px rgba(60, 180, 100, 0.35);
+}
+.vc-update-banner .vc-update-btn {
+    padding: 0.25em 0.9em;
+    background: #2c6e41;
+    border: 1px solid #4a8f5d;
+    border-radius: 0.35rem;
+    color: #eaffef;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.vc-update-banner .vc-update-btn:hover { background: #388a52; }
+.vc-update-banner .vc-update-close {
+    background: none;
+    border: none;
+    color: #7fae8a;
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.15em;
+}
+.vc-update-banner .vc-update-close:hover { color: #cdeccb; }
+.vc-version-tag {
+    position: fixed;
+    bottom: 0.35rem;
+    left: 0.5rem;
+    z-index: 8999;
+    font-size: 0.68rem;
+    color: rgba(255, 255, 255, 0.28);
+    pointer-events: none;
+    user-select: none;
+}
+
 .tr-toast {
     position: fixed;
     bottom: 1.2rem;

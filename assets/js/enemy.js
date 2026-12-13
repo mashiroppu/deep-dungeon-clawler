@@ -589,17 +589,17 @@ const setEnemyStats = (type, condition) => {
     if (whDef) enemy.stats.def = Math.round(enemy.stats.def * (1 + whDef / 100));
 
     // NG+ per-floor strengthening: stat inputs are frozen at the base cap
-    // floor, so depth pressure comes solely from this multiplier — quadratic
-    // in floors-past-cap (balance.js: ngPlusFloor; floor+1 -> hp x1.05,
-    // floor+n -> (1+rate)^n compounding). Placed after reward calc so
-    // payouts are not inflated, before the automode boost which must remain
-    // the final multiplier.
+    // floor, so depth pressure comes solely from this multiplier — LINEAR
+    // in floors-past-cap per user tuning (balance.js: ngPlusFloor;
+    // floor+n -> 1 + rate*n simple interest, so n=1 -> hp x1.008 exactly).
+    // Placed after reward calc so payouts are not inflated, before the
+    // automode boost which must remain the final multiplier.
     const _ngf = ((typeof BAL !== "undefined" && BAL.ngPlusFloor) || {});
     const _ngN = Math.max(0, dungeon.progress.floor - ((((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit) ?? 100));
     if (_ngN > 0) {
-        enemy.stats.hpMax = Math.round(enemy.stats.hpMax * Math.pow(1 + (_ngf.hp ?? 0.05), _ngN));
-        enemy.stats.atk = Math.round(enemy.stats.atk * Math.pow(1 + (_ngf.atk ?? 0.025), _ngN));
-        enemy.stats.def = Math.round(enemy.stats.def * Math.pow(1 + (_ngf.def ?? 0.025), _ngN));
+        enemy.stats.hpMax = Math.round(enemy.stats.hpMax * (1 + (_ngf.hp ?? 0.008) * _ngN));
+        enemy.stats.atk = Math.round(enemy.stats.atk * (1 + (_ngf.atk ?? 0.004) * _ngN));
+        enemy.stats.def = Math.round(enemy.stats.def * (1 + (_ngf.def ?? 0.004) * _ngN));
     }
 
     // Auto-explore handicap: while auto is ON every enemy spawns with

@@ -548,6 +548,22 @@ T.dungeon.status.exploring = false;
         T.dungeon.progress.floor = 100;
         T.generateRandomEnemy();
         ok(deep === T.enemy.rewards.gold, "gold frozen at floorLimit cap (f150 == f100)", deep + " vs " + T.enemy.rewards.gold);
+        // NG+ linear strengthening: hp x(1+0.008n) / atk,def x(1+0.004n) simple interest
+        const statsAt = (floor) => {
+            T.dungeon.progress.floor = floor;
+            T.generateRandomEnemy();
+            return { hp: T.enemy.stats.hpMax, atk: T.enemy.stats.atk, def: T.enemy.stats.def };
+        };
+        const s100 = statsAt(100), s101 = statsAt(101), s110 = statsAt(110), s150 = statsAt(150);
+        const ratioOk = (got, want, label) => ok(Math.abs(got / want - 1) < 0.005, label + " (want x" + want.toFixed(3) + ")", got.toFixed(4));
+        ratioOk(s101.hp / s100.hp, 1.008, "ng+ n=1 hp exactly x1.008");
+        ratioOk(s101.atk / s100.atk, 1.004, "ng+ n=1 atk exactly x1.004");
+        ratioOk(s110.hp / s100.hp, 1.08, "ng+ n=10 hp x1.08");
+        ratioOk(s110.atk / s100.atk, 1.04, "ng+ n=10 atk linear x1.04");
+        ratioOk(s150.hp / s100.hp, 1.4, "ng+ n=50 hp linear x1.4 (compounding would be x1.49 — outside tolerance)");
+        const s200 = statsAt(200);
+        ratioOk(s200.hp / s100.hp, 1.8, "ng+ n=100 hp linear x1.8 (compounding would be x2.2)");
+        ratioOk(s200.atk / s100.atk, 1.4, "ng+ n=100 atk linear x1.4");
     } finally {
         Math.random = rand;
         T.dungeon.progress.floor = 1;

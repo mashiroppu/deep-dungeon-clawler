@@ -345,10 +345,10 @@ const BALANCE = {
     lvlGain: { hp: 4, atk: 2, def: 2, atkSpd: 0.15, critRate: 0.1, critDmg: 0.25 },
 
     // ===== NG+ フロア強化 =====
-    //   cap超過nフロアで (1+rate)^n を敵hpMax/atk/defに乗算(複利)
-    //   (n=1: hp x1.05 / n=2: x1.1025 / n=10: x1.63)
+    //   cap超過nフロアで (1+rate*n) を敵hpMax/atk/defに乗算(単利・ユーザー指定)
+    //   (n=1: hp x1.008 / n=10: x1.08 / n=100: x1.8 / n=500: x5.0)
     //   敵レベル・装備ドロップはcap時点で凍結、報酬も増えない純粋耐久構造
-    ngPlusFloor: { hp: 0.05, atk: 0.025, def: 0.025 },
+    ngPlusFloor: { hp: 0.008, atk: 0.004, def: 0.004 },
 
     // ===== 初期ステータス配分(新規作成時) =====
     //   points : 割り振りポイント / *Per : 1ptあたり上昇量 / atkSpdBase+Per : 攻速式

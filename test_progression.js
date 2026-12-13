@@ -109,10 +109,11 @@ globalThis.__test = {
     rollRoomKillReq, resetRoomKillQuota, incrementRoom, dungeonEvent, hpValidation,
     updateSellSelectedLabel, sellSelectedUids, tagCharLimit, playerExpGain,
     setAutoExplore, autoTick, showDungeonSettingsModal, buyAutoPlan, autoPlans,
+    generateRandomEnemy, DIFFICULTY_TIERS,
     get autoExplore() { return autoExplore; },
     get autoChoice() { return autoChoice; }, set autoChoice(v) { autoChoice = v; },
     get sellSelectMode() { return sellSelectMode; }, set sellSelectMode(v) { sellSelectMode = v; },
-    set enemy(v) { enemy = v; }, set enemyDead(v) { enemyDead = v; },
+    set enemy(v) { enemy = v; }, get enemy() { return enemy; }, set enemyDead(v) { enemyDead = v; },
     set endCombatAction(v) { endCombatAction = v; }, set playerDead(v) { playerDead = v; },
     get dungeon() { return dungeon; },
     get player() { return player; },
@@ -507,6 +508,51 @@ T.autoChoice = "#choice1";
 T.setAutoExplore(false);
 ok(T.dungeon.status.event === false && T.autoChoice === null, "auto-off abandons pending panel");
 T.dungeon.status.exploring = false;
+
+// ---------- Gold curve: floor-anchored base, difficulty/warhorn stack on top ----------
+{
+    const rand = Math.random;
+    Math.random = () => 0.5; // variance roll lands exactly on 1.0x
+    T.dungeon.warhorn = { hp: 0, atk: 0, def: 0 };
+    // Restore a fully-shaped enemy shell — earlier tests swap in bare mocks
+    // and generateRandomEnemy writes enemy.image.type
+    T.enemy = { name: null, lvl: 1, mods: [], stats: { hp: 100, hpMax: 100, atk: 1, def: 0, atkSpd: 1, vamp: 0, critRate: 0, critDmg: 50 }, image: { name: null, type: null, size: null }, rewards: {}, combatDebuffs: [] };
+    const tierReward = (floor) => T.DIFFICULTY_TIERS[Math.min(T.DIFFICULTY_TIERS.length - 1, Math.floor((floor - 1) / 10))].reward;
+    const expected = (floor, elite) => Math.round(floor * 100 * (1 + (floor - 1) * 0.1) * tierReward(floor) * (elite ? 2.2 : 1));
+    const goldAt = (floor) => {
+        T.dungeon.progress.floor = floor;
+        T.generateRandomEnemy();
+        return { gold: T.enemy.rewards.gold, elite: !!T.enemy.elite };
+    };
+    try {
+        for (const f of [1, 2, 3, 6, 11]) {
+            const r = goldAt(f);
+            ok(r.gold === expected(f, r.elite), `gold floor ${f} = ${expected(f, r.elite)}${r.elite ? " (elite x2.2)" : ""}`, r.gold);
+        }
+        // spec anchors at NORMAL tier (reward 1.0): f1=100 f2=220 f3=360 f6=900
+        const anchors = { 1: 100, 2: 220, 3: 360, 6: 900 };
+        for (const f of [1, 2, 3, 6]) {
+            const r = goldAt(f);
+            if (!r.elite) ok(r.gold === anchors[f], `spec anchor f${f}=${anchors[f]}`, r.gold);
+        }
+        // rank premiums: guardian x1.25 / sboss x1.5 on the floor-3 base (360)
+        T.dungeon.progress.floor = 3;
+        T.generateRandomEnemy("guardian");
+        ok(T.enemy.rewards.gold === Math.round(360 * 1.25), "guardian gold x1.25 (450)", T.enemy.rewards.gold);
+        T.generateRandomEnemy("sboss");
+        ok(T.enemy.rewards.gold === Math.round(360 * 1.5), "sboss gold x1.5 (540)", T.enemy.rewards.gold);
+        // floor cap: past floorLimit(100) the base must freeze — f150 == f100
+        T.dungeon.progress.floor = 150;
+        T.generateRandomEnemy();
+        const deep = T.enemy.rewards.gold;
+        T.dungeon.progress.floor = 100;
+        T.generateRandomEnemy();
+        ok(deep === T.enemy.rewards.gold, "gold frozen at floorLimit cap (f150 == f100)", deep + " vs " + T.enemy.rewards.gold);
+    } finally {
+        Math.random = rand;
+        T.dungeon.progress.floor = 1;
+    }
+}
 
 console.log(`\nALL PROGRESSION TESTS PASSED (${passed} assertions)`);
 process.exit(0);

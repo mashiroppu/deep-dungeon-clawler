@@ -1174,12 +1174,15 @@ const collectSlotWarded = (sp) => {
 // Swap into slot i: the live run is shelved into position i, the slot's
 // dungeon+player state is restored. Snapshot injection reuses
 // initialDungeonLoad's full migration path (field normalization + timers +
-// dungeon UI refresh). Unlike stashRunToSlot the warded gear stays inside
-// the shelved run — a swap pauses the run intact rather than ending it.
+// dungeon UI refresh). Warded gear joins the shared stash BEFORE the snapshot
+// — same rule as stashRunToSlot/death/quit: warded items are account-shared,
+// so they must never sit invisible inside a paused run. Legacy pre-fix slots
+// self-heal the next time they are shelved.
 const swapToSlot = (i) => {
     const slots = player.dungeonSlots;
     const target = slots && slots[i];
     if (!target || runSlotBlocked()) return false;
+    stashWardedItems();
     slots[i] = { dungeon: JSON.parse(JSON.stringify(dungeon)), player: snapshotRunState(), savedAt: Date.now() };
     globalThis.__gameSnapshot = globalThis.__gameSnapshot || {};
     __gameSnapshot.dungeonData = JSON.stringify(target.dungeon);

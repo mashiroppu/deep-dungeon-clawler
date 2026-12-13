@@ -63,13 +63,13 @@ const BALANCE = {
     },
 
     // ===== 敵ランク・成長倍率 =====
-    //   elite/guardian/sboss : そのランクへのステータス乗算(eliteのrewardはEXP/GOLD倍率)
+    //   elite/guardian/sboss : そのランクへのステータス乗算(reward=EXP倍率 goldReward=ゴールド倍率)
     //   floorDiv : 敵HPのフロア伸び = floor/floorDiv(小さいほど序盤からHPが伸びる)
     //   ngPlus   : NG+1周毎の強化率(stat=ステータス reward=報酬)
     enemyRank: {
-        elite:    { hp: 1.6, atk: 1.4, def: 1.4, atkSpd: 1.15, reward: 2.2 },
-        guardian: { hp: 1.5, atk: 1.3, def: 1.3, critRate: 1.1, critDmg: 1.2 },
-        sboss:    { hp: 6, atk: 2, def: 2, critRate: 1.1, critDmg: 1.3 },
+        elite:    { hp: 1.6, atk: 1.4, def: 1.4, atkSpd: 1.15, reward: 2.2, goldReward: 1.2 },
+        guardian: { hp: 1.5, atk: 1.3, def: 1.3, critRate: 1.1, critDmg: 1.2, goldReward: 1.25 },
+        sboss:    { hp: 6, atk: 2, def: 2, critRate: 1.1, critDmg: 1.3, goldReward: 1.5 },
         floorDiv: 3,
         ngPlus: { stat: 0.3, reward: 0.15 }, // 廃止: 週毎強化はngPlusFloor方式に置換わり未使用
     },
@@ -91,8 +91,10 @@ const BALANCE = {
     //   expDiv   : 敵ステータス合計→EXPの圧縮率(小さいほどEXPが多い)
     //   lvlBonus : 敵lv毎のEXP加算率
     //   expCap   : 1匹のEXP上限
-    //   goldMult : ゴールド = EXP×この値(expDivとセットで調整すること)
-    economy: { expDiv: 200, lvlBonus: 0.1, expCap: 1000000, goldMult: 15 },
+    //   goldFloorBase : ゴールド基底 = floor×この値×(1+(floor-1)×goldFloorStep)
+    //                   既定で f1=100 / f3=360 / f6=900 / f11=2200
+    //   goldFloorStep : floor毎の乗算ステップ(0.1=floor進むごと+10%)
+    economy: { expDiv: 200, lvlBonus: 0.1, expCap: 1000000, goldFloorBase: 100, goldFloorStep: 0.1 },
 
     // ===== レベルアップ =====
     //   picks        : 3択それぞれの上昇値

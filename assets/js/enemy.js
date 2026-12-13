@@ -140,7 +140,9 @@ const applyElite = () => {
     enemy.stats.def = Math.round(enemy.stats.def * (_e.def ?? 1.4));
     enemy.stats.atkSpd = Math.min(enemyAtkSpdCap(), enemy.stats.atkSpd * (_e.atkSpd ?? 1.15));
     enemy.rewards.exp = Math.round(enemy.rewards.exp * (_e.reward ?? 2.2));
-    enemy.rewards.gold = Math.round(enemy.rewards.gold * (_e.reward ?? 2.2));
+    // gold premium is deliberately smaller than the exp one — rank gold
+    // multipliers are a user-tuned knob set (elite 1.2 / guardian 1.25 / sboss 1.5)
+    enemy.rewards.gold = Math.round(enemy.rewards.gold * (_e.goldReward ?? 1.2));
     enemy.rewards.drop = true;
     enemy.stats.hp = enemy.stats.hpMax;
 };
@@ -560,7 +562,20 @@ const setEnemyStats = (type, condition) => {
     if (enemy.rewards.exp > _expCap) {
         enemy.rewards.exp = _expCap * randomizeDecimal(0.9, 1.1);
     }
-    enemy.rewards.gold = Math.round((enemy.rewards.exp * randomizeDecimal(0.9, 1.1)) * (_eco.goldMult ?? 1.5) * diff.reward * ngReward * whMult);
+    // Gold is floor-anchored, not exp-derived (the old exp×goldMult scaling
+    // inflated quadratically with enemy stats). Base curve per the design:
+    // floor x goldFloorBase x (1 + (floor-1) x goldFloorStep) — f1=100,
+    // f2=220, f3=360, f6=900, f11=2200. The floor is capped at floorLimit,
+    // matching the stat/exp freeze — deep NG+ must not inflate payouts.
+    // Rank premiums are small multipliers on top (elite in applyElite,
+    // guardian/sboss here); difficulty/warhorn stack as before.
+    const _goldCapF = ((typeof BAL !== "undefined" && BAL.limits) || {}).floorLimit ?? 100;
+    const goldFloor = Math.max(1, Math.min(((typeof dungeon !== "undefined" && dungeon && dungeon.progress && dungeon.progress.floor) || 1), _goldCapF));
+    const _rankGold = condition === "sboss"
+        ? (enemyRankCfg("sboss").goldReward ?? 1.5)
+        : condition === "guardian" ? (enemyRankCfg("guardian").goldReward ?? 1.25) : 1;
+    const goldBase = goldFloor * (_eco.goldFloorBase ?? 100) * (1 + (goldFloor - 1) * (_eco.goldFloorStep ?? 0.1));
+    enemy.rewards.gold = Math.round(goldBase * randomizeDecimal(0.9, 1.1) * _rankGold * diff.reward * ngReward * whMult);
     // Drop chance: base 1/dropRoll plus +5% per warhorn pick plus I.FIND gear
     // bonus (capped at 100%)
     const _itemFind = (typeof player !== "undefined" && player && player.equippedStats && player.equippedStats.itemFind) || 0;

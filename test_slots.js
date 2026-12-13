@@ -179,6 +179,33 @@ console.log("Test 2: swapToSlot shelves live run into freed slot");
     T.stopTimers();
 }
 
+// ---------- Test 2b: swap also banks warded gear — never trapped in a paused run ----------
+console.log("Test 2b: swapToSlot moves warded gear into the shared pool");
+{
+    T.progressReset();
+    P.lvl = 40;
+    P.dungeonSlots = [{
+        dungeon: seedDungeon(20),
+        player: Object.assign(T.snapshotRunState(), { lvl: 15 }),
+        savedAt: 999,
+    }];
+    P.wardedItems = [];
+    P.equipped = [{ uid: "we1", warded: true, rarity: "Epic" }];
+    P.inventory.equipment = [
+        JSON.stringify({ uid: "wi1", warded: true, rarity: "Rare" }),
+        JSON.stringify({ uid: "n1", warded: false, rarity: "Common" }),
+    ];
+    const res = T.swapToSlot(0);
+    ok(res === true, "swap succeeds");
+    const poolUids = (P.wardedItems || []).map(s => JSON.parse(s).uid).sort();
+    ok(poolUids.join(",") === "we1,wi1", "both warded items banked into shared pool", poolUids.join(","));
+    const shelved = P.dungeonSlots[0].player;
+    ok((shelved.equipped || []).length === 0, "shelved run does not keep equipped warded gear", (shelved.equipped || []).length);
+    const shelvedInv = (shelved._equipment || []).map(s => JSON.parse(s).uid);
+    ok(shelvedInv.join(",") === "n1", "non-warded item stays inside the shelved run", shelvedInv.join(","));
+    T.stopTimers();
+}
+
 // ---------- Test 3: stash & new — warded gear joins stash, run resets ----------
 console.log("Test 3: stashRunToSlot shelves run then resets to fresh state");
 {

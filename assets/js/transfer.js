@@ -83,6 +83,12 @@ const transferRegister = async () => {
         });
         if (r.ok) {
             st.registered = true;
+            // This client always sends p_save_id and cloudSaveId() is never
+            // empty (it lazily generates a 36-char UUID, inside the server's
+            // 16-64 length window), so r.ok means the server committed the
+            // save_id link in the same call — login recovery is armed.
+            st.saveLinked = true;
+            st.taken = false;
             saveData();
             return true;
         }
@@ -117,6 +123,9 @@ const transferClaimId = async (rawId) => {
     st._claimId = id;
     st.registered = false;
     st.taken = false;
+    // The link flag belongs to the previous ID — a fresh claim has no link
+    // until its own register lands
+    st.saveLinked = false;
     saveData();
     try {
         const r = await transferRpc("register_player", { p_id: id, p_secret: transferSecret(), p_profile: transferProfile(), p_save_id: cloudSaveId() });
@@ -148,8 +157,9 @@ const transferBootRetry = () => {
         // !saveLinked  — registered before save_id linking existed: exactly one
         //                re-registration per boot until it lands, so existing
         //                players become recoverable without any user action
+        // !taken       — secret mismatch is deterministic, retrying is hopeless
         const st = transferState();
-        if (player && st.id && (!st.registered || !st.saveLinked)) transferRegister();
+        if (player && st.id && (!st.registered || !st.saveLinked) && !st.taken) transferRegister();
     } catch (e) {}
 };
 
@@ -260,6 +270,14 @@ const renderTransferRoot = (tab) => {
     // Profile drift (name changes, levels) is corrected lazily whenever the
     // modal opens — cheap and keeps the directory reasonably fresh.
     transferRpc("update_profile", { p_id: st.id, p_secret: transferSecret(), p_profile: transferProfile() }).catch(() => {});
+    // Save-recovery link not armed yet (registered before the link feature,
+    // or every retry so far died silently): try once in the background while
+    // the user is looking at the status line, and upgrade it live if it
+    // lands. "taken" means the secret no longer matches — retrying is
+    // hopeless, so don't fire then.
+    if (!st.saveLinked && !st.taken) {
+        transferRegister().then(ok => { if (ok && document.querySelector("#transfer-tab")) renderTransferRoot(tab); });
+    }
     renderTransferTabs(tab || "send");
 };
 
@@ -298,6 +316,29 @@ const renderTransferRegister = (notice) => {
     input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); btn.onclick(); } };
 };
 
+// Save-recovery link status line for the transfer modal. Four states:
+//   linked   — a register carrying p_save_id succeeded: login recovery works
+//   taken    — the server rejected our secret: this device can never arm the
+//              link (the ID effectively belongs to a lost secret)
+//   no-key   — the secret itself is gone from this device: retrying can never
+//              succeed, so don't blame the network
+//   unlinked — registered, but no linked confirmation yet; a background retry
+//              is already armed by renderTransferRoot, the button is manual
+// The line always renders exactly one state, so opening the modal never
+// adds/removes a row when the status flips.
+const transferLinkStatusHtml = (st) => {
+    if (st.saveLinked) {
+        return `<p class="tr-link-status tr-link-ok">${t("tr.linkOk")}</p>`;
+    }
+    if (st.taken) {
+        return `<p class="tr-link-status tr-link-bad">${t("tr.linkTaken")}</p>`;
+    }
+    if (!transferSecret()) {
+        return `<p class="tr-link-status tr-link-bad">${t("tr.linkNoKey")}</p>`;
+    }
+    return `<p class="tr-link-status tr-link-ng">${t("tr.linkNg")} <button type="button" id="tr-link-retry">${t("tr.linkRetry")}</button><span id="tr-link-msg"></span></p>`;
+};
+
 const renderTransferTabs = (tab) => {
     const st = transferState();
     defaultModalElement.innerHTML = `
@@ -307,6 +348,7 @@ const renderTransferTabs = (tab) => {
             <p id="transfer-close"><i class="fa fa-xmark"></i></p>
         </div>
         <p class="tr-your-id">${t("tr.yourId")}: <b>${esc(st.id)}</b></p>
+        ${transferLinkStatusHtml(st)}
         <div class="button-container tr-tabs">
             <button id="tr-tab-send" ${tab === "send" ? "disabled" : ""}><span>${t("tr.tabSend")}</span></button>
             <button id="tr-tab-inbox" ${tab === "inbox" ? "disabled" : ""}><span>${t("tr.tabInbox")}</span></button>
@@ -316,6 +358,28 @@ const renderTransferTabs = (tab) => {
     document.querySelector("#transfer-close").onclick = closeTransferModal;
     document.querySelector("#tr-tab-send").onclick = () => { sfxOpen.play(); renderTransferTabs("send"); };
     document.querySelector("#tr-tab-inbox").onclick = () => { sfxOpen.play(); renderTransferTabs("inbox"); };
+    const retryBtn = document.querySelector("#tr-link-retry");
+    if (retryBtn) {
+        retryBtn.onclick = async () => {
+            const msgEl = document.querySelector("#tr-link-msg");
+            retryBtn.disabled = true;
+            if (msgEl) msgEl.textContent = t("tr.linkRetrying");
+            const ok = await transferRegister();
+            if (ok) {
+                // Success re-renders the modal (status flips to linked) —
+                // but only if the user is still looking at it
+                if (document.querySelector("#transfer-tab")) renderTransferRoot(tab);
+                return;
+            }
+            // Re-query rather than touching the captured nodes: a concurrent
+            // re-render during the await may have detached them, and writing
+            // to dead nodes would swallow the failure feedback entirely
+            const liveBtn = document.querySelector("#tr-link-retry");
+            const liveMsg = document.querySelector("#tr-link-msg");
+            if (liveBtn) liveBtn.disabled = false;
+            if (liveMsg) liveMsg.textContent = t("tr.linkFail");
+        };
+    }
     if (tab === "send") renderTransferSend();
     else renderTransferInbox();
 };

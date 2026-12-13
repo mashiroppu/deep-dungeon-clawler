@@ -24,6 +24,7 @@ const suites = [
     "test_slots",
     "test_versioncheck",
     "test_fusion",
+    "test_transfer",
 ];
 
 for (const s of suites) {

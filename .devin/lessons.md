@@ -67,3 +67,7 @@
 - 2026-04-14 [バグ予測] セーブ復元の資格情報書込み直後〜リロードまでの間にpagehide等でクラウドpushが走ると復元先を空データで破壊しうる — 書込み成功と同時にwindow.__wiping=trueを立てて全save経路を塞ぐ
 - 2026-04-14 [設計] 登録系フラグ追加時は「既存ユーザーにどうやって一度だけ効かせるか」まで設計しないと新規しか救えない — !saveLinkedで再登録を一度だけ走らせる方式にした
 - 2026-12-13 [bug] 同時探索スロットでswap休止したランのワード装備が共有プールに移らず不可視だった(ユーザー報告) — 原因: swapToSlotがstashWardedItemsを呼んでいなかった(stashRunToSlotと仕様不一致)。対策: swap時もスナップショット前にスタッシュへ移す。教訓: 同じ「休止」操作が複数経路ある時は資産の扱いを全経路で一致させる
+- 2026-12-13 [browser_tab失敗] : Page preview:335f259d-c973-4644-9a7f-4169bcd6de58 has no guest The page is closed. Use tabs to list the pages.
+- 2026-12-13 [browser_tab失敗] : Page preview:79957cd2-440b-4ff7-be36-f3073674df71 has no guest The page is closed. Use tabs to list the pages.
+- 2026-12-13 [bug] 友人が勝手にリロード落下: versioncheck自動リロード+CDN edge新旧混在でループガードすり抜け。対策: 自動リロード全廃→手動更新バナー方式+連続2回検出のフラッピング防止
+- 2026-12-13 [bug] IDログインno_save事故: save-link機能以前の登録行はsave_id NULLのまま。自己修復は元端末の起動頼みで無自覚 — リンク状態の可視化と厳密bool検証で対策。教訓: 移行機能は旧ユーザーの到達経路を必ず設計し状態を見える化する

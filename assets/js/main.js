@@ -1863,6 +1863,11 @@ const objectValidation = (persist = true) => {
                 player.transfer.registered = false;
             }
             player.transfer.registered = player.transfer.registered === true;
+            // Strict booleans: a truthy non-boolean saveLinked would display
+            // "recovery armed" while suppressing the boot self-heal — the
+            // exact failure class the link status exists to prevent
+            player.transfer.saveLinked = player.transfer.saveLinked === true;
+            player.transfer.taken = player.transfer.taken === true;
         }
     }
     // Supporter: keep only a known string id — the combat state object can

@@ -2745,6 +2745,12 @@ button:not(.ability-btn):hover::after {
 #transfer-tab input[type="text"] { width: 100%; box-sizing: border-box; margin: 0.25rem 0; }
 #transfer-tab select { width: 100%; margin: 0.25rem 0; }
 .tr-your-id { margin: 0.2rem 0; font-size: 0.9rem; }
+.tr-link-status { margin: 0.1rem 0 0.3rem; font-size: 0.75rem; line-height: 1.35; min-height: 1em; }
+.tr-link-ok { color: #7ec98f; }
+.tr-link-ng { color: #d8b36c; }
+.tr-link-bad { color: #d87c7c; }
+.tr-link-status button { font-size: 0.72rem; padding: 0.05rem 0.45rem; margin-left: 0.3rem; }
+.tr-link-status button:disabled { opacity: 0.5; cursor: default; }
 .tr-tabs { margin-bottom: 0.4rem; }
 .tr-tabs button:disabled { opacity: 0.9; cursor: default; color: var(--gold); border-color: var(--gold-dim); }
 .tr-search-row { display: flex; gap: 0.3rem; align-items: center; }

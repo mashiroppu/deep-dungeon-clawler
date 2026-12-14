@@ -27,7 +27,7 @@ const TEST_RE = /(^test_.*\.js$|\.(test|spec)\.(js|mjs|cjs)$)/;
 const MAX_TESTS = 10;
 const SNAP_DIR = path.join(DEVIN_DIR, "snapshots");
 const TEST_TIMEOUT = 60000; // network-share workspaces make test IO slow
-const NPM_TEST_TIMEOUT = 60000;
+const NPM_TEST_TIMEOUT = 300000; // ultra/power はフルスイート実行 — 60s では必ずタイムアウトしていた
 const NPM_LINT_TIMEOUT = 30000;
 
 function findTests(dir, depth, out, cap = MAX_TESTS) {

@@ -102,7 +102,7 @@
     {
       "matcher": "",
       "hooks": [
-        { "type": "command", "command": "node .devin/hooks/stop-verify.js", "timeout": 120 },
+        { "type": "command", "command": "node .devin/hooks/stop-verify.js", "timeout": 330 },
         { "type": "command", "command": "node .devin/hooks/metrics.js", "timeout": 5 }
       ]
     }

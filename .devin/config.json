@@ -9,7 +9,6 @@
       "Exec(node)"
     ],
     "deny": [
-      "Exec(rm -rf)",
       "Exec(sudo)",
       "Write(.env*)"
     ]

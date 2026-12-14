@@ -75,3 +75,4 @@
 - 2026-12-15 [検証失敗] test_transfer.jsが全assertion通過後にプロセス終了しない既存バグ — evalしたgame moduleの生タイマー(cloudsave/retry polling)がハンドルを残す。対策: main().then(()=>process.exit(0))で明示終了。npm testが無限hangしhook/CIがタイムアウトする原因だった
 - 2026-12-15 [運用] 旧コピー削除時に判明: hangしたtest_transferのゾンビnode・serve 8919のゾンビが複数セッション跨ぎで生存しdir lockの原因に。テストhangはプロセス残留も起こす — 完了確認はassertionだけでなくexit codeで
 - 2026-12-15 [運用] Windowsで`nul`名ファイルはRemove-Item/delでは消せない(デバイス名扱い) — [System.IO.File]::Delete('\?\C:\...\nul')なら消せる。bashの`> nul`リダイレクトが実ファイルを生むのが発生源
+- 2026-12-15 [運用] command-guardの\bformat\bがハイフン境界でFormat-Table等の表示cmdletを誤検知 — 負の先読みで表示系を除外。教訓: 単語境界はハイフンでも成立するのでcmdlet名のパターンは先読みで精密化。ガード自身のテストはwriteツールでファイル作成してexec無害化

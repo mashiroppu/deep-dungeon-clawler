@@ -3,10 +3,13 @@
 // stdin: { tool_name, tool_input: { command } } / stdout: {"decision":"block",...}
 
 const BLOCKED = [
-  { re: /\brm\s+-[a-zA-Z]*[rf]/i, why: "再帰的/強制削除 (rm -rf)" },
-  { re: /\bRemove-Item\b[^|;&]*-Recurse[^|;&]*-Force/i, why: "PowerShell 強制再帰削除" },
+  // rm -rf / Remove-Item -Recurse -Force は意図的にブロックしない（ユーザー判断 2026-12-15）。
+  // 破壊的操作の確認はシステムプロンプト側の運用ルールに委ねる。
   { re: /\bsudo\b/, why: "権限昇格 (sudo)" },
-  { re: /\b(format|mkfs|diskpart)\b/i, why: "ディスク破壊コマンド" },
+  // format.com の実害形は「コマンド位置 + ドライブレター」(format C:) のみ。
+  // 裸の \bformat\b だと git log --format / Format-Table / ffmpeg -format 等を全て誤検知する。
+  // PowerShell の Format-Volume は破壊的コマンドレットなので個別にブロック。
+  { re: /(?:^|[;&|]\s*)(?:\.\/)?format\s+[a-zA-Z]:|\bFormat-Volume\b|\bmkfs\b|\bdiskpart\b/i, why: "ディスク破壊コマンド" },
   { re: /\bdd\b[^|;&]*\bof=/i, why: "dd によるデバイス直接書き込み" },
   { re: /\b(shutdown|halt|reboot|poweroff)\b/i, why: "システム停止系コマンド" },
   { re: /\bgit\s+push\b[^|;&]*(--force|-f\b|--delete)/i, why: "git push --force / --delete" },

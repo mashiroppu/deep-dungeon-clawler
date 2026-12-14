@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="/assets/css/style.css"></head>
+<body>
+<pre id="test-results">pending</pre>
+<div id="defaultModal"></div>
+<div id="menuModal" style="display:none"></div>
+<script>
+const results = [];
+const log = (m) => {
+    results.push(m);
+    document.getElementById("test-results").textContent = results.join("\n");
+};
+window.addEventListener("error", (e) => log("PAGEERROR: " + e.message));
+
+// ----- minimal externals transfer.js expects (real i18n.js loads after) -----
+var player = {
+    name: "ProbeHero", cls: "paladin", lvl: 95,
+    inventory: { equipment: [] }, equipped: [],
+    transfer: { id: "probeid", registered: true, saveLinked: true },
+};
+var saveData = () => {};
+var cloudSaveId = () => "probe-uuid-0000-0000-000000000000";
+var _obfKeySecret = "_kc2";
+var _credGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+var _credSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+var _newUuid = () => "newuuid-0000-0000-0000-000000000000";
+var CLOUD_URL = "https://probe.invalid";
+var cloudHeaders = () => ({ "Content-Type": "application/json" });
+var defaultModalElement = document.querySelector("#defaultModal");
+var menuModalElement = document.querySelector("#menuModal");
+var sfxOpen = { play() {} }, sfxConfirm = { play() {} }, sfxDeny = { play() {} };
+localStorage.setItem("_kc2", "0123456789abcdef0123456789abcdef");
+
+// fetch mock — register_player succeeds, everything else benign
+var __registerCalls = 0;
+window.fetch = async (url, init) => {
+    if (String(url).includes("register_player")) {
+        __registerCalls++;
+        return { ok: true, json: async () => ({ ok: true, id: "probeid", existing: true }) };
+    }
+    return { ok: true, json: async () => ({ ok: true }) };
+};
+</script>
+<script src="/assets/js/i18n.js"></script>
+<script src="/assets/js/transfer.js"></script>
+<script>
+const tick = () => new Promise(r => setTimeout(r, 30));
+(async () => {
+    try {
+        log("module-loaded: " + (typeof renderTransferTabs !== "undefined"));
+        const status = () => {
+            const el = document.querySelector(".tr-link-status");
+            return el ? el.className + " | " + el.textContent.slice(0, 60) : "MISSING";
+        };
+
+        // State 1: linked
+        player.transfer = { id: "probeid", registered: true, saveLinked: true };
+        renderTransferTabs("send");
+        log("linked-state: " + status());
+        log("linked-has-retry-btn: " + !!document.querySelector("#tr-link-retry"));
+
+        // State 2: unlinked — retry button must exist
+        player.transfer = { id: "probeid", registered: true };
+        renderTransferTabs("send");
+        log("unlinked-state: " + status());
+        const btn = document.querySelector("#tr-link-retry");
+        log("unlinked-has-retry-btn: " + !!btn);
+
+        // Click the retry button in a real browser DOM — full wiring test
+        if (btn) {
+            __registerCalls = 0;
+            btn.click();
+            log("retry-clicked disabled-while-busy: " + document.querySelector("#tr-link-retry").disabled);
+            await tick();
+            log("after-retry register-calls: " + __registerCalls);
+            log("after-retry saveLinked: " + player.transfer.saveLinked);
+            log("after-retry state: " + status());
+        }
+
+        // State 3: taken — hopeless, no retry offered
+        player.transfer = { id: "probeid", registered: true, taken: true };
+        renderTransferTabs("send");
+        log("taken-state: " + status());
+        log("taken-has-retry-btn: " + !!document.querySelector("#tr-link-retry"));
+
+        // Computed-style sanity: the status line is visible and small
+        player.transfer = { id: "probeid", registered: true, saveLinked: true };
+        renderTransferTabs("send");
+        const el = document.querySelector(".tr-link-status");
+        const cs = getComputedStyle(el);
+        log("computed font-size: " + cs.fontSize + " color: " + cs.color);
+        log("PROBE-COMPLETE");
+    } catch (e) { log("PROBE-ERROR: " + (e && e.message) + " " + (e && e.stack || "").slice(0, 300)); }
+})();
+</script>
+</body></html>

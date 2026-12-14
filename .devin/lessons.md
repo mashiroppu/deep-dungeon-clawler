@@ -71,3 +71,4 @@
 - 2026-12-13 [browser_tab失敗] : Page preview:79957cd2-440b-4ff7-be36-f3073674df71 has no guest The page is closed. Use tabs to list the pages.
 - 2026-12-13 [bug] 友人が勝手にリロード落下: versioncheck自動リロード+CDN edge新旧混在でループガードすり抜け。対策: 自動リロード全廃→手動更新バナー方式+連続2回検出のフラッピング防止
 - 2026-12-13 [bug] IDログインno_save事故: save-link機能以前の登録行はsave_id NULLのまま。自己修復は元端末の起動頼みで無自覚 — リンク状態の可視化と厳密bool検証で対策。教訓: 移行機能は旧ユーザーの到達経路を必ず設計し状態を見える化する
+- 2026-12-14 [運用] robocopy等の/スイッチはGit Bashがパス変換で壊す — MSYS2_ARG_CONV_EXCL='*'必須。fdはgitignoreを尊重するので削除・棚卸作業では--no-ignore必須（dist内の除外dirが削除漏れした）

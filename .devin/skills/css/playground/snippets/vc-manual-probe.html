@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="/assets/css/style.css"></head>
+<body>
+<pre id="test-results">pending</pre>
+<script>
+window.GAME_VERSION = "probe-v1";
+const results = [];
+const log = (m) => {
+    results.push(m);
+    document.getElementById("test-results").textContent = results.join("\n");
+};
+window.__polls = 0;
+const realFetch = window.fetch;
+window.fetch = async (url, init) => {
+    if (String(url).includes("version.json")) {
+        window.__polls++;
+        return { ok: true, json: async () => ({ v: "probe-v2", at: Date.now() }) };
+    }
+    return realFetch(url, init);
+};
+window.addEventListener("error", (e) => log("PAGEERROR: " + e.message));
+</script>
+<script src="/assets/js/versioncheck.js"></script>
+<script>
+(async () => {
+    try {
+        log("module-loaded: " + (typeof versionCheck !== "undefined"));
+        log("version-tag: " + (document.querySelector(".vc-version-tag") ? document.querySelector(".vc-version-tag").textContent : "MISSING"));
+        log("pre-poll banner nodes: " + document.querySelectorAll(".vc-update-banner").length);
+        // drive consecutive sightings with microtask-only waits (no timers —
+        // virtual-time budgets starve on the module's 60s interval otherwise)
+        await versionCheck.check();
+        const bannerAfter1 = document.querySelector(".vc-update-banner");
+        log("after-1st-manual-check banner: " + (bannerAfter1 ? "exists display=" + JSON.stringify(bannerAfter1.style.display) : "none"));
+        await versionCheck.check();
+        await versionCheck.check();
+        const banner = document.querySelector(".vc-update-banner");
+        log("after-consecutive-checks banner exists: " + !!banner);
+        if (banner) {
+            log("banner display empty(=visible): " + JSON.stringify(banner.style.display));
+            log("banner text: " + banner.querySelector(".vc-update-text").textContent);
+            log("banner btn: " + banner.querySelector(".vc-update-btn").textContent);
+            log("banner close present: " + !!banner.querySelector(".vc-update-close"));
+        }
+        log("NO-AUTO-RELOAD url clean: " + (location.search === ""));
+        log("offeredVersion: " + versionCheck.offeredVersion);
+        log("PROBE-COMPLETE");
+    } catch (e) { log("PROBE-ERROR: " + e.message); }
+})();
+</script>
+</body></html>

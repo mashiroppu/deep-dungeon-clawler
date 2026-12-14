@@ -15,3 +15,6 @@ deep-dungeon-clawler-main/
 .devin/tmp-iconstudy/
 .devin/ui-audit-shots/
 Thumbs.db
+.devin/tmp-*
+.devin/skills/css/playground/shots/*-dom.html
+.devin/skills/css/playground/server.log

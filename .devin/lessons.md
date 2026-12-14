@@ -73,3 +73,5 @@
 - 2026-12-13 [bug] IDログインno_save事故: save-link機能以前の登録行はsave_id NULLのまま。自己修復は元端末の起動頼みで無自覚 — リンク状態の可視化と厳密bool検証で対策。教訓: 移行機能は旧ユーザーの到達経路を必ず設計し状態を見える化する
 - 2026-12-14 [運用] robocopy等の/スイッチはGit Bashがパス変換で壊す — MSYS2_ARG_CONV_EXCL='*'必須。fdはgitignoreを尊重するので削除・棚卸作業では--no-ignore必須（dist内の除外dirが削除漏れした）
 - 2026-12-15 [検証失敗] test_transfer.jsが全assertion通過後にプロセス終了しない既存バグ — evalしたgame moduleの生タイマー(cloudsave/retry polling)がハンドルを残す。対策: main().then(()=>process.exit(0))で明示終了。npm testが無限hangしhook/CIがタイムアウトする原因だった
+- 2026-12-15 [運用] 旧コピー削除時に判明: hangしたtest_transferのゾンビnode・serve 8919のゾンビが複数セッション跨ぎで生存しdir lockの原因に。テストhangはプロセス残留も起こす — 完了確認はassertionだけでなくexit codeで
+- 2026-12-15 [運用] Windowsで`nul`名ファイルはRemove-Item/delでは消せない(デバイス名扱い) — [System.IO.File]::Delete('\?\C:\...\nul')なら消せる。bashの`> nul`リダイレクトが実ファイルを生むのが発生源

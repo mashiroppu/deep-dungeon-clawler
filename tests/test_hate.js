@@ -30,7 +30,7 @@ const saveData = () => {}; const playerLoadStats = () => {}; const objectValidat
 const refreshCombatHp = () => {}; const continueExploring = () => {};
 var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
 `;
-const files = ["i18n.js", "utility.js", "elements.js", "music.js", "balance.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "equipment.js", "dungeon.js"];
+const files = ["i18n.js", "utility.js", "elements.js", "music.js", "balance.js", "equipment_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "equipment.js", "dungeon.js"];
 const expose = `;setVolume();globalThis.__t = { ABILITIES, useAbility, supporterHateShare, renderPlayerHateChip, dealPlayerDamage, supporterAttack, SUPPORTERS, AFFIXES, SPECIAL_AFFIX_KEYS,
     get enemy() { return enemy; }, get enemyDead() { return enemyDead; } };
     enemy = { name: "TestMob", stats: { hp: 1000000, hpMax: 1000000, atk: 100, def: 100, atkSpd: 1, vamp: 0, critRate: 0, critDmg: 0, dodge: 0, acc: 0 }, combatDebuffs: [], image: { name: "test" } };

@@ -31,7 +31,7 @@ const SUPPORTERS = {
         abilities: [
             { id: "s_provoke", name: "Provoke", icon: "img:assets/icon/abilities/provoke.png?v=2", cd: 14, uses: 2, rec: 1.5 },
             { id: "s_bulwark", name: "Bulwark", icon: "img:assets/icon/abilities/bulwark.png?v=1", cd: 14, uses: 2, rec: 1.5 },
-            { id: "s_slam", name: "Shield Slam", icon: "img:assets/icon/abilities/shield-slam.png?v=1", cd: 8, uses: 4, rec: 0.75 },
+            { id: "s_slam", name: "Shield Slam", icon: "img:assets/icon/abilities/shield_slam.png?v=1", cd: 8, uses: 4, rec: 0.75 },
         ],
     },
     cleric: {

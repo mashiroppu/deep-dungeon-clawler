@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tools/dungeon-bg/analyze.js — PNG inspector for shoot.js output.
+// tools/dungeon_bg/analyze.js — PNG inspector for shoot.js output.
 // I can't view images in this environment, so this decodes the PNG
 // (zlib + unfilter, no deps) and reports what matters:
 //   - dimensions
@@ -9,9 +9,9 @@
 //     viewport corners, suspected dead-margin strips)
 //
 // Usage:
-//   node tools/dungeon-bg/analyze.js <file.png> [more.png ...]
-//   node tools/dungeon-bg/analyze.js <file.png> --probe <probe.json>
-//   node tools/dungeon-bg/analyze.js --grid <file.png>   (16x16 luminance map)
+//   node tools/dungeon_bg/analyze.js <file.png> [more.png ...]
+//   node tools/dungeon_bg/analyze.js <file.png> --probe <probe.json>
+//   node tools/dungeon_bg/analyze.js --grid <file.png>   (16x16 luminance map)
 
 const fs = require("fs");
 const zlib = require("zlib");

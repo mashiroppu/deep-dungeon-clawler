@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// tools/dungeon-bg/shoot.js — real-game screenshot harness for the
-// .dungeon-bg background layer (hall.webp stage + torch flames).
+// tools/dungeon_bg/shoot.js — real-game screenshot harness for the
+// .dungeon_bg background layer (hall.webp stage + torch flames).
 //
 // Starts a static server for the repo root, then drives headless Edge
 // through injected wrapper pages (/__shoot.html?scene=...) that stub the
 // Supabase cloud RPCs in-memory — no save is ever written anywhere.
 //
-// Usage: node tools/dungeon-bg/shoot.js [scene-filter] [--debug]
+// Usage: node tools/dungeon_bg/shoot.js [scene-filter] [--debug]
 //   scene-filter : substring match on scene names (create|hub|hub-menu)
 //   --debug      : inject lime/magenta outlines around .dbg-* boxes so the
 //                  stage cover math and torch anchor points can be verified
@@ -216,7 +216,7 @@ const BOOTSTRAP = (scene, snapshotJson, hasSave, probe) => `
             var out = {
                 vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio,
                 scene: SCENE,
-                dungeonBg: rect(".dungeon-bg"),
+                dungeonBg: rect(".dungeon_bg"),
                 stage: rect(".dbg-stage"),
                 stageBgSize: scs ? scs.backgroundSize : null,
                 stageBgPos: scs ? scs.backgroundPosition : null,

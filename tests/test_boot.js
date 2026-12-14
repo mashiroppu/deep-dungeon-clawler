@@ -173,9 +173,9 @@ global.fetch = async (url, opts) => {
     return { ok: true, json: async () => ({ ok: true, count: 0 }) };
 };
 
-const files = ["balance.js", "balance-override.js", "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js",
-    "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "dungeon.js", "enemy.js",
-    "transfer.js", "anticheat.js", "main.js", "tips.js", "ambience.js"];
+const files = ["balance.js", "balance_override.js", "i18n.js", "cloud_save.js", "utility.js", "elements.js", "music.js",
+    "player.js", "equipment_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "dungeon.js", "enemy.js",
+    "transfer.js", "anti_cheat.js", "main.js", "tips.js", "ambience.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 
 try {

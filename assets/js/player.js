@@ -1,4 +1,4 @@
-// Game state no longer lives in localStorage — cloudsave.js holds it in
+// Game state no longer lives in localStorage — cloud_save.js holds it in
 // __gameSnapshot and the boot sequence calls hydratePlayer() after cloudLoad.
 // At script-eval time there is deliberately no save to read.
 let player = null;

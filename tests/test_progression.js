@@ -51,7 +51,7 @@ global.localStorage.getItem = (k) => __gameKeys.includes(k) ? (__gameSnapshot[k]
 global.localStorage.setItem = (k, v) => { if (__gameKeys.includes(k)) __gameSnapshot[k] = String(v); else _lsSet(k, v); };
 global.localStorage.removeItem = (k) => { if (__gameKeys.includes(k)) __gameSnapshot[k] = null; else _lsRemove(k); };
 global.window = global;
-global.__cloudDisabled = true; // cloudsave.js loads but must never hit the network
+global.__cloudDisabled = true; // cloud_save.js loads but must never hit the network
 global.addEventListener = () => {};
 global.performance = { now: () => Date.now() };
 global.requestAnimationFrame = (fn) => setTimeout(fn, 0);
@@ -97,7 +97,7 @@ const seedDungeon = () => ({
 });
 
 const loadGame = () => {
-    const files = ["balance.js", "balance-override.js", "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js", "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "dungeon.js", "enemy.js", "transfer.js", "main.js"];
+    const files = ["balance.js", "balance_override.js", "i18n.js", "cloud_save.js", "utility.js", "elements.js", "music.js", "player.js", "equipment_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "dungeon.js", "enemy.js", "transfer.js", "main.js"];
     let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
     src += `
 ;hydratePlayer(); hydrateDungeon(); // boot-order hydration (was eval-time via localStorage)

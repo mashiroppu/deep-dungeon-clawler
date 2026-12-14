@@ -43,7 +43,7 @@ let dungeon = {
     action: 0,
 };
 
-// Hydrate the save from __gameSnapshot (the in-memory store cloudsave.js
+// Hydrate the save from __gameSnapshot (the in-memory store cloud_save.js
 // fills on boot — localStorage no longer holds game state). Called once per
 // load before the title screen shows: title-screen actions can legitimately
 // call saveData before the run starts, and saving the empty shell would

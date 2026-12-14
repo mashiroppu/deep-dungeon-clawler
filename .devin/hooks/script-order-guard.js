@@ -12,14 +12,14 @@ const ROOT = process.env.DEVIN_PROJECT_DIR || process.cwd();
 const CANONICAL_ORDER = [
     "howler.min.js",
     "balance.js",
-    "balance-override.js",
+    "balance_override.js",
     "i18n.js",
-    "cloudsave.js",
+    "cloud_save.js",
     "utility.js",
     "elements.js",
     "music.js",
     "player.js",
-    "eq_icons.js",
+    "equipment_icons.js",
     "equipment.js",
     "classes.js",
     "supporter.js",
@@ -27,11 +27,11 @@ const CANONICAL_ORDER = [
     "dungeon.js",
     "enemy.js",
     "transfer.js",
-    "anticheat.js",
+    "anti_cheat.js",
     "main.js",
     "tips.js",
     "ambience.js",
-    "versioncheck.js",
+    "version_check.js",
 ];
 
 let input = "";

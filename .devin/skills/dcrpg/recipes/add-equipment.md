@@ -40,12 +40,12 @@ createEquipmentPrint()
 2. type マッピングに追加 + category バリエーション（例: MagicStone は Mana/Void/Ember Stone の3category）
 3. `CLASS_WEAPONS` — クラス習熟武器なら追加（isProficientWeapon に効く）
 4. `enforceEquipRules`（24行〜）— スロット排他ルールに影響がないか確認
-5. アイコン: eq_icons.js の EQ_ICON_SVG 流儀（インラインSVG優先 — decisions.md）
+5. アイコン: equipment_icons.js の EQ_ICON_SVG 流儀（インラインSVG優先 — decisions.md）
 6. 表示確認: 装備ツールチップ・詳細画面・鍛冶屋
 
 ## バランス調整の流儀（重要）
 
-- **balance.js 本体は無改造の正本**。調整は balance-editor.html → `balance-override.js` に出力（decisions.md の運用）
+- **balance.js 本体は無改造の正本**。調整は balance_editor.html → `balance_override.js` に出力（decisions.md の運用）
 - コードは `BAL.xxx` 参照+フォールバック（`(typeof BAL !== "undefined" && BAL.xxx) || {}` パターン）— 新しい調整パラメータを作る時もこのパターンで
 - rarity 累積確率の落とし穴対策済み: 合計が1未満でも null にならないフォールバックあり（265-266行）。**この種の防御は新しい抽選でも真似ること**
 

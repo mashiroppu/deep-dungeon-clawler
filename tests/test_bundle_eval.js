@@ -79,7 +79,7 @@ const realErr = console.error.bind(console);
 
 try {
     // Mirror dist/index.html load order: balance -> override -> bundle
-    eval(read("balance.js") + "\n;\n" + read("balance-override.js") + "\n;\n" + bundle);
+    eval(read("balance.js") + "\n;\n" + read("balance_override.js") + "\n;\n" + bundle);
     realLog("ok - bundle eval completed, no top-level exceptions");
     // The 4 buttons that used to be inline onclick must be bound by the bundle
     for (const sel of ["#btn-open-inventory", "#btn-loadout", "#btn-tips", "#btn-close-inventory"]) {

@@ -78,7 +78,7 @@ global.player = {
 };
 
 // Load scripts in index.html order (subset; main/player/equipment replaced by stubs)
-const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
+const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "equipment_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 
 // Stubs for functions living in the files we intentionally skip.

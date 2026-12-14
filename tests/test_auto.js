@@ -71,7 +71,7 @@ global.player = {
     playtime: 0, blessing: 1, inCombat: false,
 };
 
-const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
+const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "equipment_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 
 const stubs = `

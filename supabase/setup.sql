@@ -949,7 +949,7 @@ revoke execute on function public._save_num(jsonb, text) from public, anon, auth
 
 -- Save validation with a strict top-level key allowlist and per-key size
 -- caps. The client only ever writes playerData/dungeonData/enemyData (see
--- cloudsave.js GAME_KEYS); anything else is junk or abuse. The caps are
+-- cloud_save.js GAME_KEYS); anything else is junk or abuse. The caps are
 -- sized so a legit maximal save (full inventory + warded + backlog) fits
 -- under the 512KB row cap.
 create or replace function public.validate_game_save(p_data jsonb)

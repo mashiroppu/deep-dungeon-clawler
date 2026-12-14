@@ -80,15 +80,15 @@
 </header>
 <main>
   <div class="outbar">
-    <button id="saveBtn" class="primary">💾 保存 (balance-override.js)</button>
+    <button id="saveBtn" class="primary">💾 保存 (balance_override.js)</button>
     <button id="saveAsBtn" title="保存先を選び直す">📂 別の場所に保存</button>
     <button id="descBtn" class="hide">balance.js を選んで説明を読み込む</button>
     <span class="note" id="statusMsg"></span>
   </div>
   <div id="tree"></div>
   <section id="outputPanel">
-    <h2 style="font-size:13px;margin:14px 0 4px;color:var(--gold);font-family:'PSt2P','DotGothic16',monospace">OUTPUT — balance-override.js</h2>
-    <p class="note">「保存」でこの内容を直接ファイルに書き込みます(最初に保存先を1回選択)。<b>保存先は <code>assets/js/balance-override.js</code> である必要があります</b>(別の場所・別名だとゲームに反映されません)。非対応ブラウザではダウンロードになります。コメントを含む balance.js 本体は変更されません。</p>
+    <h2 style="font-size:13px;margin:14px 0 4px;color:var(--gold);font-family:'PSt2P','DotGothic16',monospace">OUTPUT — balance_override.js</h2>
+    <p class="note">「保存」でこの内容を直接ファイルに書き込みます(最初に保存先を1回選択)。<b>保存先は <code>assets/js/balance_override.js</code> である必要があります</b>(別の場所・別名だとゲームに反映されません)。非対応ブラウザではダウンロードになります。コメントを含む balance.js 本体は変更されません。</p>
     <textarea id="out" readonly spellcheck="false"></textarea>
   </section>
   <input type="file" id="descFile" accept=".js" class="hide">
@@ -103,11 +103,11 @@ if (typeof BALANCE === "undefined") {
 }
 window.__BAL_DEFAULTS__ = JSON.parse(JSON.stringify(BALANCE));
 </script>
-<script src="../assets/js/balance-override.js"></script>
+<script src="../assets/js/balance_override.js"></script>
 <script>
 "use strict";
 const DEF = window.__BAL_DEFAULTS__;
-const CUR = BALANCE; // balance-override.js 適用済みの現在値
+const CUR = BALANCE; // balance_override.js 適用済みの現在値
 const overrides = new Map(); // pathKey(\u0001連結) -> 値
 const undoStack = [];
 const $ = (s) => document.querySelector(s);
@@ -168,10 +168,10 @@ let dirty = false;
 function emit() {
     const lines = [];
     lines.push("// ============================================================");
-    lines.push("// balance-override.js — balance-editor.html が生成した差分ファイル");
+    lines.push("// balance_override.js — balance_editor.html が生成した差分ファイル");
     lines.push("// balance.js の直後にロードされ、BALANCE の値を差分で上書きします。");
     lines.push("// ここに書かれていないキーは balance.js の初期値が使われます。");
-    lines.push("// 手で編集するより balance-editor.html から再生成するのが安全です。");
+    lines.push("// 手で編集するより balance_editor.html から再生成するのが安全です。");
     lines.push("// ============================================================");
     lines.push('if (typeof BALANCE !== "undefined") {');
     lines.push('    var __p = function (o, p) { for (var i = 0; i < p.length; i++) { var k = p[i]; if (!o[k] || typeof o[k] !== "object") o[k] = {}; o = o[k]; } return o; };');
@@ -421,15 +421,15 @@ $("#saveBtn").addEventListener("click", async () => {
         try {
             if (!saveHandle) {
                 saveHandle = await showSaveFilePicker({
-                    suggestedName: "balance-override.js",
+                    suggestedName: "balance_override.js",
                     types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }],
                 });
             }
             await writeToHandle();
             setDirty(false);
-            statusMsg(saveHandle.name === "balance-override.js"
+            statusMsg(saveHandle.name === "balance_override.js"
                 ? "保存しました → " + saveHandle.name
-                : "保存しましたが、ファイル名が balance-override.js ではありません — assets/js/balance-override.js として保存しないとゲームに反映されません", saveHandle.name !== "balance-override.js");
+                : "保存しましたが、ファイル名が balance_override.js ではありません — assets/js/balance_override.js として保存しないとゲームに反映されません", saveHandle.name !== "balance_override.js");
             return;
         } catch (e) {
             if (e && e.name === "AbortError") { statusMsg("保存をキャンセルしました"); return; }
@@ -438,7 +438,7 @@ $("#saveBtn").addEventListener("click", async () => {
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([$("#out").value], { type: "text/javascript" }));
-    a.download = "balance-override.js"; a.click(); URL.revokeObjectURL(a.href);
+    a.download = "balance_override.js"; a.click(); URL.revokeObjectURL(a.href);
     setDirty(false);
     statusMsg("ダウンロードしました → assets/js/ に上書き保存してください");
 });
@@ -446,14 +446,14 @@ $("#saveAsBtn").addEventListener("click", async () => {
     if (!hasFSA) return;
     try {
         saveHandle = await showSaveFilePicker({
-            suggestedName: "balance-override.js",
+            suggestedName: "balance_override.js",
             types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }],
         });
         await writeToHandle();
         setDirty(false);
-        statusMsg(saveHandle.name === "balance-override.js"
+        statusMsg(saveHandle.name === "balance_override.js"
             ? "保存しました → " + saveHandle.name
-            : "保存しましたが、ファイル名が balance-override.js ではありません — assets/js/balance-override.js として保存しないとゲームに反映されません", saveHandle.name !== "balance-override.js");
+            : "保存しましたが、ファイル名が balance_override.js ではありません — assets/js/balance_override.js として保存しないとゲームに反映されません", saveHandle.name !== "balance_override.js");
     } catch (e) { if (e && e.name !== "AbortError") statusMsg("保存に失敗しました: " + e.message, true); }
 });
 if (!hasFSA) { $("#saveBtn").textContent = "📥 ダウンロード"; $("#saveAsBtn").classList.add("hide"); }

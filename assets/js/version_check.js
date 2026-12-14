@@ -1,5 +1,5 @@
 // ============================================================
-// versioncheck.js — manual-update version manager
+// version_check.js — manual-update version manager
 // ------------------------------------------------------------
 // The build stamps every deploy with a version (dist/version.json +
 // window.GAME_VERSION in the HTML). This polls the stamp and, when the

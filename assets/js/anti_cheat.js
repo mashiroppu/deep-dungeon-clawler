@@ -5,9 +5,9 @@
 // effort for casual console edits and (b) feed a flag into the cloud save
 // payload (p_flags.suspect) that server-side review can consume.
 
-let __suspectCount = 0; // read by cloudsave.js when building the save payload
+let __suspectCount = 0; // read by cloud_save.js when building the save payload
 
-// 1) Freeze the balance table after balance-override.js has applied its
+// 1) Freeze the balance table after balance_override.js has applied its
 // diffs. In-memory knob edits (BAL.loot.rarity.Legendary = 1) silently
 // no-op in sloppy mode instead of skewing the whole game.
 (function freezeBalance() {

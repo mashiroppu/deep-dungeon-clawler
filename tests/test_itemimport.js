@@ -32,7 +32,7 @@ const stubs = `
 const saveData = () => {}; const playerLoadStats = () => {}; const calculateStats = () => {};
 var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
 `;
-const files = ["i18n.js", "utility.js", "elements.js", "balance.js", "eq_icons.js", "equipment.js"];
+const files = ["i18n.js", "utility.js", "elements.js", "balance.js", "equipment_icons.js", "equipment.js"];
 const expose = `;globalThis.__t = { AFFIXES, SPECIAL_AFFIX_KEYS, ENHANCEABLE_STATS, normalizeImportedItem,
     importItemData, applyEquipmentStats, formatStatLine, itemName, itemIcon, goldEnhancePct, pickWeightedIndex };`;
 eval(stubs + files.map(read).join("\n;\n") + expose);

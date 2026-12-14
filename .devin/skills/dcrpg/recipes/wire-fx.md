@@ -17,9 +17,9 @@
 ## ABILITY_FX の構造（classes.js 562行〜）
 
 ```js
-holy_strike:  { sheet: "./assets/effects/holy-strike-gold.png", cols: 9, rows: 1, frames: 9, delay: 63, dx: 4, dy: -18 },
-thorns_nova:  { sheet: "./assets/effects/thorns-nova.png?v=2", cols: 5, rows: 3, frames: 15, delay: 56, dx: 0, dy: 0 },
-dragon_roar:  { sheet: "./assets/effects/dragon-roar.png", cols: 8, rows: 9, frames: 64, delay: 18, filter: "brightness(2.2) saturate(1.6)", zoom: 1.45, dx: 0, dy: 0 },
+holy_strike:  { sheet: "./assets/effects/holy_strike_gold.png", cols: 9, rows: 1, frames: 9, delay: 63, dx: 4, dy: -18 },
+thorns_nova:  { sheet: "./assets/effects/thorns_nova.png?v=2", cols: 5, rows: 3, frames: 15, delay: 56, dx: 0, dy: 0 },
+dragon_roar:  { sheet: "./assets/effects/dragon_roar.png", cols: 8, rows: 9, frames: 64, delay: 18, filter: "brightness(2.2) saturate(1.6)", zoom: 1.45, dx: 0, dy: 0 },
 ```
 
 - `sheet` — PNG パス。`?v=2` はキャッシュバスター（更新時にインクリメント）

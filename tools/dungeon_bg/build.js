@@ -1,7 +1,7 @@
-/* tools/dungeon-bg/build.js — renders hall.html in headless Edge.
- *   node tools/dungeon-bg/build.js preview [scale=0.5] [view=x,y,w,h] [layer=alb] [size=1600,900] [out=name]
+/* tools/dungeon_bg/build.js — renders hall.html in headless Edge.
+ *   node tools/dungeon_bg/build.js preview [scale=0.5] [view=x,y,w,h] [layer=alb] [size=1600,900] [out=name]
  *       -> .devin/tmp-paint/<out>.png  (screenshot of the painted canvas)
- *   node tools/dungeon-bg/build.js export [q=0.85]
+ *   node tools/dungeon_bg/build.js export [q=0.85]
  *       -> assets/bg/hall.webp  (canvas.toDataURL read back via --dump-dom)
  */
 "use strict";

@@ -1,4 +1,4 @@
-/* tools/dungeon-bg/crop.js — PNG 切り出し+拡大（目視検証用）
+/* tools/dungeon_bg/crop.js — PNG 切り出し+拡大（目視検証用）
  *   node crop.js <in.png> <x,y,w,h> <out.png> [scale=3]
  */
 "use strict";

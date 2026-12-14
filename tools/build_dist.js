@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * build-dist.js — produce dist/, the publishable (obfuscated) build.
+ * build_dist.js — produce dist/, the publishable (obfuscated) build.
  *
  * Source files are never modified. dist/ contains:
  *   - assets/js/bundle.js  : all game scripts concatenated + obfuscated
@@ -9,7 +9,7 @@
  *
  * Kept raw on purpose:
  *   - howler.min.js        : vendor library, already minified
- *   - balance.js / balance-override.js : balance-editor.html loads them directly
+ *   - balance.js / balance_override.js : balance_editor.html loads them directly
  *
  * renameGlobals is enabled: index.html binds buttons by id in JS, so no
  * inline handlers need global names. Nothing outside the bundle may
@@ -26,9 +26,9 @@ const JS_DIR = path.join(ROOT, "assets", "js");
 
 // Game scripts bundled into bundle.js, in index.html load order.
 const BUNDLE_FILES = [
-    "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js",
-    "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js",
-    "combat.js", "dungeon.js", "enemy.js", "transfer.js", "anticheat.js", "main.js", "tips.js", "ambience.js", "versioncheck.js",
+    "i18n.js", "cloud_save.js", "utility.js", "elements.js", "music.js",
+    "player.js", "equipment_icons.js", "equipment.js", "classes.js", "supporter.js",
+    "combat.js", "dungeon.js", "enemy.js", "transfer.js", "anti_cheat.js", "main.js", "tips.js", "ambience.js", "version_check.js",
 ];
 
 // Paths never copied into dist (dev-only dirs / unreferenced material packs).
@@ -38,9 +38,9 @@ const EXCLUDE_DIRS = new Set([
     "assets/effects/sprites",
     "assets/sprites/orig",
 ]);
-const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$|^AGENTS\.md$|^ROADMAP(\.ja)?\.md$|^(fx_test|dev-effects|balance-editor|dev|item-editor)\.html$|^\.git.*$|^start-server\.bat$/;
+const EXCLUDE_FILE_RE = /^(test_|verify_).*\.js$|^memo\.ja\.txt$|^package(-lock)?\.json$|^AGENTS\.md$|^ROADMAP(\.ja)?\.md$|^(fx_test|dev-effects|balance_editor|dev|item-editor)\.html$|^\.git.*$|^start_server\.bat$/;
 // Raw JS files copied alongside bundle.js (not obfuscated).
-const KEEP_RAW_JS = new Set(["howler.min.js", "balance.js", "balance-override.js"]);
+const KEEP_RAW_JS = new Set(["howler.min.js", "balance.js", "balance_override.js"]);
 
 const OBFUSCATOR_OPTIONS = {
     target: "browser",
@@ -117,7 +117,7 @@ function build() {
     fs.writeFileSync(path.join(DIST, "assets", "js", "bundle.js"), bundleCode);
 
     // 5. Rewrite index.html: drop bundle-file tags, insert bundle.js tag
-    //    right after balance-override.js (preserves load order). Every deploy
+    //    right after balance_override.js (preserves load order). Every deploy
     //    is stamped: version.json + window.GAME_VERSION let the client detect
     //    staleness, and ?v= query stamps force re-fetch of every script/css
     //    once the HTML itself is fresh (auto-update system).
@@ -133,13 +133,13 @@ function build() {
         const m = line.match(/<script src="\.\/assets\/js\/([^"]+)"><\/script>/);
         if (m && bundleSet.has(m[1])) continue; // bundled -> drop
         out.push(stamp(line));
-        if (!inserted && m && m[1] === "balance-override.js") {
+        if (!inserted && m && m[1] === "balance_override.js") {
             out.push("    <script>window.GAME_VERSION = \"" + VERSION + "\";</script>");
             out.push('    <script src="./assets/js/bundle.js?v=' + VERSION + '"></script>');
             inserted = true;
         }
     }
-    if (!inserted) throw new Error("balance-override.js script tag not found in index.html");
+    if (!inserted) throw new Error("balance_override.js script tag not found in index.html");
     fs.writeFileSync(path.join(DIST, "index.html"), out.join("\n"));
     console.log("version stamp: " + VERSION);
 

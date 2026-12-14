@@ -7,11 +7,11 @@
   "description": "Browser roguelite dungeon crawler: 4 classes, abilities, affixes, sets, elites",
   "license": "GPL-3.0-only",
   "scripts": {
-    "test": "node -e \"const p=require('path');const d=p.dirname(process.env.npm_package_json||p.join(process.cwd(),'package.json'));require(p.join(d,'tests/run-tests.js'))\"",
+    "test": "node -e \"const p=require('path');const d=p.dirname(process.env.npm_package_json||p.join(process.cwd(),'package.json'));require(p.join(d,'tests/run_tests.js'))\"",
     "test:bosses": "node tests/test_bosses.js",
     "test:smoke": "node tests/test_smoke.js",
     "test:hate": "node tests/test_hate.js",
-    "build": "node tools/build-dist.js"
+    "build": "node tools/build_dist.js"
   },
   "devDependencies": {
     "javascript-obfuscator": "^5.11.0"

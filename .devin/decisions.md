@@ -4,7 +4,7 @@
 > コード変更時の判断基準・UIトーン・命名規則・避けるべきことを記録する。
 
 - 2026-12-04 [UI] 日本語UIが主。新規テキストは i18n.js に日英両方追加すること
-- 2026-12-04 [UI] アイコンはフォントアイコンよりインラインSVG優先(eq_icons.js の EQ_ICON_SVG / statIcon)。ユーザー支給SVGをそのまま使う
+- 2026-12-04 [UI] アイコンはフォントアイコンよりインラインSVG優先(equipment_icons.js の EQ_ICON_SVG / statIcon)。ユーザー支給SVGをそのまま使う
 - 2026-12-04 [UI] モーダルを開く時は探索を止め(exploring=false or paused)、閉じる時は continueExploring() で再開するのがこのプロジェクトの流儀
 - 2026-12-04 [UI] レイアウトがガタつく変更(バッジ出現/消失・ボタン幅変化)は不可。visibility切替か固定幅で対処する
 - 2026-12-04 [命名] Flail=フレイル、Mace=メイス(日本語で区別)。技名は英語のまま表示
@@ -14,7 +14,7 @@
 - 2026-12-04 [バランス] PEN・バフ・特殊アフィックスは帯の「突破手段」として意図的に残す(超火力は積み上げの報酬)。アビリティのCD・硬直・高速連打は現状維持、サポーターアビリティは速めに調整済み
 - 2026-12-05 [設計] ユーザーの教訓: 好きな要素をAI任せで積み増すのは悪手。実装前に「コア体験に効くか」を自問し、設計の背骨(目標体験)を先に言語化してから機能を追加する。dungeon-crawler-odはプロトタイプとして完了、次作はmiasmacitadel
 - 2026-12-05 [バランス] 調整シート導入: assets/js/balance.js の BALANCE オブジェクトに調整値を集約し、ユーザーが直接書き換える運用。コードは globalThis.BAL 経由+フォールバックで参照
-- balance調整はGUIツール balance-editor.html を使い、差分は assets/js/balance-override.js に出力する。balance.js 本体は初期値+コメントの正本として無改造を保つ
+- balance調整はGUIツール balance_editor.html を使い、差分は assets/js/balance_override.js に出力する。balance.js 本体は初期値+コメントの正本として無改造を保つ
 - 2026-12-05 [設計] Effekseer完全撤去(ユーザー指示): efk.js/assets/effects/efk/削除。FXはスプライトシート(ABILITY_FX sheet:)のみ。assets/effects/png_sprite+sprites(846MB)は未参照生素材だがユーザー判断で保持
 - 2026-12-06 プレイヤーヘイト導入: player.hate(base1/cap2=200%)。アビリティごとhate値(全30列挙)、affix hateGain(通常)/hateDmg(特殊=狙われ率で与ダメ上昇)。プレイヤーchipはバー無し値表示のみ(ユーザー指定)、サポーターはバー+share%維持。
 - 2026-12-06 ヘイト仕様をユーザー指示で全面改訂: 値上限撤廃、両側のhate値が成長しshare=hate/合計で常時100%正規化。プレイヤー初期0・Guardian20/Cleric5・攻撃毎に両側上昇(supporter hatePerAtk)。アビリティhate帯=低1-2/中3-5/高6-9。hateGainは特殊affix化(重複不可)。プレイヤーchip=自身share%表示。
@@ -37,7 +37,7 @@
 - 2026-12-09 [資産] dcrpg をゲーム特化に深化（ユーザー指示「もっとダンジョンクローラー特化に」・全部門選択）。核心: **実機構ミラーハーネス** sim/simharness.js — 実コードをevalし乱数(mulberry32)+時間(VirtualClock)だけ仮装。30秒の仮想戦闘が63ms・完全決定的。再実装ズレの教訓から「再実装するな実コードを回せ」が検証の第一原則に
 - 2026-12-09 [資産] sim/sim_combat.js（帯検証: floor×test_bossesビルド×条件で実測）+ sim/sim_loot.js（実createEquipment分布検証）。計測の罠: hpTradeDmg+hpRegenは1アフィックスのpairバンドル（flattenキーでSPECIAL排他を数えると誤検出）、itemShowにattribute/type/affixesは無くinventory生JSONが完全形、overkill切り詰めで最終撃は小さく出る
 - 2026-12-09 [資産] dcrpg.js からグリッド部門（BSP/A*/FOV）を dcrpg-grid.js に分離 — このゲームにグリッドマップは存在しないため miasmacitadel 用将来資産として独立管理。レシピ5本追加（supporter/ボスフェーズ/鍛冶屋/NG+/譲渡+クラウド）で12本体制
-- 2026-12-09 [構造] ゲームは cloud ファーストに進化済み: 状態の唯一の家は __gameSnapshot（cloudsave.js）、localStorage は資格情報+デバイス設定のみ。player は null 開始 → hydratePlayer が復元。ARCHITECTURE.md の localStorage 記述は陳腐化している
+- 2026-12-09 [構造] ゲームは cloud ファーストに進化済み: 状態の唯一の家は __gameSnapshot（cloud_save.js）、localStorage は資格情報+デバイス設定のみ。player は null 開始 → hydratePlayer が復元。ARCHITECTURE.md の localStorage 記述は陳腐化している
 - 2026-12-09 [検証] ミラーハーネスのreviewer修正: B1 通常敵は generateRandomEnemy() 引数なしが正（truthy条件でelite/crystal抽選が死にモッド常時2個に歪む）/ B2 equippedStats直書きは applyEquipmentStats が全消去するため実形状アイテム必須（statCarrierItem追加）/ M1 durationMs を致死撃タスク時刻に / M2 停滞検出をイベント枯渇(8s)ベースに（永続intervalでキューは絶対空にならない）。sim/verify_fixes.js 8項目で再発防止
 - 2026-12-09 [計測] 帯検証マトリクス修正版実測（sim/band-measurement.json）: floor5はほぼ帯通り（P13.6%/E7.0% vs 帯8/15%）だが mid以降は敵→P被弾が帯の数十分の一に崩壊（0.0-0.4% vs 17-24%）、P→敵はmid以降ワンショット頻発・endgame TTK 0.4s。105 guardianのみ長期戦(22.7s/勝率83%)だがスポンジ型で危険度は低い。test_bossesキャリブレーションビルド・アビリティ不使用・サポーター無しの条件
 - 2026-12-09 [資産] css スキル（ユーザー指示「cssのプロにしたい」・両方スコープ/知識+検証基盤/本体無改造を選択）: references6本 + ゲーム実測tokens + headless Edge 目視検証playground。検証手法の確立が核心: serve.js がゲーム実CSS/実フォントを配信し shot.js がPNG撮影 → read で自分が目視確認できる自給ループ。CSS知識は「スニペットで動作確認できたものだけ載せる」原則（dcrpg採掘ミスの教訓）
@@ -108,3 +108,4 @@
 - 2026-12-13 [決定] クリスタル強化刷新: Lv上昇廃止→特殊/スーパー以外の行をランダムN本+20%(N=レアリティ1/1/1/2/3/4)。ロール帯キャップ(critDmg5-25/penPct5%/echo30%)を強化で超えられるのは仕様（強化の意義=ドロップ上限を超える事）reviewer指摘MAJOR-1をユーザー仕様として承認
 - 2026-12-13 transfer.js: saveLinkedはr.ok時のみ立つ推論フラグ（サーバは同じTxでリンク確定）。takenは決定的失敗なのでリトライ全面スキップ。秘密鍵喪失(no-key)と未リンクは別ステータスで表示する
 - 2026-12-14 リポジトリはD:\deep-dungeon-clawler（VHD仮想ドライブ・16GB可変）に移転。旧Downloads側は削除予定。起動時自動マウントはSYSTEMタスクMountDevVHD
+- 2026-12-15 [命名] ファイル名はsnake_case統一(複合語はアンダースコア区切り: cloud_save.js/version_check.js等)。サードパーティ(howler.min.js/fa-*/rpgawesome*)と素材コレクション(png_sprite/effects/sprites/orig/icon-svg)は対象外。新規ファイルもこの規約に従う

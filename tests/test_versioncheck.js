@@ -1,11 +1,11 @@
 // test_versioncheck.js — manual-update version manager tests
-// Evals the real versioncheck.js with browser stubs and drives its exported api.
+// Evals the real version_check.js with browser stubs and drives its exported api.
 // Core invariant under test: NOTHING ever navigates automatically — updates
 // are only ever applied by an explicit user click on the banner.
 const fs = require("fs");
 const assert = require("assert");
 
-const src = fs.readFileSync(require("path").join(__dirname, "..", "assets/js/versioncheck.js"), "utf8") + "\n;globalThis.__vc = versionCheck;";
+const src = fs.readFileSync(require("path").join(__dirname, "..", "assets/js/version_check.js"), "utf8") + "\n;globalThis.__vc = versionCheck;";
 
 let passCount = 0;
 function t(name, fn) {
@@ -15,7 +15,7 @@ function t(name, fn) {
         .catch((e) => { console.error("FAIL - " + name + ": " + e.message); process.exit(1); });
 }
 
-// Minimal fake DOM element: supports the subset versioncheck.js uses.
+// Minimal fake DOM element: supports the subset version_check.js uses.
 function fakeEl() {
     const el = {
         _q: {},

@@ -164,7 +164,7 @@ const playerAttack = () => {
 
 - `player`/`dungeon`/`enemy` は**グローバル `let` で再代入される**設計。参照をローカルに長期保持しない（古い参照を掴む）
 - **enemy は単一オブジェクト再利用** — 敵ごとのインスタンスを作らない。生成は `enemy` への上書き
-- **ゲーム状態の家はクラウド**（cloudsave.js — `__gameSnapshot`）。localStorage は資格情報とデバイス設定のみ。セーブは `saveData()` 一括で個別に触らない。詳細は `recipes/transfer-cloudsave.md`
+- **ゲーム状態の家はクラウド**（cloud_save.js — `__gameSnapshot`）。localStorage は資格情報とデバイス設定のみ。セーブは `saveData()` 一括で個別に触らない。詳細は `recipes/transfer-cloudsave.md`
 - index.html の `<script>` ロード順 = 依存順。新ファイルは依存先より後に（script-order-guard フックが監視）
 
 ### バランスの思想（これに逆らうな）
@@ -172,7 +172,7 @@ const playerAttack = () => {
 - **ダメージ上限キャップ機構は使わない**（ユーザー明確に拒否）。パラメータ生成時に「成り行きで」帯に収める設計
 - 帯: P→敵 ~8%(+0.5%/tier)、敵→P ~15%(+0.5%/tier)、敵クリ 40-60% = 大きい一撃枠。モンハン式「刻んで戦い時々大きい一撃」
 - PEN・バフ・特殊アフィックスは**帯の突破手段として意図的に残す**
-- 調整値は dev/balance-editor.html → balance-override.js。balance.js 本体は無改造の正本
+- 調整値は dev/balance_editor.html → balance_override.js。balance.js 本体は無改造の正本
 - コード側は `(typeof BAL !== "undefined" && BAL.xxx) || {}` + フォールバックパターン
 - **2026-12-09 初実測**（sim_combat・修正済みハーネス）: floor5 はほぼ帯通りだが、mid以降は
   敵→P被弾が帯の数十分の一（0.0〜0.4% vs 帯17〜24%）に崩壊し、P→敵はmid以降ワンショット頻発

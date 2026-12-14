@@ -932,7 +932,7 @@ const enterDungeon = () => {
     playerLoadStats();
 }
 
-// Save all the data into the in-memory snapshot — the cloud (cloudsave.js)
+// Save all the data into the in-memory snapshot — the cloud (cloud_save.js)
 // is the only persistent home for game state; localStorage keeps settings
 // and credentials only.
 const saveData = () => {
@@ -969,7 +969,7 @@ const saveData = () => {
 
 // Persist state when the page is hidden/closed — mobile browsers suspend
 // timers, so the throttled periodic save may not run before unload.
-// cloudsave.js owns the keepalive push (it calls saveData itself); this is
+// cloud_save.js owns the keepalive push (it calls saveData itself); this is
 // just the local flush.
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveData(); });
 

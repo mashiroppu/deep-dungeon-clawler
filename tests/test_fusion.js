@@ -35,7 +35,7 @@ global.dungeon = {
 global.enemyDead = false; global.playerDead = false;
 global.playerLoadStats=()=>{};global.saveData=()=>{};global.showInventory=()=>{};global.showEquipment=()=>{};
 for (const n of ["sfxDeny","sfxEquip","sfxConfirm","sfxOpen","sfxSell","sfxDecline","sfxItem"]) global[n] = { play() {}, pause() {}, currentTime: 0 };
-const files = ["balance.js", "balance-override.js", "i18n.js", "utility.js", "elements.js", "eq_icons.js", "enemy.js", "combat.js", "classes.js", "equipment.js"];
+const files = ["balance.js", "balance_override.js", "i18n.js", "utility.js", "elements.js", "equipment_icons.js", "enemy.js", "combat.js", "classes.js", "equipment.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 src += `
 var inventoryOpen = false;

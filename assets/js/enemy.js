@@ -835,7 +835,7 @@ const setEnemyImg = () => {
             enemy.image.size = '87.5%';
             break;
         case 'Blood Magic Feral':
-            enemy.image.name = 'bm-feral';
+            enemy.image.name = 'bm_feral';
             enemy.image.size = '87.5%';
             break;
         case 'Thanatos':
@@ -843,7 +843,7 @@ const setEnemyImg = () => {
             enemy.image.size = '93%';
             break;
         case 'Dark Angel Reaper':
-            enemy.image.name = 'da-reaper';
+            enemy.image.name = 'da_reaper';
             enemy.image.size = '87.5%';
             break;
         case 'Zalaras, Dragon Emperor':

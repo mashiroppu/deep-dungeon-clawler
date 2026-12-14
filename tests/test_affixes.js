@@ -71,7 +71,7 @@ global.player = {
     playtime: 0, blessing: 1, inCombat: false, shield: 0,
 };
 
-const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
+const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "equipment_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 
 const stubs = `
@@ -1046,7 +1046,7 @@ console.log("Test 34: ability FX sheets — every sheet path exists, supporter F
     }
     ok(/s_provoke:\s*\{[^}]*sheet/.test(csrc34), "s_provoke has an fx sheet entry");
     ok(!/s_provoke:\s*\{[^}]*ally/.test(csrc34), "s_provoke has NO ally flag — impact belongs on the enemy panel");
-    ok(/s_slam:\s*\{[^}]*shield-slam\.png/.test(csrc34), "s_slam has shield-slam fx sheet");
+    ok(/s_slam:\s*\{[^}]*shield_slam\.png/.test(csrc34), "s_slam has shield_slam fx sheet");
     ok(!/s_slam:\s*\{[^}]*ally/.test(csrc34), "s_slam has NO ally flag — damage fx on enemy panel");
     ok(/s_bulwark:\s*\{[^}]*bulwark\.png/.test(csrc34), "s_bulwark has bulwark fx sheet");
     ok(/s_bulwark:\s*\{[^}]*ally:\s*true/.test(csrc34), "s_bulwark keeps ally:true — self-buff on supporter panel");

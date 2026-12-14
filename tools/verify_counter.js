@@ -17,7 +17,7 @@ global.player = {
     exp: { expCurr: 0, expMax: 100, expCurrLvl: 0, expMaxLvl: 100, lvlGained: 0 },
     gold: 0, crystals: 0, difficulty: "normal", playtime: 0, blessing: 1, inCombat: false, ngPlus: 0,
 };
-const files = ["balance.js", "balance-override.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "enemy.js", "dungeon.js"];
+const files = ["balance.js", "balance_override.js", "i18n.js", "utility.js", "elements.js", "music.js", "equipment_icons.js", "enemy.js", "dungeon.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "../assets/js", f), "utf8")).join("\n;\n");
 const wanted = ["saveData","objectValidation","playerLoadStats","continueExploring","addCombatLog","addDungeonLog","blacksmithReady","challengeReady","updateReplayButton","startCombat","engageBattle","fleeBattle","chestEvent","ignoreEvent","nothingEvent","blessEvent","warhornEvent","monarchEvent","treasureEvent","mimicBattle"];
 const stubs = wanted.filter(name => !["const ", "let ", "var ", "function "].some(d => src.includes(d + name))).map(name => `${name} = () => false;`).join("\n");

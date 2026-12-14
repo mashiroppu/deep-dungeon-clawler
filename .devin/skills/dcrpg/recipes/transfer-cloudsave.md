@@ -10,7 +10,7 @@
 ## アーキテクチャ（2026-12-07 決定事項 — 最重要）
 
 ```
-cloudsave.js — ゲーム状態の唯一の家はクラウド（Supabase）
+cloud_save.js — ゲーム状態の唯一の家はクラウド（Supabase）
   __gameSnapshot: { playerData, dungeonData, enemyData } の JSON文字列を保持
   localStorage は資格情報（save UUID + transfer secret）とデバイス設定のみ
   saveData() (main.js) がスナップショットに書き、dirty マーク → デバウンス push
@@ -36,7 +36,7 @@ transfer.js — アイテム譲渡（players/transfers テーブル + 秘密鍵 
 
 - **フィールド追加は基本的に安全**（JSON.stringify 全体保存のため）。落とし穴は hydration 側: hydratePlayer/hydrateDungeon は壊れた JSON を捨てて新規に倒す — 古いセーブに新フィールドが無い時の**デフォルト補完を hydrate 側か objectValidation に入れる**（save-compat スキル参照）
 - サーバー側 validate_game_save がある（supabase/setup.sql）— セーブ構造の変更は**サーバー側検証も更新しないと push が拒否される**。delta caps（短時間にありえない成長量）にも注意
-- anticheat.js は payload に suspect フラグを乗せるだけ — クライアント改変は防げない前提（ユーザー承認済み）
+- anti_cheat.js は payload に suspect フラグを乗せるだけ — クライアント改変は防げない前提（ユーザー承認済み）
 
 ## 手順（装備に新フィールドを追加する例）
 

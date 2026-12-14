@@ -30,7 +30,7 @@ const saveData = () => {}; const playerLoadStats = () => {}; const objectValidat
 const refreshCombatHp = () => {}; const continueExploring = () => {};
 var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;
 `;
-const files = ["i18n.js", "utility.js", "elements.js", "music.js", "balance.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "equipment.js", "dungeon.js"];
+const files = ["i18n.js", "utility.js", "elements.js", "music.js", "balance.js", "equipment_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "equipment.js", "dungeon.js"];
 const expose = `;setVolume();globalThis.__t = { ABILITIES, runAbilityFx, useAbility, supporterTakeHit, dealSupporterDamage, dealPlayerDamage, supporterDmgMult, supporterBuffMult,
     pushSupporterBuff, useSupporterAbility, requestAbilityCast, requestSupporterCast, clearAllyTargeting, combatSecondTick, SUPPORTERS,
     gearSlowMult, enemyAtkSpdEff,

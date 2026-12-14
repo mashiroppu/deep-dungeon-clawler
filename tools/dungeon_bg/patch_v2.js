@@ -1,4 +1,4 @@
-// One-shot v2 art-direction patch for hall.html (CRLF-aware). Run: node patch-v2.js
+// One-shot v2 art-direction patch for hall.html (CRLF-aware). Run: node patch_v2.js
 const fs = require("fs");
 const path = __dirname + "/hall.html";
 let s = fs.readFileSync(path, "utf8");

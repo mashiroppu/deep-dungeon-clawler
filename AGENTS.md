@@ -114,14 +114,14 @@ Devin の仕事は「コードを書くこと」だけでなく「ユーザー�
 
 ### UI/UX
 - モーダルを開く時は探索を止め（`exploring=false` or `paused`）、閉じる時は `continueExploring()` で再開
-- アイコンはインラインSVG優先（`eq_icons.js` の `eqSvgIcon`/`statIcon`）。フォントアイコンはSVG素材がない場合のみ
+- アイコンはインラインSVG優先（`equipment_icons.js` の `eqSvgIcon`/`statIcon`）。フォントアイコンはSVG素材がない場合のみ
 - レイアウトがガタつく変更（バッジ出現/消失・ボタン幅変化）は不可。visibility切替か固定幅で対処
 
 ### テスト
-- `npm test` = tests/ 以下の全スイート逐次実行（run-tests.js経由。DOM stubでゲームスクリプトをevalする統合スモーク）
+- `npm test` = tests/ 以下の全スイート逐次実行（run_tests.js経由。DOM stubでゲームスクリプトをevalする統合スモーク）
 - バランス検証は `balance-check` スキル参照
 
 ### バランス調整
 - 調整値は `assets/js/balance.js` の `BALANCE` オブジェクトに集約(ユーザーが直接編集する想定)。ゲームコードは `globalThis.BAL` 経由で読み、`typeof BAL !== "undefined"` ガード+フォールバックで未ロードでも動くこと
 - 新しい調整ノブを追加する時は balance.js に値を置き、コード側はリテラルを残さない
-- GUI調整は `dev/balance-editor.html`(ブラウザで開くだけ)。差分は `assets/js/balance-override.js`(balance.js直後にロード)に出力 — balance.js本体は初期値の正本として無改造を保つ
+- GUI調整は `dev/balance_editor.html`(ブラウザで開くだけ)。差分は `assets/js/balance_override.js`(balance.js直後にロード)に出力 — balance.js本体は初期値の正本として無改造を保つ

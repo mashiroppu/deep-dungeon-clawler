@@ -36,7 +36,7 @@ global.dungeon = {
     statistics: { kills: 0, runtime: 0 }, backlog: [], action: 0,
 };
 
-const files = ["balance.js", "balance-override.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "enemy.js", "dungeon.js", "equipment.js"];
+const files = ["balance.js", "balance_override.js", "i18n.js", "utility.js", "elements.js", "music.js", "equipment_icons.js", "enemy.js", "dungeon.js", "equipment.js"];
 let src = files.map(f => fs.readFileSync(path.join(__dirname, "../assets/js", f), "utf8")).join("\n;\n");
 const wanted = [
     "saveData", "objectValidation", "playerLoadStats", "continueExploring",

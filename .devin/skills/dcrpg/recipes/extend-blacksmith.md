@@ -39,7 +39,7 @@ player.equippedStats[key] = (player.equippedStats[key] || 0) + v * wProf * (gold
 
 ## 手順
 
-1. **段階・コストの調整だけならコードを触らない** — `balance.js` の `smith.goldTiers` を編集するか、balance-editor.html で GUI 調整（差分は balance-override.js に出る。balance.js 本体は無改造の正本）
+1. **段階・コストの調整だけならコードを触らない** — `balance.js` の `smith.goldTiers` を編集するか、balance_editor.html で GUI 調整（差分は balance_override.js に出る。balance.js 本体は無改造の正本）
 2. ENHANCEABLE_STATS に新キーを足す場合:
    - アフィックス系キー（penPct 等）を強化可能にすると帯突破手段が増幅する — **帯バランスの思想と照らして慎重に**（突破は意図的だが、増幅器を増やすと積み上げの報酬がインフレする）
    - 表示ラベル（STAT_LINE_LABEL）と PCT_STATS に登録済みか確認

@@ -19,7 +19,7 @@ const transferState = () => {
 };
 
 // The secret is a credential, not game data: it lives in its own obfuscated
-// localStorage key (cloudsave.js _credGet/_credSet) and never inside the
+// localStorage key (cloud_save.js _credGet/_credSet) and never inside the
 // save payload — a leaked cloud save can no longer hijack the ID. Legacy
 // saves that still carry player.transfer.secret are migrated on first read.
 const transferSecret = () => {

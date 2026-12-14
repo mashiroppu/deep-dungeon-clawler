@@ -1,4 +1,4 @@
-/* tools/dungeon-bg/flame.js — 松明の炎ループスプライト生成
+/* tools/dungeon_bg/flame.js — 松明の炎ループスプライト生成
  *   node flame.js            -> ../../assets/bg/torch-flame.png + .devin/tmp-paint/flame-preview.png
  *
  * 消費側の規格（assets/css/ambience.css .dbg-flame）:

@@ -1,8 +1,8 @@
 // ============================================================
-// balance-override.js — balance-editor.html が生成した差分ファイル
+// balance_override.js — balance_editor.html が生成した差分ファイル
 // balance.js の直後にロードされ、BALANCE の値を差分で上書きします。
 // ここに書かれていないキーは balance.js の初期値が使われます。
-// 手で編集するより balance-editor.html から再生成するのが安全です。
+// 手で編集するより balance_editor.html から再生成するのが安全です。
 // ============================================================
 if (typeof BALANCE !== "undefined") {
     var __p = function (o, p) { for (var i = 0; i < p.length; i++) { var k = p[i]; if (!o[k] || typeof o[k] !== "object") o[k] = {}; o = o[k]; } return o; };

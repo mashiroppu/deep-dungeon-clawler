@@ -24,7 +24,7 @@ global.player = { lvl: 20, cls: "warrior",
     exp: { expCurr: 0, expMax: 100, expCurrLvl: 0, expMaxLvl: 100, lvlGained: 0 },
     gold: 0, crystals: 0, difficulty: "normal", maxDiffTier: 9, playtime: 0, blessing: 1, inCombat: false, supporter: null, hate: 0 };
 
-const read = (f) => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8");
+const read = (f) => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8");
 const stubs = `
 const saveData = () => {}; const playerLoadStats = () => {}; const objectValidation = () => {};
 const refreshCombatHp = () => {}; const continueExploring = () => {};

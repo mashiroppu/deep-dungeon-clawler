@@ -118,10 +118,10 @@ Devin の仕事は「コードを書くこと」だけでなく「ユーザー�
 - レイアウトがガタつく変更（バッジ出現/消失・ボタン幅変化）は不可。visibility切替か固定幅で対処
 
 ### テスト
-- `npm test` = test_phases + test_bosses + test_smoke（DOM stubでゲームスクリプトをevalする統合スモーク）
+- `npm test` = tests/ 以下の全スイート逐次実行（run-tests.js経由。DOM stubでゲームスクリプトをevalする統合スモーク）
 - バランス検証は `balance-check` スキル参照
 
 ### バランス調整
 - 調整値は `assets/js/balance.js` の `BALANCE` オブジェクトに集約(ユーザーが直接編集する想定)。ゲームコードは `globalThis.BAL` 経由で読み、`typeof BAL !== "undefined"` ガード+フォールバックで未ロードでも動くこと
 - 新しい調整ノブを追加する時は balance.js に値を置き、コード側はリテラルを残さない
-- GUI調整はプロジェクトルートの `balance-editor.html`(ブラウザで開くだけ)。差分は `assets/js/balance-override.js`(balance.js直後にロード)に出力 — balance.js本体は初期値の正本として無改造を保つ
+- GUI調整は `dev/balance-editor.html`(ブラウザで開くだけ)。差分は `assets/js/balance-override.js`(balance.js直後にロード)に出力 — balance.js本体は初期値の正本として無改造を保つ

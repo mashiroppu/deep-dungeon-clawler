@@ -42,7 +42,7 @@ global.enemyDead = false;
 global.playerDead = false;
 
 const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "enemy.js", "combat.js", "classes.js"];
-let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
+let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 src += `\n;globalThis.__test = { generateRandomEnemy, enemy: () => enemy };`;
 eval(src);
 const T = globalThis.__test;

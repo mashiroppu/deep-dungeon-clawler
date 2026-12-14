@@ -79,7 +79,7 @@ global.player = {
 
 // Load scripts in index.html order (subset; main/player/equipment replaced by stubs)
 const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
-let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
+let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 
 // Stubs for functions living in the files we intentionally skip.
 // Prepended so they are in scope for every loaded file.
@@ -258,7 +258,7 @@ for (const [id, mp3] of Object.entries(WARRIOR_SFX)) {
         id + " sfx resolves to per-ability howl " + mp3 + " (got " + (howl && howl.opts && howl.opts.src) + ")");
     const fxd = T.ABILITY_FX[id];
     ok(!!fxd, id + " has ABILITY_FX entry");
-    const sheetPath = path.join(__dirname, "assets/effects", fxd.sheet.replace(/^[.\/]*assets\/effects\//, "").split("?")[0]);
+    const sheetPath = path.join(__dirname, "..", "assets/effects", fxd.sheet.replace(/^[.\/]*assets\/effects\//, "").split("?")[0]);
     ok(fs.existsSync(sheetPath), id + " sheet exists on disk");
     const [w, h] = pngSize(sheetPath);
     ok(w / 192 === fxd.cols && h / 192 === fxd.rows && fxd.cols * fxd.rows >= fxd.frames,
@@ -266,7 +266,7 @@ for (const [id, mp3] of Object.entries(WARRIOR_SFX)) {
     ok(fxd.frames * fxd.delay <= 2200, id + " fx duration reasonable (" + (fxd.frames * fxd.delay) + "ms)");
 }
 for (const mp3 of Object.values(WARRIOR_SFX)) {
-    ok(fs.existsSync(path.join(__dirname, "assets/sfx", mp3)), "sfx file exists: " + mp3);
+    ok(fs.existsSync(path.join(__dirname, "..", "assets/sfx", mp3)), "sfx file exists: " + mp3);
 }
 
 console.log(`\nALL SMOKE TESTS PASSED (${passed} assertions)`);

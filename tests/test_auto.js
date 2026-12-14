@@ -72,7 +72,7 @@ global.player = {
 };
 
 const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
-let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
+let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 
 const stubs = `
 const saveData = () => {};
@@ -242,7 +242,7 @@ console.log("Test 10: autoCast fires at most once per castMs, random among ready
 
 // Production knob regression: balance.js must carry the user-tuned cadence
 {
-    const balSrc = fs.readFileSync(path.join(__dirname, "assets/js/balance.js"), "utf8");
+    const balSrc = fs.readFileSync(path.join(__dirname, "..", "assets/js/balance.js"), "utf8");
     const m = balSrc.match(/castMs:\s*(\d+)/);
     ok(m && Number(m[1]) === 1000, `balance.js castMs is 1000 (got ${m && m[1]})`);
 }

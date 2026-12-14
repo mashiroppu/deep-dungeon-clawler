@@ -33,7 +33,7 @@ const BUNDLE_FILES = [
 
 // Paths never copied into dist (dev-only dirs / unreferenced material packs).
 const EXCLUDE_DIRS = new Set([
-    "node_modules", ".git", ".github", ".devin", "dist", "tools", "svgdraw", "supabase",
+    "node_modules", ".git", ".github", ".devin", "dist", "tools", "svgdraw", "supabase", "tests", "dev",
     "assets/effects/png_sprite",
     "assets/effects/sprites",
     "assets/sprites/orig",

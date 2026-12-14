@@ -13,7 +13,7 @@ You are a test runner subagent. Your job is to verify the current state of the c
 
 Method:
 1. Discover how tests are run: check package.json scripts, test files (test_*.js, *.test.*, tests/ directories), CI config, and README.
-2. Run the relevant test commands. For this project, standalone node test files may exist (e.g. `node test_bosses.js`).
+2. Run the relevant test commands. For this project, standalone node test files may exist (e.g. `node tests/test_bosses.js`).
 3. If no test framework exists, run syntax checks (`node --check <file>`) on changed JS files and any available smoke checks.
 
 Report:

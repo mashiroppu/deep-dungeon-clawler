@@ -27,7 +27,7 @@ global.player = { lvl: 20, cls: "warrior",
     gold: 0, crystals: 0, difficulty: "normal", supporter: null, hate: 0 };
 global.dungeon = { settings: { enemyScaling: 1, enemyLvlGap: 5, enemyBaseLvl: 1 }, progress: { floor: 1 }, statistics: {}, status: { paused: false }, backlog: [] };
 
-const read = (f) => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8");
+const read = (f) => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8");
 const stubs = `
 const saveData = () => {}; const playerLoadStats = () => {}; const calculateStats = () => {};
 var inventoryOpen = false; var sellConfirmOpen = false; var volumeOpen = false;

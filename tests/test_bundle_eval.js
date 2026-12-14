@@ -69,8 +69,8 @@ global.Howl = class {
 };
 global.Howler = { volume() {}, mute() {} };
 
-const read = (f) => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8");
-const bundle = fs.readFileSync(path.join(__dirname, "dist/assets/js/bundle.js"), "utf8");
+const read = (f) => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8");
+const bundle = fs.readFileSync(path.join(__dirname, "..", "dist/assets/js/bundle.js"), "utf8");
 
 // disableConsoleOutput replaces console.* with noops inside the bundle, which
 // would also silence our own reporting — keep real references

@@ -116,7 +116,7 @@ const seedDungeon = (floor) => ({
 
 const loadGame = () => {
     const files = ["balance.js", "balance-override.js", "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js", "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "dungeon.js", "enemy.js", "transfer.js", "main.js"];
-    let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
+    let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
     src += `
 ;hydratePlayer(); hydrateDungeon();
 globalThis.__test = {
@@ -361,4 +361,7 @@ console.log("Test 16: background relink does not re-render a closed modal");
 console.log(`\nAll ${passed} transfer link tests passed.`);
 };
 
-main().catch(e => { console.error(e.message || e); process.exit(1); });
+// The eval'd game modules leave live timers behind (cloudsave/retry polling),
+// which would keep the node process alive forever after the assertions finish —
+// so exit explicitly once main() settles instead of waiting for handles to drain.
+main().then(() => process.exit(0)).catch(e => { console.error(e.message || e); process.exit(1); });

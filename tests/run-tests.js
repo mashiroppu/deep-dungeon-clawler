@@ -30,7 +30,7 @@ const suites = [
 for (const s of suites) {
     console.log(`\n===== ${s} =====`);
     execFileSync(process.execPath, [path.join(__dirname, s + ".js")], {
-        cwd: __dirname,
+        cwd: path.join(__dirname, ".."),
         stdio: "inherit",
     });
 }

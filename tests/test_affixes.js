@@ -72,7 +72,7 @@ global.player = {
 };
 
 const files = ["balance.js", "i18n.js", "utility.js", "elements.js", "music.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "enemy.js", "dungeon.js"];
-let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
+let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
 
 const stubs = `
 const saveData = () => {};
@@ -907,10 +907,10 @@ console.log("Test 26: super affix rate is 1% percent-semantics");
 {
     // unit regression: superAffixChance is a PERCENT compared with Math.random()*100.
     // The original bug passed 0.5 into Math.random() < x — a 50% drop rate.
-    const src = require("fs").readFileSync(require("path").join(__dirname, "assets/js/equipment.js"), "utf8");
+    const src = require("fs").readFileSync(require("path").join(__dirname, "..", "assets/js/equipment.js"), "utf8");
     ok(/Math\.random\(\) \* 100 < _saChance/.test(src), "super roll uses percent semantics");
     ok(!/Math\.random\(\) < \(Number\.isFinite\(_saChance\)/.test(src), "old probability-compare bug is gone");
-    const bsrc = require("fs").readFileSync(require("path").join(__dirname, "assets/js/balance.js"), "utf8");
+    const bsrc = require("fs").readFileSync(require("path").join(__dirname, "..", "assets/js/balance.js"), "utf8");
     ok(/superAffixChance:\s*1\b/.test(bsrc), "superAffixChance = 1 in balance.js");
     // statistical smoke: the formula itself yields ~1%
     let hits = 0; const N = 200000;
@@ -969,7 +969,7 @@ console.log("Test 31: crystal economy — flat grant + 9999 cap");
     T.addCrystals(NaN);
     ok(player.crystals === 9999, "NaN input safe (got " + player.crystals + ")");
     // drop path is flat 1 — source scan: no diffTier scaling remains in the crystal block
-    const src = require("fs").readFileSync(require("path").join(__dirname, "assets/js/combat.js"), "utf8");
+    const src = require("fs").readFileSync(require("path").join(__dirname, "..", "assets/js/combat.js"), "utf8");
     const dropBlock = src.slice(src.indexOf("crystalDrop || (enemy.named"), src.indexOf("crystalDrop || (enemy.named") + 700);
     ok(!/diffTierOfFloor/.test(dropBlock), "no difficulty scaling in crystal drop block");
     ok(/const gems = 1/.test(dropBlock), "gems flattened to 1");
@@ -993,7 +993,7 @@ console.log("Test 32: UI polish batch — super-affix detection + source regress
     BAL.gearStats.superAffixChance = _saChanceBk;
     ok(T.itemHasSuperAffix(drop) === true, "boosted drop detectable as super (itemShow shape)");
 
-    const rd = (f) => require("fs").readFileSync(require("path").join(__dirname, f), "utf8");
+    const rd = (f) => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
     // warcry: new sheet geometry
     ok(/warcry:\s*\{ sheet: "\.\/assets\/effects\/warcry\.png\?v=\d+", cols: 5, rows: 3, frames: 15/.test(rd("assets/js/classes.js")), "warcry fx config 5x3x15");
     // menu: slots/cheat buttons carry no font icons
@@ -1027,22 +1027,22 @@ console.log("Test 32: UI polish batch — super-affix detection + source regress
 }
 console.log("Test 33: ability icons — every img: path exists on disk, no ra- font icons left");
 {
-    const rd33 = (f) => require("fs").readFileSync(require("path").join(__dirname, f), "utf8");
+    const rd33 = (f) => require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
     const csrc = rd33("assets/js/classes.js");
     const icons = [...csrc.matchAll(/icon: "img:([^"?]+)(?:\?v=\d+)?"/g)].map(m => m[1]);
     ok(icons.length >= 30, "30+ img icons wired (got " + icons.length + ")");
     for (const p of icons) {
-        ok(require("fs").existsSync(require("path").join(__dirname, p)), "icon exists: " + p);
+        ok(require("fs").existsSync(require("path").join(__dirname, "..", p)), "icon exists: " + p);
     }
     ok(!/icon: "ra-/.test(csrc), "no ra- font icons remain in ability defs");
 }
 console.log("Test 34: ability FX sheets — every sheet path exists, supporter FX wired");
 {
-    const csrc34 = require("fs").readFileSync(require("path").join(__dirname, "assets/js/classes.js"), "utf8");
+    const csrc34 = require("fs").readFileSync(require("path").join(__dirname, "..", "assets/js/classes.js"), "utf8");
     const sheets = [...csrc34.matchAll(/sheet: "\.\/([^"?]+)(?:\?v=\d+)?"/g)].map(m => m[1]);
     ok(sheets.length >= 10, "10+ fx sheets wired (got " + sheets.length + ")");
     for (const p of sheets) {
-        ok(require("fs").existsSync(require("path").join(__dirname, p)), "fx sheet exists: " + p);
+        ok(require("fs").existsSync(require("path").join(__dirname, "..", p)), "fx sheet exists: " + p);
     }
     ok(/s_provoke:\s*\{[^}]*sheet/.test(csrc34), "s_provoke has an fx sheet entry");
     ok(!/s_provoke:\s*\{[^}]*ally/.test(csrc34), "s_provoke has NO ally flag — impact belongs on the enemy panel");
@@ -1051,7 +1051,7 @@ console.log("Test 34: ability FX sheets — every sheet path exists, supporter F
     ok(/s_bulwark:\s*\{[^}]*bulwark\.png/.test(csrc34), "s_bulwark has bulwark fx sheet");
     ok(/s_bulwark:\s*\{[^}]*ally:\s*true/.test(csrc34), "s_bulwark keeps ally:true — self-buff on supporter panel");
     ok(/s_bulwark:\s*\{[^}]*panel:\s*"supporter"/.test(csrc34), "s_bulwark keeps panel:supporter");
-    const ssrc34 = require("fs").readFileSync(require("path").join(__dirname, "assets/js/supporter.js"), "utf8");
+    const ssrc34 = require("fs").readFileSync(require("path").join(__dirname, "..", "assets/js/supporter.js"), "utf8");
     ok(/playAbilityFx\(id, target\)/.test(ssrc34), "supporter casts fire playAbilityFx");
 }
 // ---------- ECHO: ability casts re-fire the whole ability for free ----------

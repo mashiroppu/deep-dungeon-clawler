@@ -4,7 +4,7 @@
 ブラウザ完結型ローグライク・ダンジョンRPG(GPL-3.0)。ビルド不要・モジュールなし・グローバル `<script>` 直列ロード。GitHub Pages 公開。
 
 ## 構造
-- エントリポイント: `index.html`(唯一のゲーム画面)。`dev.html`=セーブ編集ツール、`fx_test.html`=UI単体プレビュー、`balance-editor.html`=バランス調整ツール(balance-override.jsを生成)
+- エントリポイント: `index.html`(唯一のゲーム画面)。`dev/dev.html`=セーブ編集ツール、`dev/fx_test.html`=UI単体プレビュー、`dev/balance-editor.html`=バランス調整ツール(balance-override.jsを生成)。テストは`tests/`、開発ツールは`tools/`に集約
 - 主要ファイル(assets/js/、ロード順=依存順):
   - `i18n.js` 日英辞書 `t()`/`setLang()`、`utility.js` 汎用関数、`elements.js` DOM要素const化
   - `music.js` Howler BGM/SFX、`player.js` プレイヤー状態・レベルアップ(`player`グローバル)
@@ -28,9 +28,9 @@
 ## 注意点
 - index.htmlのJSロード順が依存順。追加時は依存先より後に置く
 - enemyは単一オブジェクト再利用設計(テストもsnapshot注意)
-- テスト: `npm test` = test_phases.js(ボスフェーズ)+test_bosses.js(バランス)+test_smoke.js(DOM stubでゲームスクリプトをevalし、corruptセーブ矯正・guardian stageBoss境界等12assertionを検証)。個別: `npm run test:phases|test:bosses|test:smoke`
+- テスト: `npm test` = tests/以下の全13スイート逐次実行(tests/run-tests.js経由。DOM stubでゲームスクリプトをevalする統合スモーク)。個別: `npm run test:bosses|test:smoke|test:hate` または `node tests/test_xxx.js`
 - セーブ後方互換を非常に重視。player/dungeon/enemyのフィールド追加はobjectValidation/initialDungeonLoadにもデフォルト補完を入れる
-- dungeon.cssは未参照のデッドCSS。tools/のpngjsはpackage.json未記載
+- tools/のpngjsはpackage.json未記載(assets/css/dungeon.cssは2026-12-15削除済)
 
 ## swe-enhance (.devin/) 構成
 - `mode` ファイルで ultra/power/cost/normal 切替。`hooks.v1.json` がフック定義

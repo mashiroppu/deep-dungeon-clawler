@@ -95,7 +95,7 @@ const seedDungeon = (floor) => ({
 
 const loadGame = () => {
     const files = ["balance.js", "balance-override.js", "i18n.js", "cloudsave.js", "utility.js", "elements.js", "music.js", "player.js", "eq_icons.js", "equipment.js", "classes.js", "supporter.js", "combat.js", "dungeon.js", "enemy.js", "transfer.js", "main.js"];
-    let src = files.map(f => fs.readFileSync(path.join(__dirname, "assets/js", f), "utf8")).join("\n;\n");
+    let src = files.map(f => fs.readFileSync(path.join(__dirname, "..", "assets/js", f), "utf8")).join("\n;\n");
     src += `
 ;hydratePlayer(); hydrateDungeon();
 globalThis.__test = {

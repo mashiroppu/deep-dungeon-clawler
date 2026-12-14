@@ -6,7 +6,7 @@
 <title>バランス調整ツール — balance-editor</title>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-  @font-face { font-family:"PSt2P"; src:url("assets/fonts/press-start-2p.woff2") format("woff2"); }
+  @font-face { font-family:"PSt2P"; src:url("../assets/fonts/press-start-2p.woff2") format("woff2"); }
   :root {
     --bg2:#1c1a17; --bg3:#14120f; --line:#3a3226;
     --fg:#f0e6d2; --dim:#b0a58c; --faint:#9a8f6a;
@@ -95,15 +95,15 @@
 </main>
 
 <!-- 初期値: balance.js ロード直後に凍結。その後 override が現在値を作る -->
-<script src="./assets/js/balance.js"></script>
+<script src="../assets/js/balance.js"></script>
 <script>
 if (typeof BALANCE === "undefined") {
-    document.body.innerHTML = '<main style="padding:40px;color:#ff6b6b">assets/js/balance.js の読み込みに失敗しました。このファイルはプロジェクトルートに置いて開いてください。</main>';
+    document.body.innerHTML = '<main style="padding:40px;color:#ff6b6b">assets/js/balance.js の読み込みに失敗しました。このファイルは dev/ フォルダに置いて開いてください。</main>';
     throw new Error("balance.js not loaded");
 }
 window.__BAL_DEFAULTS__ = JSON.parse(JSON.stringify(BALANCE));
 </script>
-<script src="./assets/js/balance-override.js"></script>
+<script src="../assets/js/balance-override.js"></script>
 <script>
 "use strict";
 const DEF = window.__BAL_DEFAULTS__;
@@ -208,7 +208,7 @@ function parseComments(src) {
 }
 async function loadDescriptions() {
     try {
-        const r = await fetch("./assets/js/balance.js");
+        const r = await fetch("../assets/js/balance.js");
         if (!r.ok) throw 0;
         parseComments(await r.text());
     } catch (e) { $("#descBtn").classList.remove("hide"); }

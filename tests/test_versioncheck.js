@@ -5,7 +5,7 @@
 const fs = require("fs");
 const assert = require("assert");
 
-const src = fs.readFileSync("assets/js/versioncheck.js", "utf8") + "\n;globalThis.__vc = versionCheck;";
+const src = fs.readFileSync(require("path").join(__dirname, "..", "assets/js/versioncheck.js"), "utf8") + "\n;globalThis.__vc = versionCheck;";
 
 let passCount = 0;
 function t(name, fn) {

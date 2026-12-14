@@ -172,7 +172,7 @@ const playerAttack = () => {
 - **ダメージ上限キャップ機構は使わない**（ユーザー明確に拒否）。パラメータ生成時に「成り行きで」帯に収める設計
 - 帯: P→敵 ~8%(+0.5%/tier)、敵→P ~15%(+0.5%/tier)、敵クリ 40-60% = 大きい一撃枠。モンハン式「刻んで戦い時々大きい一撃」
 - PEN・バフ・特殊アフィックスは**帯の突破手段として意図的に残す**
-- 調整値は balance-editor.html → balance-override.js。balance.js 本体は無改造の正本
+- 調整値は dev/balance-editor.html → balance-override.js。balance.js 本体は無改造の正本
 - コード側は `(typeof BAL !== "undefined" && BAL.xxx) || {}` + フォールバックパターン
 - **2026-12-09 初実測**（sim_combat・修正済みハーネス）: floor5 はほぼ帯通りだが、mid以降は
   敵→P被弾が帯の数十分の一（0.0〜0.4% vs 帯17〜24%）に崩壊し、P→敵はmid以降ワンショット頻発
@@ -201,9 +201,9 @@ const playerAttack = () => {
 
 変更を加えたら:
 
-1. `npm test`（test_phases + test_bosses + test_smoke — DOM stub eval統合スモーク）
+1. `npm test`（tests/ 全スイート — DOM stub eval統合スモーク）
 2. **ミラーで実測**: 戦闘・バランス変更なら sim_combat.js、戦利品変更なら sim_loot.js
    — 変更前の計測を `--json` で保存して diff するのが最も強い
 3. ライブラリ使用時は `node examples/smoke-test.js` / `smoke-grid.js`
 4. UI/体験系は design-critic、ロジック系は reviewer サブエージェント
-5. 可能なら fx_test.html / ブラウザプレビューで実機確認
+5. 可能なら dev/fx_test.html / ブラウザプレビューで実機確認
